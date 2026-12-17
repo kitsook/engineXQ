@@ -1,0 +1,12 @@
+{
+  "name": "enginexq-native-bridge",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

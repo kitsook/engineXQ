@@ -1,0 +1,219 @@
+import {
+  Activity,
+  AlertCircle,
+  Eye,
+  EyeOff,
+  Lightbulb,
+  Loader2,
+} from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { formatPvMoves, formatRedScore } from '@/analysis/evalUtils';
+import { parseIccsMove, serializeFen } from '@/core/xiangqi';
+import { useAnalysisStore } from '@/store/analysisStore';
+import { useEngineStore } from '@/store/engineStore';
+import { useGameStore } from '@/store/gameStore';
+import { useUiStore } from '@/store/uiStore';
+
+export function AnalysisPanel() {
+  const { t } = useTranslation();
+
+  const board = useGameStore((s) => s.board);
+  const statusState = useGameStore((s) => s.status.state);
+  const makeMove = useGameStore((s) => s.makeMove);
+
+  const availableEngines = useEngineStore((s) => s.availableEngines);
+  const notationFormat = useUiStore((s) => s.notationFormat);
+
+  const enabled = useAnalysisStore((s) => s.enabled);
+  const engineId = useAnalysisStore((s) => s.engineId);
+  const multiPV = useAnalysisStore((s) => s.multiPV);
+  const showArrows = useAnalysisStore((s) => s.showArrows);
+  const analyzing = useAnalysisStore((s) => s.analyzing);
+  const lines = useAnalysisStore((s) => s.lines);
+  const currentRedScore = useAnalysisStore((s) => s.currentRedScore);
+  const hintLoading = useAnalysisStore((s) => s.hintLoading);
+  const analysisError = useAnalysisStore((s) => s.analysisError);
+
+  const toggleEnabled = useAnalysisStore((s) => s.toggleEnabled);
+  const setEngineId = useAnalysisStore((s) => s.setEngineId);
+  const setMultiPV = useAnalysisStore((s) => s.setMultiPV);
+  const toggleShowArrows = useAnalysisStore((s) => s.toggleShowArrows);
+  const requestHint = useAnalysisStore((s) => s.requestHint);
+  const fallbackToWukong = useAnalysisStore((s) => s.fallbackToWukong);
+
+  const currentFen = serializeFen(board);
+  const topLine = lines[0];
+
+  const handlePlayLineMove = (iccs: string) => {
+    if (statusState !== 'ongoing') return;
+    const move = parseIccsMove(board, iccs);
+    if (move) {
+      makeMove(move.from, move.to);
+    }
+  };
+
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-2.5">
+      {/* Live Analysis Toggle & Hint Button */}
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={toggleEnabled}
+          className={`flex items-center justify-center gap-1.5 rounded-lg border py-2 text-xs font-semibold transition ${
+            enabled
+              ? 'border-emerald-500/70 bg-emerald-600 text-white shadow-sm'
+              : 'border-stone-700 bg-stone-800 text-stone-200 hover:bg-stone-700'
+          }`}
+        >
+          <Activity className="h-3.5 w-3.5" />
+          <span>{t(enabled ? 'analysis.stopLive' : 'analysis.startLive')}</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={hintLoading || statusState !== 'ongoing'}
+          onClick={() => void requestHint()}
+          className="flex items-center justify-center gap-1.5 rounded-lg border border-amber-600/70 bg-amber-900/40 py-2 text-xs font-semibold text-amber-100 transition hover:bg-amber-800/60 disabled:opacity-40"
+        >
+          {hintLoading ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Lightbulb className="h-3.5 w-3.5 text-amber-300" />
+          )}
+          <span>{t('analysis.hint')}</span>
+        </button>
+      </div>
+
+      {/* Engine, Multi-PV & Arrow Settings */}
+      <div className="grid grid-cols-[1fr_auto_auto] items-center gap-1.5 text-xs">
+        <select
+          aria-label={t('engines.selectEngine')}
+          value={engineId}
+          onChange={(e) => setEngineId(e.target.value)}
+          className="rounded-md border border-stone-700 bg-stone-900 px-2 py-1.5 text-xs text-stone-100 focus:border-amber-500 focus:outline-none"
+        >
+          {availableEngines.map((eng) => (
+            <option key={eng.id} value={eng.id}>
+              {eng.name}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label={t('analysis.multiPv')}
+          value={multiPV}
+          onChange={(e) => setMultiPV(Number(e.target.value))}
+          className="rounded-md border border-stone-700 bg-stone-900 px-2 py-1.5 text-xs text-stone-100 focus:border-amber-500 focus:outline-none"
+        >
+          {[1, 2, 3, 4, 5].map((n) => (
+            <option key={n} value={n}>
+              {n} PV
+            </option>
+          ))}
+        </select>
+
+        <button
+          type="button"
+          onClick={toggleShowArrows}
+          title={t('analysis.arrows')}
+          className={`flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium transition ${
+            showArrows
+              ? 'border-sky-600/70 bg-sky-950/50 text-sky-200'
+              : 'border-stone-700 bg-stone-900 text-stone-400'
+          }`}
+        >
+          {showArrows ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+        </button>
+      </div>
+
+      {/* Telemetry Header */}
+      <div className="flex items-center justify-between rounded-lg border border-stone-800 bg-stone-950/60 px-2.5 py-1.5 text-xs">
+        <div className="flex items-center gap-2">
+          <span className="font-mono text-sm font-bold text-amber-300">
+            {formatRedScore(currentRedScore)}
+          </span>
+          {analyzing && <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />}
+        </div>
+        <div className="font-mono text-[11px] text-stone-400">
+          {topLine ? (
+            <>
+              d{topLine.depth}
+              {topLine.nodes ? ` · ${topLine.nodes.toLocaleString()}n` : ''}
+              {topLine.nps ? ` · ${Math.round(topLine.nps / 1000)}kn/s` : ''}
+            </>
+          ) : (
+            t('analysis.idle')
+          )}
+        </div>
+      </div>
+
+      {/* Error Notice */}
+      {analysisError && (
+        <div className="flex flex-col gap-1.5 rounded-lg border border-red-700/60 bg-red-950/50 p-2 text-xs text-red-200">
+          <div className="flex items-start gap-1.5">
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-400" />
+            <span>
+              {analysisError.code === 'ASSETS_MISSING'
+                ? t('engines.pikafishAssetsMissing')
+                : analysisError.message}
+            </span>
+          </div>
+          {analysisError.engineId !== 'wukong-js' && (
+            <button
+              type="button"
+              onClick={fallbackToWukong}
+              className="self-start rounded border border-amber-500/60 bg-amber-700/50 px-2 py-0.5 text-[11px] font-semibold text-amber-100"
+            >
+              {t('engines.switchToWukong')}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Multi-PV Candidate Lines */}
+      <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto rounded-lg border border-stone-800 bg-stone-950/50 p-2">
+        {lines.length === 0 ? (
+          <div className="flex h-24 items-center justify-center text-center text-xs text-stone-500">
+            {t('analysis.emptyPrompt')}
+          </div>
+        ) : (
+          lines.map((line) => {
+            const formattedMoves = formatPvMoves(currentFen, line.pv, notationFormat, 6);
+            const firstMoveIccs = line.pv[0];
+            const scoreStr = formatRedScore(line.redScore);
+            const favorsRed =
+              line.redScore.type === 'mate'
+                ? line.redScore.value > 0
+                : line.redScore.value >= 0;
+
+            return (
+              <button
+                key={`pv-${line.multipv}`}
+                type="button"
+                onClick={() => firstMoveIccs && handlePlayLineMove(firstMoveIccs)}
+                className="flex w-full items-start gap-2 rounded-lg border border-stone-800 bg-stone-900/80 p-2 text-left transition hover:border-amber-600/60 hover:bg-stone-800/80"
+                title={t('analysis.clickToPlay')}
+              >
+                <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-stone-800 font-mono text-[10px] font-bold text-stone-300">
+                  {line.multipv}
+                </span>
+                <span
+                  className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px] font-bold ${
+                    favorsRed
+                      ? 'bg-red-900/70 text-red-100'
+                      : 'bg-stone-800 text-stone-200'
+                  }`}
+                >
+                  {scoreStr}
+                </span>
+                <span className="min-w-0 flex-1 break-words text-xs leading-relaxed text-stone-200">
+                  {formattedMoves.join(' ')}
+                </span>
+              </button>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#292524" />
+      <stop offset="100%" stop-color="#0c0a09" />
+    </linearGradient>
+    <radialGradient id="disc" cx="35%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#fff5dc" />
+      <stop offset="100%" stop-color="#e5c185" />
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="url(#bg)" />
+  <rect x="24" y="24" width="464" height="464" rx="90" fill="none" stroke="#92400e" stroke-width="10" opacity="0.7" />
+  <circle cx="256" cy="264" r="178" fill="#000000" opacity="0.38" />
+  <circle cx="256" cy="256" r="176" fill="#9c713b" />
+  <circle cx="256" cy="251" r="165" fill="url(#disc)" />
+  <circle cx="256" cy="251" r="144" fill="none" stroke="#b91c1c" stroke-width="11" />
+  <circle cx="256" cy="251" r="127" fill="none" stroke="#b91c1c" stroke-width="4.5" opacity="0.6" />
+  <text
+    x="256"
+    y="262"
+    lang="en"
+    text-anchor="middle"
+    dominant-baseline="central"
+    fill="#b91c1c"
+    font-family="Georgia, 'Times New Roman', serif"
+    font-size="192"
+    font-weight="700"
+  >帥</text>
+</svg>

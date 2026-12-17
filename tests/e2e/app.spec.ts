@@ -1,0 +1,229 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+
+const BOARD_SVG_WIDTH = 904;
+const BOARD_SVG_HEIGHT = 1008;
+const MARGIN_X = 68;
+const MARGIN_Y = 72;
+const CELL = 96;
+
+/**
+ * Clicks a specific Xiangqi intersection (file 0..8, rank 0..9) on the SVG board.
+ */
+async function clickSquare(page: Page, file: number, rank: number, flipped = false) {
+  const board = page.locator('svg[aria-label="Chinese Chess Board"]');
+  const box = await board.boundingBox();
+  expect(box).not.toBeNull();
+  const visualCol = flipped ? 8 - file : file;
+  const visualRow = flipped ? rank : 9 - rank;
+  const svgX = MARGIN_X + visualCol * CELL;
+  const svgY = MARGIN_Y + visualRow * CELL;
+  const clickX = box!.x + (svgX / BOARD_SVG_WIDTH) * box!.width;
+  const clickY = box!.y + (svgY / BOARD_SVG_HEIGHT) * box!.height;
+  await page.mouse.click(clickX, clickY);
+}
+
+test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
+  test('Desktop Landscape: HvH move, notation toggle, undo/redo, flip, and mid-game resume across reload', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+
+    // Ensure English UI for consistent assertions
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await expect(page.getByText('Red to move')).toBeVisible();
+
+    // Verify no horizontal overflow on desktop landscape
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(overflow).toBe(false);
+
+    // Play 1. 炮二平五 (h2 -> e2: file 7, rank 2 -> file 4, rank 2)
+    await clickSquare(page, 7, 2);
+    await clickSquare(page, 4, 2);
+
+    await expect(page.getByText('炮二平五')).toBeVisible();
+    await expect(page.getByText('Black to move')).toBeVisible();
+
+    // Toggle ICCS notation -> shows h2e2, then toggle back to Traditional
+    await page.getByRole('button', { name: 'ICCS', exact: true }).click();
+    await expect(page.getByText('h2e2')).toBeVisible();
+    await page.getByRole('button', { name: 'Traditional', exact: true }).click();
+    await expect(page.getByText('炮二平五')).toBeVisible();
+
+    // Wait for debounced IndexedDB auto-save, then reload and verify mid-game resume
+    await page.waitForTimeout(450);
+    await page.reload();
+    await expect(page.getByText('Resumed your previous unfinished game.')).toBeVisible();
+    await expect(page.getByText('炮二平五')).toBeVisible();
+
+    // Undo and Redo
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByText('Ply 0')).toBeVisible();
+    await page.getByRole('button', { name: 'Redo' }).click();
+    await expect(page.getByText('Ply 1')).toBeVisible();
+
+    // Board Flip button works without error
+    await page.getByRole('button', { name: 'Flip' }).click();
+  });
+
+  test('Mobile Portrait (390x844): fits cleanly without horizontal overflow and switches tabs', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
+
+    const hasHorizontalOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(hasHorizontalOverflow).toBe(false);
+
+    // Play a move in portrait
+    await clickSquare(page, 7, 2);
+    await clickSquare(page, 4, 2);
+    await expect(page.getByText('炮二平五')).toBeVisible();
+
+    // Switch across all 4 tabs
+    await page.getByRole('button', { name: 'Analysis' }).last().click();
+    await expect(page.getByRole('button', { name: 'Hint' })).toBeVisible();
+    await page.getByRole('button', { name: 'Review' }).click();
+    await expect(page.getByRole('button', { name: 'Analyze Game' })).toBeVisible();
+    await page.getByRole('button', { name: 'Themes' }).click();
+    await expect(page.getByText('Classic Wood')).toBeVisible();
+  });
+
+  test('Trilingual UI (EN / 繁體 / 简体) translates UI chrome while keeping piece text identical', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto('/');
+
+    const getPieceTexts = () =>
+      page.locator('svg[aria-label="Chinese Chess Board"] text[lang="en"]').allTextContents();
+
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    const enPieces = await getPieceTexts();
+    await expect(page.getByText('Red to move')).toBeVisible();
+
+    await page.getByRole('button', { name: '繁體', exact: true }).click();
+    await expect(page.getByText('輪到紅方走棋')).toBeVisible();
+    expect(await getPieceTexts()).toEqual(enPieces);
+
+    await page.getByRole('button', { name: '简体', exact: true }).click();
+    await expect(page.getByText('轮到红方走棋')).toBeVisible();
+    expect(await getPieceTexts()).toEqual(enPieces);
+  });
+
+  test('Human vs Machine (Wukong JS) replies automatically and supports 2-ply smart undo', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
+
+    await page.getByRole('button', { name: 'vs AI', exact: true }).click();
+    // Pick Beginner for fast response
+    await page.locator('select[aria-label="Difficulty"]').selectOption('beginner');
+
+    // Play 炮二平五 as Red
+    await clickSquare(page, 7, 2);
+    await clickSquare(page, 4, 2);
+
+    // Wait for Wukong JS worker to reply (Ply 2, back to Red to move)
+    await expect(page.getByText('Ply 2')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText('Red to move')).toBeVisible();
+
+    // Smart undo reverts 2 plies back to Ply 0
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByText('Ply 0')).toBeVisible();
+  });
+
+  test('Board Editor validates positions and launches custom games', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
+
+    await page.getByRole('button', { name: 'Setup' }).click();
+    await expect(page.getByText('Board Editor')).toBeVisible();
+    await expect(page.getByText('Valid Xiangqi position — ready to play.')).toBeVisible();
+
+    // Switch to Kings Only preset -> still valid, start game from position
+    await page.getByRole('button', { name: 'Kings Only' }).click();
+    await expect(page.getByText('Valid Xiangqi position — ready to play.')).toBeVisible();
+    await page.getByRole('button', { name: 'Play Position' }).click();
+    await expect(page.getByText('Draw — Insufficient material')).toBeVisible();
+  });
+
+  test('Live Analysis & Post-Game Blunder Review render EvalBar, Multi-PV, and Accuracy', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
+
+    // Play 2 quick moves
+    await clickSquare(page, 7, 2);
+    await clickSquare(page, 4, 2);
+    await clickSquare(page, 7, 9);
+    await clickSquare(page, 6, 7);
+
+    // Open Analysis tab and click Hint
+    await page.getByRole('button', { name: 'Analysis' }).last().click();
+    await page.getByRole('button', { name: 'Hint' }).click();
+    await expect(page.locator('[aria-label^="Evaluation "]')).toBeVisible({ timeout: 10_000 });
+
+    // Open Review tab and run fast review
+    await page.getByRole('button', { name: 'Review' }).click();
+    await page.getByRole('button', { name: 'Analyze Game' }).click();
+    await expect(page.getByText('Evaluation Graph')).toBeVisible({ timeout: 15_000 });
+  });
+
+  test('PWA manifest and icons are served cleanly', async ({ request }) => {
+    const manifestRes = await request.get('/manifest.webmanifest');
+    expect(manifestRes.ok()).toBe(true);
+    const manifest = (await manifestRes.json()) as {
+      short_name: string;
+      display: string;
+      orientation: string;
+      icons: { src: string }[];
+    };
+    expect(manifest.short_name).toBe('EngineXQ');
+    expect(manifest.display).toBe('standalone');
+    expect(manifest.orientation).toBe('any');
+    expect(manifest.icons.length).toBeGreaterThanOrEqual(3);
+
+    for (const icon of manifest.icons) {
+      const iconRes = await request.get(icon.src);
+      expect(iconRes.ok(), `Icon ${icon.src} should return 200`).toBe(true);
+    }
+  });
+
+  test('Pikafish (WASM) initializes with NNUE and plays a real reply when assets are installed', async ({
+    page,
+  }) => {
+    const hasPikafish =
+      existsSync(resolve(process.cwd(), 'public/engines/pikafish/pikafish.wasm')) &&
+      existsSync(resolve(process.cwd(), 'public/engines/pikafish/pikafish.nnue'));
+    test.skip(!hasPikafish, 'Pikafish WASM assets not downloaded');
+
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
+
+    await page.getByRole('button', { name: 'vs AI', exact: true }).click();
+    await page.locator('select[aria-label="Engine"]').selectOption('pikafish-wasm');
+    await page.locator('select[aria-label="Difficulty"]').selectOption('beginner');
+
+    // Play 炮二平五 as Red
+    await clickSquare(page, 7, 2);
+    await clickSquare(page, 4, 2);
+
+    // Pikafish loads NNUE into WASM FS, initializes, and replies with Ply 2
+    await expect(page.getByText('Ply 2')).toBeVisible({ timeout: 25_000 });
+    await expect(page.getByText('Red to move')).toBeVisible();
+  });
+});

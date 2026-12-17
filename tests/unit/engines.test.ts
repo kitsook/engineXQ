@@ -1,0 +1,247 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  INITIAL_FEN,
+  applyMove,
+  fromIccsSquare,
+  getGameStatus,
+  parseFen,
+  parseIccsMove,
+} from '@/core/xiangqi';
+import {
+  WukongEngineAdapter,
+  engineRegistry,
+  formatGoCommand,
+  formatPositionCommand,
+  formatSetOptionCommand,
+  parseBestMoveLine,
+  parseInfoLine,
+  resolveDifficulty,
+} from '@/engines';
+import { WukongSearchEngine } from '@/engines/wukong/searchEngine';
+import { disposeAllEngines, isSideAi, useEngineStore } from '@/store/engineStore';
+import { useGameStore } from '@/store/gameStore';
+
+describe('UCI & UCCI Protocol Formatting and Parsing', () => {
+  it('formats position, go, and setoption commands for UCI and UCCI', () => {
+    expect(formatPositionCommand(INITIAL_FEN)).toBe(`position fen ${INITIAL_FEN}`);
+    expect(formatPositionCommand(INITIAL_FEN, ['h2e2', 'h9g7'])).toBe(
+      `position fen ${INITIAL_FEN} moves h2e2 h9g7`,
+    );
+
+    expect(
+      formatGoCommand({ fen: INITIAL_FEN, depth: 8, nodes: 50000, movetimeMs: 1200 }, 'uci'),
+    ).toBe('go depth 8 nodes 50000 movetime 1200');
+    expect(formatGoCommand({ fen: INITIAL_FEN, nodes: 50000, movetimeMs: 800 }, 'ucci')).toBe(
+      'go time 800',
+    );
+    expect(formatGoCommand({ fen: INITIAL_FEN, infinite: true }, 'uci')).toBe('go infinite');
+
+    expect(formatSetOptionCommand('Threads', 4, 'uci')).toBe('setoption name Threads value 4');
+    expect(formatSetOptionCommand('usemillisec', true, 'ucci')).toBe('setoption usemillisec true');
+  });
+
+  it('parses UCI/UCCI info lines including MultiPV, cp, mate, and PV moves', () => {
+    const uciLine =
+      'info depth 14 seldepth 22 multipv 2 score cp 48 lowerbound nodes 125000 nps 450000 time 277 pv h2e2 h9g7 h0g2';
+    const info = parseInfoLine(uciLine);
+    expect(info).toMatchObject({
+      depth: 14,
+      seldepth: 22,
+      multipv: 2,
+      score: { type: 'cp', value: 48, bound: 'lowerbound' },
+      nodes: 125000,
+      nps: 450000,
+      timeMs: 277,
+      pv: ['h2e2', 'h9g7', 'h0g2'],
+    });
+
+    const mateInfo = parseInfoLine('info depth 10 score mate -3 pv a9a8');
+    expect(mateInfo?.score).toEqual({ type: 'mate', value: -3 });
+
+    // UCCI bare numeric score
+    const ucciInfo = parseInfoLine('info depth 6 score 135 pv b2e2 b9c7');
+    expect(ucciInfo?.score).toEqual({ type: 'cp', value: 135 });
+  });
+
+  it('parses bestmove and nobestmove lines', () => {
+    expect(parseBestMoveLine('bestmove h2e2 ponder h9g7')).toEqual({
+      bestMove: 'h2e2',
+      ponder: 'h9g7',
+    });
+    expect(parseBestMoveLine('bestmove (none)')).toEqual({ bestMove: '' });
+    expect(parseBestMoveLine('nobestmove')).toEqual({ bestMove: '' });
+    expect(parseBestMoveLine('readyok')).toBeNull();
+  });
+});
+
+describe('Engine Registry & Difficulty Mapping', () => {
+  it('registers Wukong JS and Pikafish WASM by default and allows dynamic pluggable engines', () => {
+    const ids = engineRegistry.listDescriptors().map((d) => d.id);
+    expect(ids).toContain('wukong-js');
+    expect(ids).toContain('pikafish-wasm');
+
+    engineRegistry.register(
+      {
+        id: 'mock-custom',
+        name: 'Mock Custom',
+        author: 'Test',
+        license: 'MIT',
+        transport: 'websocket',
+        protocol: 'ucci',
+        descriptionKey: 'engines.wukongDesc',
+        capabilities: {
+          multiPV: false,
+          skillLevel: false,
+          eloLimit: false,
+          threads: false,
+          hash: false,
+        },
+      },
+      () => new WukongEngineAdapter(),
+    );
+
+    expect(engineRegistry.has('mock-custom')).toBe(true);
+    engineRegistry.unregister('mock-custom');
+    expect(engineRegistry.has('mock-custom')).toBe(false);
+  });
+
+  it('maps beginner, max, and engine-specific custom difficulty options cleanly', () => {
+    const pikaCaps = engineRegistry.getDescriptor('pikafish-wasm')!.capabilities;
+    const wukongCaps = engineRegistry.getDescriptor('wukong-js')!.capabilities;
+
+    const begWukong = resolveDifficulty('beginner', 'wukong-js', wukongCaps);
+    const maxPika = resolveDifficulty('max', 'pikafish-wasm', pikaCaps);
+
+    // Pikafish custom: allows depth up to 30, passes nodes/threads/hash, omits skillLevel & noiseCp
+    const customPika = resolveDifficulty('custom', 'pikafish-wasm', pikaCaps, {
+      depth: 22,
+      movetimeMs: 1500,
+      skillLevel: 15,
+      noiseCp: 100,
+      nodesLimit: 100_000,
+      threads: 4,
+      hashMb: 128,
+    });
+
+    // Wukong custom: clamps depth to maxDepth (10), passes noiseCp, omits threads/hash/nodes
+    const customWukong = resolveDifficulty('custom', 'wukong-js', wukongCaps, {
+      depth: 22,
+      movetimeMs: 1500,
+      skillLevel: 15,
+      noiseCp: 80,
+      nodesLimit: 100_000,
+      threads: 4,
+      hashMb: 128,
+    });
+
+    expect(begWukong.searchParams.noiseCp).toBeGreaterThan(0);
+    expect(maxPika.searchParams.noiseCp).toBe(0);
+    expect(customPika.options).toEqual({ threads: 4, hash: 128 });
+    expect(customPika.searchParams.depth).toBe(22);
+    expect(customPika.searchParams.nodes).toBe(100_000);
+    expect(customPika.searchParams.noiseCp).toBe(0);
+
+    expect(customWukong.options).toEqual({});
+    expect(customWukong.searchParams.depth).toBe(10);
+    expect(customWukong.searchParams.nodes).toBeUndefined();
+    expect(customWukong.searchParams.noiseCp).toBe(80);
+  });
+});
+
+describe('WukongJS Built-in Search Engine', () => {
+  it('finds a forced checkmate in 1 move', () => {
+    // Red Rook on a9 pins rank 9; Red Rook on a1 -> a8 delivers immediate checkmate!
+    const mateFen = 'R3k4/9/9/9/9/9/9/9/R8/3K5 w - - 0 1';
+    const engine = new WukongSearchEngine();
+    const res = engine.search({ fen: mateFen, depth: 2, movetimeMs: 1000 });
+
+    const board = parseFen(mateFen);
+    const move = parseIccsMove(board, res.bestMove)!;
+    expect(move).not.toBeNull();
+    const next = applyMove(board, move);
+    expect(getGameStatus(next)).toEqual({ state: 'checkmate', winner: 'red' });
+  });
+
+  it('returns Multi-PV candidate lines from the initial position', async () => {
+    const adapter = new WukongEngineAdapter();
+    await adapter.init();
+    const res = await adapter.search({
+      fen: INITIAL_FEN,
+      depth: 2,
+      movetimeMs: 800,
+      multiPV: 3,
+    });
+
+    expect(res.bestMove).toMatch(/^[a-i][0-9][a-i][0-9]$/);
+    expect(res.lines?.length).toBe(3);
+    expect(new Set(res.lines?.map((l) => l.pv?.[0])).size).toBe(3);
+    await adapter.dispose();
+  });
+});
+
+describe('Game Modes (HvM / MvM) & Smart Undo', () => {
+  beforeEach(async () => {
+    await disposeAllEngines();
+    useGameStore.getState().newGame();
+    useEngineStore.getState().setGameMode('hvh');
+    useEngineStore.getState().setHumanSide('red');
+    useEngineStore.getState().setSideEngine('red', 'wukong-js');
+    useEngineStore.getState().setSideEngine('black', 'wukong-js');
+    useEngineStore.getState().setSideDifficulty('red', 'beginner');
+    useEngineStore.getState().setSideDifficulty('black', 'beginner');
+  });
+
+  it('identifies AI-controlled sides accurately across all 3 modes', () => {
+    expect(isSideAi('hvh', 'red', 'red')).toBe(false);
+    expect(isSideAi('hvh', 'red', 'black')).toBe(false);
+    expect(isSideAi('hvm', 'red', 'red')).toBe(false);
+    expect(isSideAi('hvm', 'red', 'black')).toBe(true);
+    expect(isSideAi('hvm', 'black', 'red')).toBe(true);
+    expect(isSideAi('mvm', 'red', 'red')).toBe(true);
+    expect(isSideAi('mvm', 'red', 'black')).toBe(true);
+  });
+
+  it('plays an AI reply in HvM and reverts 2 plies on smartUndo', async () => {
+    useEngineStore.getState().setGameMode('hvm');
+    useEngineStore.getState().setHumanSide('red');
+
+    // Human plays Red: h2e2
+    expect(useGameStore.getState().makeMove(fromIccsSquare('h2')!, fromIccsSquare('e2')!)).toBe(
+      true,
+    );
+    expect(useGameStore.getState().board.turn).toBe('black');
+
+    // AI replies for Black
+    const moved = await useEngineStore.getState().requestMachineMove();
+    expect(moved).toBe(true);
+    expect(useGameStore.getState().tree.getCurrentNode().ply).toBe(2);
+    expect(useGameStore.getState().board.turn).toBe('red');
+
+    // Smart undo reverts BOTH AI's reply and Human's last move back to ply 0 (Red's turn)
+    await useEngineStore.getState().smartUndo();
+    expect(useGameStore.getState().tree.getCurrentNode().ply).toBe(0);
+    expect(useGameStore.getState().board.turn).toBe('red');
+  });
+
+  it('steps moves for both sides in Machine vs Machine mode', async () => {
+    useEngineStore.getState().setGameMode('mvm');
+
+    expect(await useEngineStore.getState().requestMachineMove()).toBe(true);
+    expect(useGameStore.getState().tree.getCurrentNode().ply).toBe(1);
+    expect(useGameStore.getState().board.turn).toBe('black');
+
+    expect(await useEngineStore.getState().requestMachineMove()).toBe(true);
+    expect(useGameStore.getState().tree.getCurrentNode().ply).toBe(2);
+    expect(useGameStore.getState().board.turn).toBe('red');
+  });
+
+  it('keeps independent custom difficulty settings for Red and Black in MvM', () => {
+    useEngineStore.getState().setSideCustomDifficulty('red', { depth: 3, movetimeMs: 400 });
+    useEngineStore.getState().setSideCustomDifficulty('black', { depth: 9, movetimeMs: 2500 });
+
+    expect(useEngineStore.getState().redCustomDifficulty.depth).toBe(3);
+    expect(useEngineStore.getState().redCustomDifficulty.movetimeMs).toBe(400);
+    expect(useEngineStore.getState().blackCustomDifficulty.depth).toBe(9);
+    expect(useEngineStore.getState().blackCustomDifficulty.movetimeMs).toBe(2500);
+  });
+});

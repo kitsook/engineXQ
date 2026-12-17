@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+import {
+  MoveTree,
+  exportPgn,
+  parseIccsMove,
+  parsePgn,
+} from '@/core/xiangqi';
+
+describe('MoveTree & PGN Import/Export', () => {
+  it('supports branching variations, navigation, promotion, truncation, and serialization', () => {
+    const tree = new MoveTree();
+    const m1 = parseIccsMove(tree.getCurrentBoard(), 'h2e2')!;
+    const n1 = tree.addMove(m1, 'Central Cannon');
+
+    const m2Main = parseIccsMove(tree.getCurrentBoard(), 'h9g7')!;
+    const n2Main = tree.addMove(m2Main);
+
+    // Go back and add a variation (Same-direction Cannon: h7e7)
+    tree.goBack();
+    const m2Var = parseIccsMove(tree.getCurrentBoard(), 'h7e7')!;
+    const n2Var = tree.addMove(m2Var, 'Same-direction Cannon');
+
+    expect(n1.children).toEqual([n2Main.id, n2Var.id]);
+    expect(tree.getMainLine().map((n) => n.iccs)).toEqual(['', 'h2e2', 'h9g7']);
+
+    // Promote variation to main line
+    tree.promoteVariation(n2Var.id);
+    expect(tree.getMainLine().map((n) => n.iccs)).toEqual(['', 'h2e2', 'h7e7']);
+
+    // Round-trip serialize/deserialize
+    const serialized = tree.serialize();
+    const restored = MoveTree.deserialize(serialized);
+    expect(restored.getCurrentId()).toBe(tree.getCurrentId());
+    expect(restored.getMainLine().map((n) => n.iccs)).toEqual(['', 'h2e2', 'h7e7']);
+    expect(restored.getNode(n2Var.id)?.comment).toBe('Same-direction Cannon');
+
+    // Truncate after n1
+    restored.truncateAfter(n1.id);
+    expect(restored.getNode(n1.id)?.children).toEqual([]);
+    expect(restored.getCurrentId()).toBe(n1.id);
+  });
+
+  it('round-trips Chinese PGN with comments and variations', () => {
+    const tree = new MoveTree();
+    const addIccs = (iccs: string, comment?: string) => {
+      const m = parseIccsMove(tree.getCurrentBoard(), iccs)!;
+      return tree.addMove(m, comment);
+    };
+
+    addIccs('h2e2', '中炮开局');
+    addIccs('h9g7');
+    addIccs('h0g2');
+    addIccs('i9h9');
+
+    // Branch at ply 1 (Black's 1st move)
+    tree.goToStart();
+    tree.goForward();
+    addIccs('h7e7', '顺炮');
+    addIccs('h0g2');
+
+    const pgn = exportPgn(tree, {
+      format: 'traditional',
+      headers: {
+        Event: 'Test Match',
+        Red: 'Player A',
+        Black: 'Player B',
+        Result: '1-0',
+      },
+    });
+
+    expect(pgn).toContain('[Game "Chinese Chess"]');
+    expect(pgn).toContain('[Event "Test Match"]');
+    expect(pgn).toContain('炮二平五');
+    expect(pgn).toContain('(1... 砲8平5');
+
+    const parsed = parsePgn(pgn);
+    expect(parsed.headers.Red).toBe('Player A');
+    expect(parsed.headers.Result).toBe('1-0');
+    expect(parsed.tree.getMainLine().map((n) => n.iccs)).toEqual([
+      '',
+      'h2e2',
+      'h9g7',
+      'h0g2',
+      'i9h9',
+    ]);
+
+    // Verify variation preserved
+    const firstMoveNode = parsed.tree.getMainLine()[1]!;
+    expect(firstMoveNode.comment).toBe('中炮开局');
+    expect(firstMoveNode.children).toHaveLength(2);
+    const varFirstNode = parsed.tree.getNode(firstMoveNode.children[1]!)!;
+    expect(varFirstNode.iccs).toBe('h7e7');
+    expect(varFirstNode.comment).toBe('顺炮');
+  });
+
+  it('round-trips ICCS PGN with custom starting FEN (Black to move)', () => {
+    const customFen = '3k5/9/9/9/9/9/9/9/3R5/5K3 b - - 0 10';
+    const tree = new MoveTree(customFen);
+    tree.addMove(parseIccsMove(tree.getCurrentBoard(), 'd9e9')!);
+    tree.addMove(parseIccsMove(tree.getCurrentBoard(), 'd1d9')!);
+
+    const pgn = exportPgn(tree, { format: 'iccs', headers: { Result: '1-0' } });
+    expect(pgn).toContain(`[FEN "${customFen}"]`);
+    expect(pgn).toContain('10... d9e9 11. d1d9 1-0');
+
+    const parsed = parsePgn(pgn);
+    expect(parsed.tree.getRoot().fen).toBe(customFen);
+    expect(parsed.tree.getMainLine().map((n) => n.iccs)).toEqual(['', 'd9e9', 'd1d9']);
+  });
+});

@@ -1,0 +1,240 @@
+{
+  "app": {
+    "title": "EngineXQ",
+    "subtitle": "中国象棋"
+  },
+  "languages": {
+    "zh-TW": "繁體中文",
+    "zh-CN": "简体中文",
+    "en": "English"
+  },
+  "sides": {
+    "red": "红方",
+    "black": "黑方"
+  },
+  "modes": {
+    "hvh": "双人对弈",
+    "hvm": "人机对弈",
+    "mvm": "机机对弈",
+    "hvhShort": "双人",
+    "hvmShort": "人机",
+    "mvmShort": "机机"
+  },
+  "difficulty": {
+    "beginner": "入门",
+    "casual": "业余",
+    "intermediate": "进阶",
+    "advanced": "高手",
+    "master": "大师",
+    "max": "特大",
+    "custom": "自定义"
+  },
+  "engines": {
+    "human": "玩家",
+    "yourSide": "执棋方",
+    "selectEngine": "选择引擎",
+    "selectDifficulty": "难度等级",
+    "play": "开始对弈",
+    "pause": "暂停",
+    "stepMove": "单步",
+    "moveDelay": "每步延迟",
+    "depth": "搜索深度",
+    "thinkTime": "思考时间",
+    "randomness": "随机度",
+    "nodesLimit": "节点上限",
+    "unlimited": "不限",
+    "skillLevel": "棋力等级",
+    "threadsShort": "线程",
+    "hashShort": "置换表",
+    "thinking": "引擎思考中...",
+    "loadingEngine": "正在初始化引擎...",
+    "downloadingNnue": "正在下载 NNUE 权重...",
+    "wukongDesc": "内置高速 JavaScript 象棋引擎",
+    "pikafishWasmDesc": "强大 NNUE WebAssembly 象棋引擎 (GPL-3.0)",
+    "pikafishAssetsMissing": "尚未安装 Pikafish WASM 文件。请运行 `node scripts/fetch-pikafish-wasm.mjs`，或先切换使用 Wukong JS。",
+    "nativeBridgeDesc": "通过本地 WebSocket 桥接运行的原生 UCI／UCCI 引擎",
+    "switchToWukong": "切换至 Wukong JS"
+  },
+  "engineSettings": {
+    "title": "引擎设置与原生桥接",
+    "bridgeTitle": "本地原生引擎桥接服务器",
+    "bridgeDesc": "可选择连接至本地辅助服务器，以原生性能运行 UCI／UCCI 象棋引擎（如 Pikafish、Fairy-Stockfish、ElephantEye 或其他自定义引擎）。",
+    "bridgeHint": "启动本地桥接命令：",
+    "connect": "连接",
+    "disconnect": "断开连接",
+    "disconnected": "未连接（纯浏览器模式）",
+    "connectedCount": "已连接（{{count}} 个引擎）",
+    "performanceTitle": "引擎性能参数",
+    "enabled": "已启用",
+    "singleThread": "单线程兼容模式",
+    "threads": "CPU 线程数",
+    "hashSize": "置换表大小 (Hash)",
+    "registeredEngines": "可用引擎列表",
+    "transportNative": "原生 WS"
+  },
+  "status": {
+    "redTurn": "轮到红方走棋",
+    "blackTurn": "轮到黑方走棋",
+    "check": "将军！",
+    "checkmateRed": "绝杀 — 红方胜",
+    "checkmateBlack": "绝杀 — 黑方胜",
+    "stalemateRed": "困毙 — 红方胜",
+    "stalemateBlack": "困毙 — 黑方胜",
+    "drawSixtyMove": "和棋 — 六十回合无吃子",
+    "drawInsufficient": "和棋 — 子力不足",
+    "drawRepetition": "和棋 — 三次重复局面",
+    "plyCount": "第 {{count}} 半步",
+    "moveNumber": "第 {{count}} 回合"
+  },
+  "actions": {
+    "newGame": "新对局",
+    "undo": "悔棋",
+    "redo": "重做",
+    "flipBoard": "翻转",
+    "soundOn": "音效开启",
+    "soundOff": "静音",
+    "coords": "显示坐标",
+    "firstMove": "开局",
+    "prevMove": "上一步",
+    "nextMove": "下一步",
+    "lastMove": "终局",
+    "promoteVariation": "设为主线",
+    "branchMode": "建立变着",
+    "overwriteMode": "覆盖后续",
+    "confirmNewGame": "确定要开始新对局吗？当前的棋局进度将会清除。",
+    "close": "关闭",
+    "setupBoard": "摆棋",
+    "savedGames": "棋谱库",
+    "engineSettings": "引擎",
+    "dismiss": "知道了"
+  },
+  "resume": {
+    "banner": "已恢复上次未完成的对局。"
+  },
+  "pwa": {
+    "installApp": "安装应用"
+  },
+  "panels": {
+    "moveLog": "棋谱",
+    "analysis": "分析",
+    "review": "复盘",
+    "appearance": "外观",
+    "controls": "对局控制",
+    "noMovesYet": "尚无走法，红方先行。",
+    "variations": "变着分支",
+    "variationHint": "从历史局面走棋时："
+  },
+  "analysis": {
+    "startLive": "实时分析",
+    "stopLive": "停止分析",
+    "hint": "走法提示",
+    "multiPv": "候选路线数",
+    "arrows": "显示棋盘箭头",
+    "idle": "待机中",
+    "emptyPrompt": "开启实时分析或点击「走法提示」，即可查看多路线引擎评估。",
+    "clickToPlay": "点击走出此招"
+  },
+  "review": {
+    "analyzeGame": "全盘复盘",
+    "analyzing": "正在分析整局...",
+    "cancel": "停止",
+    "emptyPrompt": "执行全盘复盘以查看双方准确率、局势曲线与漏着／失误分析。",
+    "needMoves": "请先对弈或载入至少一步棋的棋局。",
+    "evalGraph": "局势评估曲线",
+    "clickToJump": "点击跳转",
+    "prevMistake": "上一个失误",
+    "nextMistake": "下一个失误",
+    "showBestArrow": "显示最佳招法箭头",
+    "bestWas": "引擎推荐最佳招法：{{move}}",
+    "speed": {
+      "fast": "快速",
+      "standard": "标准",
+      "deep": "深度"
+    },
+    "class": {
+      "best": "最佳",
+      "good": "良好",
+      "inaccuracy": "不精确",
+      "mistake": "失误",
+      "blunder": "大漏着"
+    }
+  },
+  "notation": {
+    "traditional": "传统",
+    "iccs": "ICCS"
+  },
+  "themes": {
+    "boardLabel": "棋盘主题",
+    "pieceLabel": "棋子样式",
+    "board": {
+      "classicWood": "经典原木",
+      "inkPaper": "水墨宣纸",
+      "darkJade": "墨玉深色",
+      "tournamentFlat": "竞技简约"
+    },
+    "piece": {
+      "traditionalCarved": "传统木雕",
+      "simplifiedModern": "现代简约",
+      "inkSeal": "篆刻印章",
+      "symbolic": "图标国际"
+    }
+  },
+  "storage": {
+    "modalTitle": "棋谱库与导入／导出",
+    "tabs": {
+      "library": "已存棋局",
+      "export": "导出",
+      "import": "导入"
+    },
+    "saveCurrentTitle": "保存当前对局",
+    "gameTitlePlaceholder": "对局标题（选填）",
+    "saveGame": "保存",
+    "savedSuccess": "已保存至棋谱库。",
+    "savedListTitle": "已保存的棋局",
+    "noSavedGames": "当前尚无已保存的棋局。",
+    "load": "载入",
+    "delete": "删除",
+    "downloadPgn": "下载 .pgn",
+    "currentFen": "当前局面 FEN",
+    "copy": "复制",
+    "copied": "已复制",
+    "copyFailed": "无法复制到剪贴板。",
+    "importPgnTitle": "导入 PGN 棋谱",
+    "uploadFile": "选择 .pgn 文件",
+    "importPgnPlaceholder": "请粘贴象棋 PGN 棋谱（支持中文记谱与 ICCS）...",
+    "importPgnAction": "载入 PGN",
+    "importPgnError": "PGN 格式无效或包含不合法走法。",
+    "importFenTitle": "载入自定义 FEN 局面",
+    "loadFen": "载入 FEN",
+    "importFenError": "FEN 局面格式无效。"
+  },
+  "editor": {
+    "title": "自定义摆棋",
+    "subtitle": "点击棋子摆放、拖拽移动位置或拖出棋盘删除",
+    "startGame": "以此局面开局",
+    "toolMove": "拖拽移动",
+    "toolErase": "清除棋子",
+    "sideToMove": "先行方",
+    "presetStart": "标准开局",
+    "presetClear": "仅留将帅",
+    "applyFen": "应用",
+    "validPosition": "局面合法 — 可以开始对局。",
+    "invalidPosition": "当前局面不符合象棋规则：",
+    "errors": {
+      "INVALID_SYNTAX": "FEN 语法无效。",
+      "INVALID_RANK_COUNT": "棋盘必须为 10 行。",
+      "INVALID_FILE_COUNT": "每一行必须为 9 列。",
+      "INVALID_PIECE_CHAR": "包含未知的棋子字符。",
+      "INVALID_TURN": "先行方标记无效。",
+      "MISSING_RED_KING": "缺少红方「帅」。",
+      "MISSING_BLACK_KING": "缺少黑方「将」。",
+      "TOO_MANY_PIECES": "棋子数量超出象棋规定上限。",
+      "KING_OUT_OF_PALACE": "将／帅必须位于己方九宫格内。",
+      "ADVISOR_OUT_OF_PALACE": "仕／士必须位于九宫格的五个合法斜点上。",
+      "ELEPHANT_INVALID_SQUARE": "相／象不可过河，且须位于己方合法田字点。",
+      "PAWN_INVALID_RANK": "兵／卒不可置于底线后方，未过河前须位于原兵线。",
+      "FLYING_GENERALS": "红帅与黑将不可在同一条直线上直接对面（王不见王）。",
+      "OPPONENT_IN_CHECK": "非行棋方当前不可已处于被将军状态。"
+    }
+  }
+}

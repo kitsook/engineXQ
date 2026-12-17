@@ -1,0 +1,48 @@
+# Dependencies
+node_modules/
+
+# Build & PWA outputs
+dist/
+dist-ssr/
+dev-dist/
+*.tsbuildinfo
+
+# Downloaded browser engine binaries & neural network weights
+public/engines/**/*.js
+public/engines/**/*.wasm
+public/engines/**/*.nnue
+public/engines/**/*.data
+public/engines/**/*.bin
+public/engines/pikafish/NNUE-License.md
+*.nnue
+
+# Local native engine bridge config & binaries (keep server/engines.example.json tracked)
+server/engines.json
+server/bin/
+
+# Tests & coverage artifacts
+coverage/
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+
+# Environment & local overrides
+.env
+.env.*
+!.env.example
+*.local
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.idea/
+*.swp
+*.swo
+*~

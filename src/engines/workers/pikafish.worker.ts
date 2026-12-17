@@ -1,0 +1,367 @@
+import {
+  formatGoCommand,
+  formatPositionCommand,
+  formatSetOptionCommand,
+  parseBestMoveLine,
+  parseInfoLine,
+} from '../protocol';
+import type {
+  EngineInfo,
+  EngineInitProgress,
+  EngineOptions,
+  SearchRequest,
+  SearchResult,
+} from '../types';
+import { loadOrFetchWeightFile } from '../weightsCache';
+
+interface PikafishModule {
+  FS?: {
+    writeFile: (path: string, data: Uint8Array) => void;
+  };
+  sendCommand?: (cmd: string) => void;
+  postMessage?: (cmd: string) => void;
+  addMessageListener?: (fn: (line: string) => void) => void;
+  cwrap?: <T extends (...args: never[]) => unknown>(
+    name: string,
+    returnType: string | null,
+    argTypes: string[],
+  ) => T;
+  ccall?: (name: string, returnType: string | null, argTypes: string[], args: unknown[]) => unknown;
+}
+
+type PikafishFactory = (config: Record<string, unknown>) => Promise<PikafishModule>;
+
+type WorkerInMessage =
+  | { id: number; type: 'init'; baseUrl: string; nnueUrl: string }
+  | { id: number; type: 'setOptions'; options: EngineOptions }
+  | { id: number; type: 'newGame' }
+  | { id: number; type: 'search'; request: SearchRequest }
+  | { id: number; type: 'stop' };
+
+type WorkerOutMessage =
+  | { id: number; type: 'progress'; progress: EngineInitProgress }
+  | { id: number; type: 'ok' }
+  | { id: number; type: 'info'; info: EngineInfo }
+  | { id: number; type: 'result'; result: SearchResult }
+  | { id: number; type: 'error'; code?: string; message: string };
+
+let engineModule: PikafishModule | null = null;
+let uciCommandFn: ((cmd: string) => void) | null = null;
+let multiThreaded = false;
+const recentEngineOutput: string[] = [];
+let activeSearch:
+  | {
+      reqId: number;
+      latestInfo?: EngineInfo;
+      lines: Map<number, EngineInfo>;
+    }
+  | null = null;
+let readyResolver: (() => void) | null = null;
+
+function postOut(msg: WorkerOutMessage): void {
+  postMessage(msg);
+}
+
+function sendUci(cmd: string): void {
+  if (uciCommandFn) {
+    uciCommandFn(cmd);
+    return;
+  }
+  if (!engineModule) throw new Error('Pikafish WASM module is not loaded');
+  if (typeof engineModule.sendCommand === 'function') {
+    engineModule.sendCommand(cmd);
+  } else if (typeof engineModule.postMessage === 'function') {
+    engineModule.postMessage(cmd);
+  } else if (typeof engineModule.ccall === 'function') {
+    engineModule.ccall('pikafish_command', null, ['string'], [cmd]);
+  } else {
+    throw new Error('Unsupported Pikafish WASM JS glue interface');
+  }
+}
+
+function handleEngineLine(rawLine: string): void {
+  const line = String(rawLine).trim();
+  if (!line) return;
+
+  if (line === 'uciok' || line === 'readyok') {
+    const resolve = readyResolver;
+    readyResolver = null;
+    resolve?.();
+    return;
+  }
+
+  if (activeSearch) {
+    const info = parseInfoLine(line);
+    if (info) {
+      activeSearch.latestInfo = info;
+      activeSearch.lines.set(info.multipv ?? 1, info);
+      postOut({ id: activeSearch.reqId, type: 'info', info });
+      return;
+    }
+
+    const best = parseBestMoveLine(line);
+    if (best) {
+      const finished = activeSearch;
+      activeSearch = null;
+      const orderedLines = Array.from(finished.lines.entries())
+        .sort(([a], [b]) => a - b)
+        .map(([, v]) => v);
+      postOut({
+        id: finished.reqId,
+        type: 'result',
+        result: {
+          bestMove: best.bestMove,
+          ponder: best.ponder,
+          info: orderedLines[0] ?? finished.latestInfo,
+          lines: orderedLines,
+        },
+      });
+    }
+  }
+}
+
+function waitForToken(command: string, timeoutMs = 15000): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      readyResolver = null;
+      reject(new Error(`Timed out waiting for Pikafish response to "${command}"`));
+    }, timeoutMs);
+
+    readyResolver = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    sendUci(command);
+  });
+}
+
+function toAbsoluteUrl(pathOrUrl: string): string {
+  return new URL(pathOrUrl, self.location.origin).href;
+}
+
+async function resolveScriptUrl(
+  baseUrl: string,
+): Promise<{ scriptUrl: string; wasmUrl: string; isMt: boolean }> {
+  const canUseThreads =
+    typeof self !== 'undefined' &&
+    Boolean((self as unknown as { crossOriginIsolated?: boolean }).crossOriginIsolated) &&
+    typeof SharedArrayBuffer !== 'undefined';
+
+  const mtUrl = toAbsoluteUrl(`${baseUrl}/pikafish.js`);
+  const mtWasmUrl = toAbsoluteUrl(`${baseUrl}/pikafish.wasm`);
+  const stUrl = toAbsoluteUrl(`${baseUrl}/pikafish-st.js`);
+  const stWasmUrl = toAbsoluteUrl(`${baseUrl}/pikafish-st.wasm`);
+
+  const tryHead = async (url: string): Promise<boolean> => {
+    try {
+      const res = await fetch(url, { method: 'HEAD' });
+      const ct = res.headers.get('content-type') ?? '';
+      return res.ok && !ct.includes('text/html');
+    } catch {
+      return false;
+    }
+  };
+
+  if (canUseThreads && (await tryHead(mtUrl))) {
+    return { scriptUrl: mtUrl, wasmUrl: mtWasmUrl, isMt: true };
+  }
+  if (await tryHead(stUrl)) {
+    return { scriptUrl: stUrl, wasmUrl: stWasmUrl, isMt: false };
+  }
+  if (await tryHead(mtUrl)) {
+    if (!canUseThreads) {
+      throw new Error(
+        'Pikafish WASM (pthread build) requires Cross-Origin Isolation (COOP/COEP headers) for SharedArrayBuffer.',
+      );
+    }
+    return { scriptUrl: mtUrl, wasmUrl: mtWasmUrl, isMt: true };
+  }
+
+  throw Object.assign(
+    new Error(
+      `Pikafish WASM assets not found in ${baseUrl}. Run "node scripts/fetch-pikafish-wasm.mjs" or see public/engines/pikafish/README.md.`,
+    ),
+    { code: 'ASSETS_MISSING' },
+  );
+}
+
+/**
+ * Loads either a classic Emscripten factory script (`var Pikafish = ...` / `self.Pikafish`)
+ * or an ES module build exporting `default` / `Pikafish`.
+ */
+async function loadPikafishFactory(scriptUrl: string): Promise<PikafishFactory> {
+  // Fetch and inspect text so classic Emscripten UMD/IIFE scripts work cleanly inside module workers
+  const res = await fetch(scriptUrl);
+  if (!res.ok) {
+    throw new Error(`Failed to fetch ${scriptUrl}: HTTP ${res.status}`);
+  }
+  const code = await res.text();
+
+  // If the script uses ES module `export`, load via native dynamic import
+  if (/\bexport\s+(default|\{|const|function|var)\b/.test(code)) {
+    const imported = (await import(/* @vite-ignore */ scriptUrl)) as {
+      default?: PikafishFactory;
+      Pikafish?: PikafishFactory;
+    };
+    const factory = imported.default ?? imported.Pikafish;
+    if (typeof factory === 'function') return factory;
+  }
+
+  // Classic Emscripten script (e.g., brianhliou/pikafish-wasm): evaluate and extract global factory
+  const loader = new Function(
+    `${code}\nreturn typeof Pikafish !== 'undefined' ? Pikafish : (typeof self !== 'undefined' ? self.Pikafish : undefined);`,
+  ) as () => unknown;
+  const factory = loader();
+  if (typeof factory !== 'function') {
+    throw new Error(`Pikafish factory missing after loading ${scriptUrl}`);
+  }
+  return factory as PikafishFactory;
+}
+
+async function initializePikafish(id: number, baseUrl: string, nnueUrl: string): Promise<void> {
+  postOut({ id, type: 'progress', progress: { stage: 'loading-wasm' } });
+
+  const { scriptUrl, wasmUrl, isMt } = await resolveScriptUrl(baseUrl);
+  multiThreaded = isMt;
+
+  const absNnueUrl = toAbsoluteUrl(nnueUrl);
+
+  // Fetch/cache NNUE weights in parallel with loading JS glue
+  postOut({ id, type: 'progress', progress: { stage: 'downloading-nnue' } });
+  const nnuePromise = loadOrFetchWeightFile(
+    'pikafish-nnue-2026-09-06',
+    absNnueUrl,
+    ({ loaded, total }) => {
+    postOut({
+      id,
+      type: 'progress',
+      progress: { stage: 'downloading-nnue', loadedBytes: loaded, totalBytes: total },
+    });
+  });
+
+  const factory = await loadPikafishFactory(scriptUrl);
+
+  recentEngineOutput.length = 0;
+
+  postOut({ id, type: 'progress', progress: { stage: 'initializing' } });
+  engineModule = await factory({
+    locateFile: (file: string) =>
+      file.endsWith('.wasm') ? wasmUrl : toAbsoluteUrl(`${baseUrl}/${file}`),
+    mainScriptUrlOrBlob: scriptUrl,
+    print: (line: string) => {
+      const str = String(line);
+      recentEngineOutput.push(str);
+      if (recentEngineOutput.length > 25) recentEngineOutput.shift();
+      handleEngineLine(str);
+    },
+    printErr: (line: string) => {
+      const str = String(line);
+      recentEngineOutput.push(str);
+      if (recentEngineOutput.length > 25) recentEngineOutput.shift();
+      if (str.startsWith('info ') || str.startsWith('bestmove')) {
+        handleEngineLine(str);
+      }
+    },
+  });
+
+  if (typeof engineModule.addMessageListener === 'function') {
+    engineModule.addMessageListener(handleEngineLine);
+  }
+
+  // Write NNUE weights into Emscripten FS BEFORE calling pikafish_initialize()
+  const nnueBuffer = await nnuePromise;
+  if (engineModule.FS) {
+    engineModule.FS.writeFile('/pikafish.nnue', new Uint8Array(nnueBuffer));
+  }
+
+  // Bind brianhliou/pikafish-wasm C entrypoints if exposed
+  if (typeof engineModule.cwrap === 'function') {
+    let initFn: (() => void) | null = null;
+    try {
+      initFn = engineModule.cwrap<() => void>('pikafish_initialize', null, []);
+      uciCommandFn = engineModule.cwrap<(cmd: string) => void>('pikafish_command', null, [
+        'string',
+      ]);
+    } catch {
+      initFn = null;
+      uciCommandFn = null;
+    }
+    if (initFn) {
+      initFn();
+    }
+  }
+
+  await waitForToken('uci');
+  sendUci(formatSetOptionCommand('EvalFile', '/pikafish.nnue', 'uci'));
+  if (!multiThreaded) {
+    sendUci(formatSetOptionCommand('Threads', 1, 'uci'));
+  }
+  await waitForToken('isready');
+
+  postOut({ id, type: 'progress', progress: { stage: 'ready' } });
+  postOut({ id, type: 'ok' });
+}
+
+self.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
+  const msg = event.data;
+  try {
+    switch (msg.type) {
+      case 'init':
+        await initializePikafish(msg.id, msg.baseUrl, msg.nnueUrl);
+        break;
+      case 'setOptions': {
+        const opts = msg.options;
+        if (opts.threads !== undefined) {
+          // Cap at 8 threads to match PTHREAD_POOL_SIZE=8 in pikafish-wasm
+          const threads = multiThreaded ? Math.max(1, Math.min(8, opts.threads)) : 1;
+          sendUci(formatSetOptionCommand('Threads', threads, 'uci'));
+        }
+        if (opts.hash !== undefined) {
+          sendUci(formatSetOptionCommand('Hash', Math.max(8, opts.hash), 'uci'));
+        }
+        if (opts.multiPV !== undefined) {
+          sendUci(formatSetOptionCommand('MultiPV', Math.max(1, opts.multiPV), 'uci'));
+        }
+        await waitForToken('isready');
+        postOut({ id: msg.id, type: 'ok' });
+        break;
+      }
+      case 'newGame':
+        sendUci('ucinewgame');
+        await waitForToken('isready');
+        postOut({ id: msg.id, type: 'ok' });
+        break;
+      case 'stop':
+        if (engineModule) {
+          sendUci('stop');
+        }
+        postOut({ id: msg.id, type: 'ok' });
+        break;
+      case 'search': {
+        if (msg.request.multiPV !== undefined) {
+          sendUci(formatSetOptionCommand('MultiPV', Math.max(1, msg.request.multiPV), 'uci'));
+        }
+        activeSearch = { reqId: msg.id, lines: new Map() };
+        sendUci(formatPositionCommand(msg.request.fen, msg.request.moves));
+        sendUci(formatGoCommand(msg.request, 'uci'));
+        break;
+      }
+    }
+  } catch (err) {
+    const code = (err as { code?: string })?.code;
+    const baseMsg =
+      err instanceof Error
+        ? err.message
+        : err && typeof err === 'object' && 'message' in err
+          ? String((err as { message: unknown }).message)
+          : String(err);
+    const tail = recentEngineOutput.slice(-6).join(' | ');
+    const message = tail && !baseMsg.includes(tail) ? `${baseMsg} (${tail})` : baseMsg;
+    postOut({
+      id: msg.id,
+      type: 'error',
+      code,
+      message,
+    });
+  }
+};

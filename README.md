@@ -1,0 +1,60 @@
+# EngineXQ — Chinese Chess (Xiangqi) Web App
+
+An offline-capable Progressive Web App (PWA) for playing and analyzing Chinese Chess (Xiangqi) on desktop and mobile browsers, with support for adding as a mobile home-screen app shortcut and plugging in native UCI/UCCI engines.
+
+## Features
+
+- **Play Modes**: Human vs Human (local), Human vs Machine (6 difficulty tiers + Custom, smart 2-ply undo), and Machine vs Machine (dual engine/difficulty selectors, play/pause/step, configurable move delay).
+- **Pluggable Engine Architecture**:
+  - **Wukong JS** (built-in pure JavaScript Web Worker engine — instant startup, zero binary setup, Multi-PV).
+  - **Pikafish (WASM)** (optional browser WebAssembly + NNUE worker with COOP/COEP multi-thread detection, single-thread fallback, and IndexedDB weight caching — run `node scripts/fetch-pikafish-wasm.mjs` to install assets).
+  - **Optional Local Native Engine Bridge** (`server/`): Run native UCI/UCCI binaries (Pikafish, Fairy-Stockfish, ElephantEye, or custom engines) over WebSocket. See [`docs/native-engines.md`](./docs/native-engines.md).
+- **Live Analysis & Post-Game Review**: Evaluation bar, Multi-PV candidate lines (1–5), board PV arrows, 1-tap Hint, and batch post-game blunder review with interactive SVG evaluation graph, accuracy %, and inline move badges (`★`, `?!`, `?`, `??`).
+- **Custom Board Setup (Board Editor)**: Piece palette with legal remaining counts, drag-to-move / drag-off-board-to-delete / tap-to-place / erase, presets, FEN import/export, and real-time legality validation.
+- **Move Log, Persistence & PGN/FEN**: Branching move tree with variation promotion, Traditional Chinese & ICCS notation toggle, automatic mid-game resume via IndexedDB, Saved Games library, and `.pgn` / FEN import & export.
+- **Themes, Orientation & Trilingual UI**: 4 board themes, 4 piece sets (consistent classic Traditional Chinese characters + Symbolic Icons), adaptive vertical (portrait) & horizontal (landscape) layouts with 180° board flip, Web Audio wood-piece sounds, and Traditional Chinese (`繁體`), Simplified Chinese (`简体`), and English (`EN`) UI switching.
+- **PWA / Mobile App Shortcut**: Web App Manifest (`standalone`, `orientation: any`), Workbox service worker offline caching, and install prompt support.
+
+## Scripts
+
+```bash
+# Development server (with COOP/COEP headers for WASM pthreads)
+npm run dev
+
+# Production build (TypeScript check + Vite bundle + PWA service worker)
+npm run build
+
+# Preview production build
+npm run preview
+
+# Unit & perft test suite (Vitest)
+npm test
+
+# End-to-end tests across desktop landscape & mobile portrait (Playwright)
+npm run test:e2e
+
+# Optional local native UCI/UCCI engine WebSocket bridge
+npm run server
+
+# Optional: download Pikafish WASM + NNUE assets into public/engines/pikafish/
+node scripts/fetch-pikafish-wasm.mjs
+```
+
+## Deployment (GitHub Pages Project Site)
+
+EngineXQ includes a ready-to-use workflow at [`.github/workflows/deploy-pages.yml`](./.github/workflows/deploy-pages.yml):
+
+1. In your GitHub repository, go to **Settings → Pages → Source** and select **GitHub Actions**.
+2. Push to `main` or `master` (or trigger **Deploy EngineXQ to GitHub Pages** manually).
+3. The workflow downloads `pikafish.js`, `pikafish.wasm`, and the verified pinned `pikafish.nnue` at deploy time (keeping them out of Git), builds with `VITE_BASE_PATH="/<repo>/"`, and deploys the PWA with a unified Workbox + COOP/COEP Service Worker (`src/sw.ts`) so `SharedArrayBuffer` / Pikafish pthreads work directly on `github.io`.
+
+## Documentation
+
+- [Requirements](./docs/requirements.md)
+- [Implementation Plan](./docs/implementation-plan.md)
+- [Native Engine Bridge Setup](./docs/native-engines.md)
+
+## License
+
+- EngineXQ source code is licensed under the [MIT License](./LICENSE).
+- Optional third-party engine artifacts downloaded at build/deploy time (Pikafish WASM under GPL-3.0 and Pikafish NNUE under Pikafish's non-commercial NNUE-License) remain subject to their own licenses. See [THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md).

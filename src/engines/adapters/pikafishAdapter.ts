@@ -1,0 +1,192 @@
+import type {
+  EngineDescriptor,
+  EngineInfo,
+  EngineInitProgress,
+  EngineOptions,
+  SearchRequest,
+  SearchResult,
+  XiangqiEngine,
+} from '../types';
+
+export const PIKAFISH_WASM_DESCRIPTOR: EngineDescriptor = {
+  id: 'pikafish-wasm',
+  name: 'Pikafish (WASM)',
+  author: 'Pikafish Developers',
+  license: 'GPL-3.0',
+  transport: 'worker-wasm',
+  protocol: 'uci',
+  descriptionKey: 'engines.pikafishWasmDesc',
+  capabilities: {
+    multiPV: true,
+    skillLevel: false,
+    eloLimit: false,
+    threads: true,
+    hash: true,
+    nodesLimit: true,
+    noiseCp: false,
+    maxDepth: 30,
+  },
+};
+
+export class PikafishAssetsMissingError extends Error {
+  readonly code = 'ASSETS_MISSING';
+  constructor(message: string) {
+    super(message);
+    this.name = 'PikafishAssetsMissingError';
+  }
+}
+
+type WorkerOutMessage =
+  | { id: number; type: 'progress'; progress: EngineInitProgress }
+  | { id: number; type: 'ok' }
+  | { id: number; type: 'info'; info: EngineInfo }
+  | { id: number; type: 'result'; result: SearchResult }
+  | { id: number; type: 'error'; code?: string; message: string };
+
+export interface PikafishAdapterConfig {
+  baseUrl?: string;
+  nnueUrl?: string;
+}
+
+export class PikafishWasmAdapter implements XiangqiEngine {
+  readonly descriptor = PIKAFISH_WASM_DESCRIPTOR;
+
+  private readonly baseUrl: string;
+  private readonly nnueUrl: string;
+  private worker: Worker | null = null;
+  private initialized = false;
+  private nextReqId = 1;
+  private pending = new Map<
+    number,
+    {
+      resolve: (val: unknown) => void;
+      reject: (err: Error) => void;
+      onInfo?: (info: EngineInfo) => void;
+      onProgress?: (progress: EngineInitProgress) => void;
+    }
+  >();
+
+  constructor(config: PikafishAdapterConfig = {}) {
+    const base =
+      typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL
+        ? import.meta.env.BASE_URL.replace(/\/$/, '')
+        : '';
+    this.baseUrl = config.baseUrl ?? `${base}/engines/pikafish`;
+    this.nnueUrl = config.nnueUrl ?? `${this.baseUrl}/pikafish.nnue`;
+  }
+
+  async init(onProgress?: (progress: EngineInitProgress) => void): Promise<void> {
+    if (this.initialized) return;
+
+    if (typeof Worker === 'undefined') {
+      throw new PikafishAssetsMissingError('Web Workers are unavailable in this environment');
+    }
+
+    const worker = new Worker(new URL('../workers/pikafish.worker.ts', import.meta.url), {
+      type: 'module',
+    });
+
+    worker.onmessage = (event: MessageEvent<WorkerOutMessage>) => {
+      const msg = event.data;
+      const entry = this.pending.get(msg.id);
+      if (!entry) return;
+
+      if (msg.type === 'progress') {
+        entry.onProgress?.(msg.progress);
+      } else if (msg.type === 'info') {
+        entry.onInfo?.(msg.info);
+      } else if (msg.type === 'ok') {
+        this.pending.delete(msg.id);
+        entry.resolve(undefined);
+      } else if (msg.type === 'result') {
+        this.pending.delete(msg.id);
+        entry.resolve(msg.result);
+      } else if (msg.type === 'error') {
+        this.pending.delete(msg.id);
+        const err =
+          msg.code === 'ASSETS_MISSING'
+            ? new PikafishAssetsMissingError(msg.message)
+            : new Error(msg.message);
+        entry.reject(err);
+      }
+    };
+
+    worker.onerror = (err) => {
+      const error = new Error(err.message || 'Pikafish WASM worker error');
+      for (const entry of this.pending.values()) {
+        entry.reject(error);
+      }
+      this.pending.clear();
+    };
+
+    this.worker = worker;
+    try {
+      await this.sendRequest(
+        { type: 'init', baseUrl: this.baseUrl, nnueUrl: this.nnueUrl },
+        undefined,
+        onProgress,
+      );
+      this.initialized = true;
+    } catch (err) {
+      await this.dispose();
+      throw err;
+    }
+  }
+
+  private sendRequest<T>(
+    payload: Record<string, unknown>,
+    onInfo?: (info: EngineInfo) => void,
+    onProgress?: (progress: EngineInitProgress) => void,
+  ): Promise<T> {
+    if (!this.worker) {
+      return Promise.reject(new Error('Pikafish WASM worker not initialized'));
+    }
+    const id = this.nextReqId++;
+    return new Promise<T>((resolve, reject) => {
+      this.pending.set(id, {
+        resolve: resolve as (val: unknown) => void,
+        reject,
+        onInfo,
+        onProgress,
+      });
+      this.worker!.postMessage({ id, ...payload });
+    });
+  }
+
+  async setOptions(options: EngineOptions): Promise<void> {
+    if (!this.initialized) await this.init();
+    await this.sendRequest({ type: 'setOptions', options });
+  }
+
+  async newGame(): Promise<void> {
+    if (!this.initialized) await this.init();
+    await this.sendRequest({ type: 'newGame' });
+  }
+
+  async search(
+    request: SearchRequest,
+    onInfo?: (info: EngineInfo) => void,
+  ): Promise<SearchResult> {
+    if (!this.initialized) await this.init();
+    return this.sendRequest<SearchResult>({ type: 'search', request }, onInfo);
+  }
+
+  async stop(): Promise<void> {
+    if (this.worker && this.initialized) {
+      const id = this.nextReqId++;
+      this.worker.postMessage({ id, type: 'stop' });
+    }
+  }
+
+  async dispose(): Promise<void> {
+    if (this.worker) {
+      this.worker.terminate();
+      this.worker = null;
+    }
+    for (const entry of this.pending.values()) {
+      entry.reject(new Error('Pikafish engine disposed'));
+    }
+    this.pending.clear();
+    this.initialized = false;
+  }
+}

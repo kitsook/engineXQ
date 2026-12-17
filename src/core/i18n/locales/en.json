@@ -1,0 +1,240 @@
+{
+  "app": {
+    "title": "EngineXQ",
+    "subtitle": "Chinese Chess"
+  },
+  "languages": {
+    "zh-TW": "繁體中文",
+    "zh-CN": "简体中文",
+    "en": "English"
+  },
+  "sides": {
+    "red": "Red",
+    "black": "Black"
+  },
+  "modes": {
+    "hvh": "Human vs Human",
+    "hvm": "Human vs Machine",
+    "mvm": "Machine vs Machine",
+    "hvhShort": "2 Players",
+    "hvmShort": "vs AI",
+    "mvmShort": "AI vs AI"
+  },
+  "difficulty": {
+    "beginner": "Beginner",
+    "casual": "Casual",
+    "intermediate": "Intermediate",
+    "advanced": "Advanced",
+    "master": "Master",
+    "max": "Grandmaster",
+    "custom": "Custom"
+  },
+  "engines": {
+    "human": "Human",
+    "yourSide": "Play as",
+    "selectEngine": "Engine",
+    "selectDifficulty": "Difficulty",
+    "play": "Play",
+    "pause": "Pause",
+    "stepMove": "Step",
+    "moveDelay": "Move delay",
+    "depth": "Depth",
+    "thinkTime": "Time",
+    "randomness": "Randomness",
+    "nodesLimit": "Nodes",
+    "unlimited": "Unlimited",
+    "skillLevel": "Skill Level",
+    "threadsShort": "Threads",
+    "hashShort": "Hash",
+    "thinking": "Engine thinking...",
+    "loadingEngine": "Initializing engine...",
+    "downloadingNnue": "Downloading NNUE weights...",
+    "wukongDesc": "Fast built-in JavaScript Xiangqi engine",
+    "pikafishWasmDesc": "Strong NNUE WebAssembly Xiangqi engine (GPL-3.0)",
+    "pikafishAssetsMissing": "Pikafish WASM files are not installed yet. Run `node scripts/fetch-pikafish-wasm.mjs` or switch to Wukong JS.",
+    "nativeBridgeDesc": "Native UCI/UCCI engine via local WebSocket bridge",
+    "switchToWukong": "Switch to Wukong JS"
+  },
+  "engineSettings": {
+    "title": "Engine Settings & Native Bridge",
+    "bridgeTitle": "Local Native Engine Bridge",
+    "bridgeDesc": "Optionally connect to a local companion server to run native UCI/UCCI binaries (Pikafish, Fairy-Stockfish, ElephantEye, or custom engines) at full native speed.",
+    "bridgeHint": "Start the local bridge with:",
+    "connect": "Connect",
+    "disconnect": "Disconnect",
+    "disconnected": "Offline (Browser Only)",
+    "connectedCount": "Connected ({{count}})",
+    "performanceTitle": "Engine Performance",
+    "enabled": "Enabled",
+    "singleThread": "Single-Thread Fallback",
+    "threads": "CPU Threads",
+    "hashSize": "Hash Table Size",
+    "registeredEngines": "Available Engines",
+    "transportNative": "Native WS"
+  },
+  "status": {
+    "redTurn": "Red to move",
+    "blackTurn": "Black to move",
+    "check": "Check!",
+    "checkmateRed": "Checkmate — Red wins",
+    "checkmateBlack": "Checkmate — Black wins",
+    "stalemateRed": "Stalemate — Red wins",
+    "stalemateBlack": "Stalemate — Black wins",
+    "drawSixtyMove": "Draw — 60-move rule",
+    "drawInsufficient": "Draw — Insufficient material",
+    "drawRepetition": "Draw — Threefold repetition",
+    "plyCount": "Ply {{count}}",
+    "moveNumber": "Move {{count}}"
+  },
+  "actions": {
+    "newGame": "New Game",
+    "undo": "Undo",
+    "redo": "Redo",
+    "flipBoard": "Flip",
+    "soundOn": "Sound On",
+    "soundOff": "Muted",
+    "coords": "Coordinates",
+    "firstMove": "Start",
+    "prevMove": "Previous",
+    "nextMove": "Next",
+    "lastMove": "End",
+    "promoteVariation": "Promote to main line",
+    "branchMode": "Branch",
+    "overwriteMode": "Overwrite",
+    "confirmNewGame": "Start a new game? Current progress will be cleared.",
+    "close": "Close",
+    "setupBoard": "Setup",
+    "savedGames": "Games / PGN",
+    "engineSettings": "Engines",
+    "dismiss": "Dismiss"
+  },
+  "resume": {
+    "banner": "Resumed your previous unfinished game."
+  },
+  "pwa": {
+    "installApp": "Install App"
+  },
+  "panels": {
+    "moveLog": "Moves",
+    "analysis": "Analysis",
+    "review": "Review",
+    "appearance": "Themes",
+    "controls": "Controls",
+    "noMovesYet": "No moves yet. Red moves first.",
+    "variations": "Variations",
+    "variationHint": "When playing from an earlier move:"
+  },
+  "analysis": {
+    "startLive": "Live Analysis",
+    "stopLive": "Stop Analysis",
+    "hint": "Hint",
+    "multiPv": "Candidate lines",
+    "arrows": "Show PV arrows",
+    "idle": "Idle",
+    "emptyPrompt": "Enable Live Analysis or tap Hint to inspect candidate lines.",
+    "clickToPlay": "Click to play this move"
+  },
+  "review": {
+    "analyzeGame": "Analyze Game",
+    "analyzing": "Analyzing game...",
+    "cancel": "Stop",
+    "emptyPrompt": "Run a full-game blunder review to inspect accuracy, turning points, and best alternatives.",
+    "needMoves": "Play or load a game with at least 1 move to run a review.",
+    "evalGraph": "Evaluation Graph",
+    "clickToJump": "Click to jump",
+    "prevMistake": "Prev Error",
+    "nextMistake": "Next Error",
+    "showBestArrow": "Show best move arrow",
+    "bestWas": "Best move was {{move}}",
+    "speed": {
+      "fast": "Fast",
+      "standard": "Standard",
+      "deep": "Deep"
+    },
+    "class": {
+      "best": "Best",
+      "good": "Good",
+      "inaccuracy": "Inaccuracy",
+      "mistake": "Mistake",
+      "blunder": "Blunder"
+    }
+  },
+  "notation": {
+    "traditional": "Traditional",
+    "iccs": "ICCS"
+  },
+  "themes": {
+    "boardLabel": "Board Theme",
+    "pieceLabel": "Piece Set",
+    "board": {
+      "classicWood": "Classic Wood",
+      "inkPaper": "Ink & Paper",
+      "darkJade": "Dark Jade",
+      "tournamentFlat": "Tournament Flat"
+    },
+    "piece": {
+      "traditionalCarved": "Traditional Carved",
+      "simplifiedModern": "Modern Flat",
+      "inkSeal": "Ink Seal",
+      "symbolic": "Symbolic Icons"
+    }
+  },
+  "storage": {
+    "modalTitle": "Saved Games & PGN / FEN",
+    "tabs": {
+      "library": "Saved Library",
+      "export": "Export",
+      "import": "Import"
+    },
+    "saveCurrentTitle": "Save Current Game",
+    "gameTitlePlaceholder": "Game title (optional)",
+    "saveGame": "Save",
+    "savedSuccess": "Game saved to library.",
+    "savedListTitle": "Saved Games",
+    "noSavedGames": "No saved games yet.",
+    "load": "Load",
+    "delete": "Delete",
+    "downloadPgn": "Download .pgn",
+    "currentFen": "Current Position FEN",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Unable to copy to clipboard.",
+    "importPgnTitle": "Import PGN",
+    "uploadFile": "Upload .pgn",
+    "importPgnPlaceholder": "Paste Xiangqi PGN here (Chinese or ICCS notation)...",
+    "importPgnAction": "Load PGN",
+    "importPgnError": "Invalid PGN format or illegal move.",
+    "importFenTitle": "Load Custom FEN",
+    "loadFen": "Load FEN",
+    "importFenError": "Invalid FEN position."
+  },
+  "editor": {
+    "title": "Board Editor",
+    "subtitle": "Place, move, or remove pieces to create a custom starting position",
+    "startGame": "Play Position",
+    "toolMove": "Move / Drag",
+    "toolErase": "Erase",
+    "sideToMove": "Side to move",
+    "presetStart": "Standard",
+    "presetClear": "Kings Only",
+    "applyFen": "Apply",
+    "validPosition": "Valid Xiangqi position — ready to play.",
+    "invalidPosition": "Position has rule violations:",
+    "errors": {
+      "INVALID_SYNTAX": "Invalid FEN syntax.",
+      "INVALID_RANK_COUNT": "Board must have 10 ranks.",
+      "INVALID_FILE_COUNT": "Each rank must have 9 files.",
+      "INVALID_PIECE_CHAR": "Unrecognized piece character.",
+      "INVALID_TURN": "Invalid side to move.",
+      "MISSING_RED_KING": "Red General (帥) is missing.",
+      "MISSING_BLACK_KING": "Black General (將) is missing.",
+      "TOO_MANY_PIECES": "Piece count exceeds standard Xiangqi limits.",
+      "KING_OUT_OF_PALACE": "General must be placed inside its 3×3 palace.",
+      "ADVISOR_OUT_OF_PALACE": "Advisor must be on one of the 5 diagonal palace intersections.",
+      "ELEPHANT_INVALID_SQUARE": "Elephant cannot cross the river and must sit on a valid point.",
+      "PAWN_INVALID_RANK": "Soldier cannot be behind its home rank or off starting files before the river.",
+      "FLYING_GENERALS": "Red and Black Generals cannot face each other directly.",
+      "OPPONENT_IN_CHECK": "The non-moving side cannot already be in check."
+    }
+  }
+}
