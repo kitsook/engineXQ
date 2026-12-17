@@ -32,7 +32,15 @@ When built or deployed with optional external engine binaries and weights, the f
 
 - EngineXQ's built-in pure TypeScript JavaScript engine (`src/engines/wukong/`) is inspired by the didactic architecture of Wukong Xiangqi by Maksim Korzh (MIT License, https://github.com/maksimKorzh/wukong-xiangqi).
 
-## 4. Core Open-Source Libraries
+## 4. CNS11643 Shuowen Jiezi Small Seal Font (`全字庫說文解字`) — Open Government Data License v1.0
+
+- **Artifact (subsetted to 12 Xiangqi piece glyphs):**
+  - `src/assets/fonts/shuowen-small-seal.woff2` (derived from `ebas927.ttf` with normalized horizontal metrics for SVG centering)
+- **Provider:** CNS11643 Chinese Standard Interchange Code Full Repertoire (Ministry of Digital Affairs / National Development Council, Taiwan)
+- **Source:** https://www.cns11643.gov.tw/downloadList.jsp?ID=2&ID2=20
+- **License:** Taiwan Open Government Data License, version 1.0 (https://data.gov.tw/license — compatible with CC-BY 4.0; permits commercial use, modification/subsetting, and redistribution with attribution).
+
+## 5. Core Open-Source Libraries
 
 - **React / React DOM** — MIT
 - **Zustand** — MIT

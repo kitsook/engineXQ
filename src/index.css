@@ -1,1 +1,9 @@
 @import 'tailwindcss';
+
+@font-face {
+  font-family: 'Shuowen Small Seal';
+  src: url('./assets/fonts/shuowen-small-seal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}

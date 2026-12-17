@@ -177,14 +177,17 @@ export function Piece({
       ) : (
         <text
           x={0}
-          y={1.5}
+          y={-1 + radius * (theme.textYScale ?? 0.055)}
           lang="en"
           textAnchor="middle"
           dominantBaseline="central"
           fill={inkColor}
+          stroke={theme.textStrokeScale ? inkColor : undefined}
+          strokeWidth={theme.textStrokeScale ? radius * theme.textStrokeScale : undefined}
+          strokeLinejoin={theme.textStrokeScale ? 'round' : undefined}
           fontFamily={theme.fontFamily}
-          fontSize={radius * 1.12}
-          fontWeight={700}
+          fontSize={radius * (theme.fontSizeScale ?? 1.12)}
+          fontWeight={theme.fontWeight ?? 700}
           style={{ userSelect: 'none' }}
         >
           {label}

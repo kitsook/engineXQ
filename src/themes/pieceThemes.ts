@@ -7,6 +7,10 @@ export interface PieceTheme {
   nameKey: string;
   renderMode: 'text' | 'symbolic';
   fontFamily: string;
+  fontWeight?: number;
+  fontSizeScale?: number;
+  textYScale?: number;
+  textStrokeScale?: number;
   discFill: string;
   discHighlight: string;
   discBorder: string;
@@ -22,6 +26,15 @@ export interface PieceTheme {
 const TRADITIONAL_LABELS: Record<Side, Record<PieceType, string>> = {
   red: { k: '帥', a: '仕', b: '相', n: '傌', r: '俥', c: '炮', p: '兵' },
   black: { k: '將', a: '士', b: '象', n: '馬', r: '車', c: '砲', p: '卒' },
+};
+
+/**
+ * Historical Small Seal script (小篆) labels from Shuowen Jiezi (說文解字).
+ * Uses classical 馬 / 車 / 炮 / 包 forms authentic to ancient seal-script sets.
+ */
+const SEAL_LABELS: Record<Side, Record<PieceType, string>> = {
+  red: { k: '帥', a: '仕', b: '相', n: '馬', r: '車', c: '炮', p: '兵' },
+  black: { k: '將', a: '士', b: '象', n: '馬', r: '車', c: '包', p: '卒' },
 };
 
 export const PIECE_THEMES: Record<PieceThemeId, PieceTheme> = {
@@ -45,7 +58,7 @@ export const PIECE_THEMES: Record<PieceThemeId, PieceTheme> = {
     id: 'simplified-modern',
     nameKey: 'themes.piece.simplifiedModern',
     renderMode: 'text',
-    fontFamily: '"Kaiti TC", "STKaiti", "DFKai-SB", "Noto Serif TC", system-ui, serif',
+    fontFamily: '"Kaiti TC", "STKaiti", "DFKai-SB", "KaiTi", "Noto Serif TC", Georgia, serif',
     discFill: '#fdfbf7',
     discHighlight: '#ffffff',
     discBorder: '#cbd5e1',
@@ -61,7 +74,11 @@ export const PIECE_THEMES: Record<PieceThemeId, PieceTheme> = {
     id: 'ink-seal',
     nameKey: 'themes.piece.inkSeal',
     renderMode: 'text',
-    fontFamily: '"Songti TC", "STSong", "Noto Serif TC", "SimSun", serif',
+    fontFamily: '"Shuowen Small Seal", "Songti TC", "STSong", "Noto Serif TC", "SimSun", serif',
+    fontWeight: 400,
+    fontSizeScale: 1.08,
+    textYScale: 0,
+    textStrokeScale: 0.024,
     discFill: '#f3ead8',
     discHighlight: '#fbf6ec',
     discBorder: '#57534e',
@@ -71,7 +88,7 @@ export const PIECE_THEMES: Record<PieceThemeId, PieceTheme> = {
     blackText: '#1c1917',
     blackRing: '#1c1917',
     hasDoubleRing: true,
-    labels: TRADITIONAL_LABELS,
+    labels: SEAL_LABELS,
   },
   symbolic: {
     id: 'symbolic',
