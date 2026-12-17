@@ -23,6 +23,7 @@ import { useGameStore } from './gameStore';
 
 let reviewAbortController: AbortController | null = null;
 let liveAnalysisRunId = 0;
+let hintRunId = 0;
 
 export interface AnalysisStoreState {
   enabled: boolean;
@@ -87,6 +88,7 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
   showBestMoveArrow: true,
 
   setEnabled: (enabled) => {
+    hintRunId += 1;
     if (!enabled) {
       liveAnalysisRunId += 1;
       void liveAnalyzer.stop();
@@ -96,9 +98,15 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
         initProgress: null,
         lines: [],
         hintMove: null,
+        hintLoading: false,
       });
     } else {
-      set({ enabled: true, analysisError: null });
+      set({
+        enabled: true,
+        analysisError: null,
+        hintMove: null,
+        hintLoading: false,
+      });
     }
   },
 
@@ -198,6 +206,9 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
     const game = useGameStore.getState();
     if (game.status.state !== 'ongoing') return null;
 
+    const myHintId = ++hintRunId;
+    liveAnalysisRunId += 1;
+
     const fen = serializeFen(game.board);
     const path = game.tree.getPathTo(game.currentNodeId);
     const rootFen = path[0]?.fen ?? fen;
@@ -207,7 +218,7 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
       .filter(Boolean);
     const { engineId, analysisSpeed } = get();
     const { threads, hashMb } = useEngineStore.getState().redCustomDifficulty;
-    set({ hintLoading: true, analysisError: null });
+    set({ hintLoading: true, analyzing: false, analysisError: null });
 
     try {
       const hint = await liveAnalyzer.computeHint(
@@ -217,6 +228,7 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
         analysisSpeed,
         { rootFen, moves: moves.length > 0 ? moves : undefined },
       );
+      if (myHintId !== hintRunId) return null;
       set({
         hintLoading: false,
         hintMove: hint,
@@ -224,6 +236,7 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
       });
       return hint;
     } catch (err) {
+      if (myHintId !== hintRunId) return null;
       const code =
         err instanceof PikafishAssetsMissingError
           ? err.code
