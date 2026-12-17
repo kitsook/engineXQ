@@ -38,6 +38,7 @@ export function MoveLogPanel() {
   const notationFormat = useUiStore((s) => s.notationFormat);
   const setNotationFormat = useUiStore((s) => s.setNotationFormat);
 
+  const listContainerRef = useRef<HTMLDivElement | null>(null);
   const activeButtonRef = useRef<HTMLButtonElement | null>(null);
 
   void version;
@@ -81,7 +82,18 @@ export function MoveLogPanel() {
       : [];
 
   useEffect(() => {
-    activeButtonRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const container = listContainerRef.current;
+    const activeEl = activeButtonRef.current;
+    if (!container || !activeEl) return;
+
+    const containerRect = container.getBoundingClientRect();
+    const elRect = activeEl.getBoundingClientRect();
+
+    if (elRect.top < containerRect.top) {
+      container.scrollTop -= containerRect.top - elRect.top + 6;
+    } else if (elRect.bottom > containerRect.bottom) {
+      container.scrollTop += elRect.bottom - containerRect.bottom + 6;
+    }
   }, [currentNodeId]);
 
   const canGoBack = currentNode.parentId !== null;
@@ -169,7 +181,10 @@ export function MoveLogPanel() {
       )}
 
       {/* Move Table */}
-      <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-stone-800 bg-stone-950/50 p-1.5">
+      <div
+        ref={listContainerRef}
+        className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-stone-800 bg-stone-950/50 p-1.5"
+      >
         {rows.length === 0 ? (
           <div className="flex h-28 items-center justify-center text-center text-xs text-stone-500">
             {t('panels.noMovesYet')}

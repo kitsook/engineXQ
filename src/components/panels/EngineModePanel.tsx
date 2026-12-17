@@ -1,4 +1,4 @@
-import { AlertCircle, Bot, Cpu, Loader2, Pause, Play, SkipForward, Users } from 'lucide-react';
+import { AlertCircle, Bot, Cpu, Pause, Play, SkipForward, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   DIFFICULTY_LIST,
@@ -37,8 +37,6 @@ export function EngineModePanel() {
   const mvmPlaying = useEngineStore((s) => s.mvmPlaying);
   const mvmDelayMs = useEngineStore((s) => s.mvmDelayMs);
   const isThinking = useEngineStore((s) => s.isThinking);
-  const activeInfo = useEngineStore((s) => s.activeInfo);
-  const initProgress = useEngineStore((s) => s.initProgress);
   const engineError = useEngineStore((s) => s.engineError);
 
   const setGameMode = useEngineStore((s) => s.setGameMode);
@@ -434,34 +432,6 @@ export function EngineModePanel() {
               ))}
             </select>
           </div>
-        </div>
-      )}
-
-      {/* Engine Loading / NNUE Download Progress */}
-      {initProgress && initProgress.stage !== 'ready' && (
-        <div className="flex items-center gap-2 rounded-lg border border-sky-700/60 bg-sky-950/40 px-2.5 py-1.5 text-xs text-sky-200">
-          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
-          <span className="truncate">
-            {initProgress.stage === 'downloading-nnue' && initProgress.totalBytes
-              ? `${t('engines.downloadingNnue')} (${(initProgress.loadedBytes! / 1048576).toFixed(1)} / ${(initProgress.totalBytes / 1048576).toFixed(1)} MB)`
-              : t('engines.loadingEngine')}
-          </span>
-        </div>
-      )}
-
-      {/* Live Thinking Status */}
-      {isThinking && !initProgress && (
-        <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-700/50 bg-amber-950/35 px-2.5 py-1.5 text-xs text-amber-200">
-          <span className="flex items-center gap-1.5 font-medium">
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-400" />
-            <span>{t('engines.thinking')}</span>
-          </span>
-          {activeInfo?.depth !== undefined && (
-            <span className="font-mono text-[11px] opacity-85">
-              d{activeInfo.depth}
-              {activeInfo.nodes ? ` · ${activeInfo.nodes.toLocaleString()}n` : ''}
-            </span>
-          )}
         </div>
       )}
 

@@ -1,4 +1,4 @@
-import { ArrowUpDown, Redo2, RotateCcw, Undo2 } from 'lucide-react';
+import { ArrowUpDown, Loader2, Redo2, RotateCcw, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAnalysisStore } from '@/store/analysisStore';
 import { useEngineStore } from '@/store/engineStore';
@@ -24,6 +24,8 @@ export function GameControls({ compact = false }: GameControlsProps) {
   const cancelSearch = useEngineStore((s) => s.cancelSearch);
   const setMvmPlaying = useEngineStore((s) => s.setMvmPlaying);
   const isThinking = useEngineStore((s) => s.isThinking);
+  const activeInfo = useEngineStore((s) => s.activeInfo);
+  const initProgress = useEngineStore((s) => s.initProgress);
 
   void version;
   const currentNode = tree.getCurrentNode();
@@ -31,10 +33,40 @@ export function GameControls({ compact = false }: GameControlsProps) {
   const canRedo = currentNode.children.length > 0 && !isThinking;
   const hasAnyMoves = tree.getRoot().children.length > 0;
 
+  const isLoadingEngine = Boolean(initProgress && initProgress.stage !== 'ready');
+  const nnuePct =
+    isLoadingEngine &&
+    initProgress?.stage === 'downloading-nnue' &&
+    initProgress.totalBytes &&
+    initProgress.loadedBytes !== undefined
+      ? Math.min(100, Math.round((initProgress.loadedBytes / initProgress.totalBytes) * 100))
+      : null;
+
   let statusText: string;
   let statusTone = 'bg-stone-800/90 text-stone-200 border-stone-700';
+  let statusRight: string = t('status.plyCount', { count: currentNode.ply });
+  let showSpinner = false;
+  let spinnerClass = 'text-amber-400';
 
-  if (status.state === 'checkmate') {
+  if (isLoadingEngine) {
+    showSpinner = true;
+    spinnerClass = 'text-sky-400';
+    statusTone = 'bg-sky-950/50 text-sky-200 border-sky-700/60';
+    if (initProgress?.stage === 'downloading-nnue' && initProgress.totalBytes) {
+      statusText = t('engines.downloadingNnue');
+      statusRight = `${((initProgress.loadedBytes ?? 0) / 1048576).toFixed(1)} / ${(initProgress.totalBytes / 1048576).toFixed(1)} MB`;
+    } else {
+      statusText = t('engines.loadingEngine');
+    }
+  } else if (isThinking) {
+    showSpinner = true;
+    spinnerClass = 'text-amber-400';
+    statusTone = 'bg-amber-950/45 text-amber-200 border-amber-700/60';
+    statusText = t('engines.thinking');
+    if (activeInfo?.depth !== undefined) {
+      statusRight = `d${activeInfo.depth}${activeInfo.nodes ? ` · ${activeInfo.nodes.toLocaleString()}n` : ''}`;
+    }
+  } else if (status.state === 'checkmate') {
     statusText = t(status.winner === 'red' ? 'status.checkmateRed' : 'status.checkmateBlack');
     statusTone = 'bg-emerald-950/70 text-emerald-200 border-emerald-600/60';
   } else if (status.state === 'stalemate') {
@@ -70,12 +102,20 @@ export function GameControls({ compact = false }: GameControlsProps) {
   return (
     <div className="flex flex-col gap-2">
       <div
-        className={`flex items-center justify-between rounded-lg border px-3 py-2 text-sm font-medium ${statusTone}`}
+        className={`relative flex h-9 items-center justify-between gap-2 overflow-hidden rounded-lg border px-3 text-sm font-medium transition-colors duration-150 ${statusTone}`}
       >
-        <span>{statusText}</span>
-        <span className="text-xs opacity-75">
-          {t('status.plyCount', { count: currentNode.ply })}
+        <span className="flex min-w-0 items-center gap-1.5">
+          {showSpinner && <Loader2 className={`h-3.5 w-3.5 shrink-0 animate-spin ${spinnerClass}`} />}
+          <span className="truncate">{statusText}</span>
         </span>
+        <span className="shrink-0 font-mono text-xs tabular-nums opacity-80">{statusRight}</span>
+        {nnuePct !== null && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-0 left-0 h-0.5 bg-sky-400/80 transition-[width] duration-150"
+            style={{ width: `${nnuePct}%` }}
+          />
+        )}
       </div>
 
       <div className={`grid grid-cols-4 gap-2 ${compact ? 'text-xs' : 'text-sm'}`}>

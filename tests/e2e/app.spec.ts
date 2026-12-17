@@ -32,7 +32,7 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
     await page.goto('/');
 
     // Ensure English UI for consistent assertions
-    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await page.getByLabel('Language').selectOption('en');
     await expect(page.getByText('Red to move')).toBeVisible();
 
     // Verify no horizontal overflow on desktop landscape
@@ -75,17 +75,21 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
-    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await page.getByLabel('Language').selectOption('en');
 
     const hasHorizontalOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
     );
     expect(hasHorizontalOverflow).toBe(false);
 
-    // Play a move in portrait
+    // Play a move in portrait and verify the page does NOT auto-scroll down to the move log
+    const scrollBefore = await page.evaluate(() => window.scrollY);
     await clickSquare(page, 7, 2);
     await clickSquare(page, 4, 2);
     await expect(page.getByText('炮二平五')).toBeVisible();
+    await page.waitForTimeout(150);
+    const scrollAfter = await page.evaluate(() => window.scrollY);
+    expect(scrollAfter).toBe(scrollBefore);
 
     // Switch across all 4 tabs
     await page.getByRole('button', { name: 'Analysis' }).last().click();
@@ -105,15 +109,15 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
     const getPieceTexts = () =>
       page.locator('svg[aria-label="Chinese Chess Board"] text[lang="en"]').allTextContents();
 
-    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await page.getByLabel('Language').selectOption('en');
     const enPieces = await getPieceTexts();
     await expect(page.getByText('Red to move')).toBeVisible();
 
-    await page.getByRole('button', { name: '繁體', exact: true }).click();
+    await page.getByLabel('Language').selectOption('zh-TW');
     await expect(page.getByText('輪到紅方走棋')).toBeVisible();
     expect(await getPieceTexts()).toEqual(enPieces);
 
-    await page.getByRole('button', { name: '简体', exact: true }).click();
+    await page.getByLabel('Language').selectOption('zh-CN');
     await expect(page.getByText('轮到红方走棋')).toBeVisible();
     expect(await getPieceTexts()).toEqual(enPieces);
   });
@@ -123,7 +127,7 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
   }) => {
     await page.setViewportSize({ width: 1280, height: 860 });
     await page.goto('/');
-    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await page.getByLabel('Language').selectOption('en');
 
     await page.getByRole('button', { name: 'vs AI', exact: true }).click();
     // Pick Beginner for fast response
@@ -145,7 +149,7 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
   test('Board Editor validates positions and launches custom games', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 860 });
     await page.goto('/');
-    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await page.getByLabel('Language').selectOption('en');
 
     await page.getByRole('button', { name: 'Setup' }).click();
     await expect(page.getByText('Board Editor')).toBeVisible();
@@ -163,7 +167,7 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
-    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await page.getByLabel('Language').selectOption('en');
 
     // Play 2 quick moves
     await clickSquare(page, 7, 2);
@@ -212,7 +216,7 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
 
     await page.setViewportSize({ width: 1280, height: 860 });
     await page.goto('/');
-    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await page.getByLabel('Language').selectOption('en');
 
     await page.getByRole('button', { name: 'vs AI', exact: true }).click();
     await page.locator('select[aria-label="Engine"]').selectOption('pikafish-wasm');

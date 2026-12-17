@@ -5,7 +5,6 @@ import {
   Cpu,
   Download,
   FolderOpen,
-  Globe,
   LayoutGrid,
   Palette,
   ScrollText,
@@ -412,26 +411,19 @@ export function AppShell() {
             </button>
           )}
 
-          {/* Trilingual Language Selector */}
-          <div className="flex items-center gap-1 rounded-lg border border-stone-700 bg-stone-950/80 px-1 py-0.5">
-            <Globe className="hidden h-3.5 w-3.5 text-stone-400 lg:block" />
-            <div className="flex items-center">
-              {SUPPORTED_LANGUAGES.map((lang: SupportedLanguage) => (
-                <button
-                  key={lang}
-                  type="button"
-                  onClick={() => setLanguage(lang)}
-                  className={`rounded px-1.5 py-1 text-[11px] font-medium transition sm:px-2 sm:text-xs ${
-                    language === lang
-                      ? 'bg-amber-600 text-white'
-                      : 'text-stone-400 hover:text-stone-200'
-                  }`}
-                >
-                  {lang === 'zh-TW' ? '繁體' : lang === 'zh-CN' ? '简体' : 'EN'}
-                </button>
-              ))}
-            </div>
-          </div>
+          {/* Trilingual Language Dropdown */}
+          <select
+            aria-label="Language"
+            value={language}
+            onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
+            className="h-8 min-w-8 cursor-pointer appearance-none rounded-lg border border-stone-700 bg-stone-900 px-2 text-center text-xs font-semibold text-stone-200 transition hover:bg-stone-800 hover:text-stone-100 focus:border-amber-500 focus:outline-none"
+          >
+            {SUPPORTED_LANGUAGES.map((lang: SupportedLanguage) => (
+              <option key={lang} value={lang} className="bg-stone-900 text-stone-100">
+                {lang === 'zh-TW' ? '繁' : lang === 'zh-CN' ? '简' : 'EN'}
+              </option>
+            ))}
+          </select>
 
           <button
             type="button"
