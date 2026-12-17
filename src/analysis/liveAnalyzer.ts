@@ -8,10 +8,10 @@ import {
 } from '@/engines';
 import { normalizeScoreToRed, type NormalizedScore } from './evalUtils';
 
-export type AnalysisSpeed = 'fast' | 'standard' | 'deep';
+export type AnalysisSpeed = 'fast' | 'standard' | 'deep' | 'infinite';
 
 export const LIVE_ANALYSIS_PARAMS: Record<
-  AnalysisSpeed,
+  Exclude<AnalysisSpeed, 'infinite'>,
   { wukongDepth: number; wukongMs: number; uciDepth: number; uciMs: number }
 > = {
   fast: { wukongDepth: 3, wukongMs: 800, uciDepth: 10, uciMs: 1000 },
@@ -20,7 +20,7 @@ export const LIVE_ANALYSIS_PARAMS: Record<
 };
 
 export const HINT_PARAMS: Record<
-  AnalysisSpeed,
+  Exclude<AnalysisSpeed, 'infinite'>,
   { wukongDepth: number; wukongMs: number; uciDepth: number; uciMs: number }
 > = {
   fast: { wukongDepth: 3, wukongMs: 500, uciDepth: 8, uciMs: 500 },
@@ -150,14 +150,16 @@ export class LiveAnalyzer {
     };
 
     const isWukong = params.engineId === 'wukong-js';
-    const tier = LIVE_ANALYSIS_PARAMS[params.speed ?? 'standard'];
+    const isInfinite = params.speed === 'infinite' && params.depth === undefined && params.movetimeMs === undefined;
+    const tier = LIVE_ANALYSIS_PARAMS[params.speed === 'infinite' ? 'deep' : (params.speed ?? 'standard')];
     const result = await engine.search(
       {
         fen: params.rootFen ?? params.fen,
         moves: params.rootFen && params.moves && params.moves.length > 0 ? params.moves : undefined,
         multiPV: params.multiPV,
-        depth: params.depth ?? (isWukong ? tier.wukongDepth : tier.uciDepth),
-        movetimeMs: params.movetimeMs ?? (isWukong ? tier.wukongMs : tier.uciMs),
+        infinite: isInfinite || undefined,
+        depth: isInfinite ? undefined : (params.depth ?? (isWukong ? tier.wukongDepth : tier.uciDepth)),
+        movetimeMs: isInfinite ? undefined : (params.movetimeMs ?? (isWukong ? tier.wukongMs : tier.uciMs)),
       },
       handleInfo,
     );
@@ -181,7 +183,7 @@ export class LiveAnalyzer {
     history?: { rootFen: string; moves?: string[] },
   ): Promise<HintResult | null> {
     const isWukong = engineId === 'wukong-js';
-    const tier = HINT_PARAMS[speed];
+    const tier = HINT_PARAMS[speed === 'infinite' ? 'deep' : speed];
     const lines = await this.analyze(
       {
         fen,

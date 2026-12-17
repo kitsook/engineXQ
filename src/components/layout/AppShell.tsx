@@ -199,7 +199,7 @@ export function AppShell() {
       return arrows;
     }
 
-    if (reviewReport && showBestMoveArrow) {
+    if (activeTab === 'review' && reviewReport && showBestMoveArrow) {
       const reviewed = reviewReport.plies.find((p) => p.nodeId === currentNodeId);
       if (
         reviewed &&
@@ -222,6 +222,7 @@ export function AppShell() {
 
     return arrows;
   }, [
+    activeTab,
     analysisEnabled,
     analysisLines,
     board,

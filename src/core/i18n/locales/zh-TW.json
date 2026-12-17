@@ -149,7 +149,9 @@
     "speed": {
       "fast": "快速",
       "standard": "標準",
-      "deep": "深度"
+      "deep": "深度",
+      "infinite": "∞",
+      "infiniteTitle": "持續分析 — 持續深化直到走下一步棋"
     },
     "class": {
       "best": "最佳",

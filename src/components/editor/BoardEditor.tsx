@@ -317,17 +317,16 @@ export function BoardEditor({ initialFen, onStartFromFen, onClose }: BoardEditor
       </header>
 
       {/* Main Editor Body */}
-      <div className="mx-auto flex min-h-0 w-full max-w-[1280px] flex-1 flex-col gap-4 overflow-y-auto p-3 lg:flex-row lg:items-start lg:justify-center lg:overflow-hidden lg:p-4">
+      <div className="mx-auto flex min-h-0 w-full max-w-[1400px] flex-1 flex-col gap-4 overflow-y-auto p-3 lg:flex-row lg:items-center lg:justify-center lg:gap-5 lg:overflow-hidden lg:p-4">
         {/* Interactive Board */}
-        <div className="mx-auto flex w-full max-w-[460px] shrink-0 flex-col items-center lg:mx-0 lg:h-full lg:max-w-none lg:w-auto">
+        <div className="mx-auto flex w-full max-w-[460px] shrink-0 items-center justify-center lg:mx-0 lg:h-full lg:min-h-0 lg:min-w-0 lg:max-w-none lg:flex-1">
           <div
-            className="relative w-full select-none overflow-hidden rounded-xl shadow-2xl"
+            className="relative select-none overflow-hidden rounded-xl shadow-2xl"
             style={{
               backgroundColor: boardTheme.frameBg,
               border: `3px solid ${boardTheme.frameBorder}`,
+              width: 'min(100%, calc((100dvh - 104px) * 0.8968))',
               aspectRatio: `${BOARD_SVG_WIDTH} / ${BOARD_SVG_HEIGHT}`,
-              maxHeight: 'calc(100dvh - 110px)',
-              maxWidth: 'min(100%, calc((100dvh - 110px) * 0.8968))',
             }}
           >
             <svg
@@ -388,7 +387,7 @@ export function BoardEditor({ initialFen, onStartFromFen, onClose }: BoardEditor
         </div>
 
         {/* Right Controls & Palette */}
-        <div className="flex w-full flex-col gap-3 lg:h-full lg:w-[420px] lg:overflow-y-auto">
+        <div className="flex w-full shrink-0 flex-col gap-3 lg:h-full lg:w-[400px] lg:overflow-y-auto xl:w-[420px]">
           {/* Tools */}
           <div className="rounded-xl border border-stone-800 bg-stone-900/80 p-3">
             <div className="mb-2 grid grid-cols-2 gap-2">

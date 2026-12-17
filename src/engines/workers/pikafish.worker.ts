@@ -60,6 +60,33 @@ let activeSearch:
     }
   | null = null;
 let readyResolver: (() => void) | null = null;
+let stopResolvers: Array<() => void> = [];
+
+function resolveStopWaiters(): void {
+  if (stopResolvers.length === 0) return;
+  const waiters = stopResolvers;
+  stopResolvers = [];
+  for (const fn of waiters) fn();
+}
+
+async function stopActiveSearch(): Promise<void> {
+  if (!activeSearch || !engineModule) return;
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(() => {
+      resolve();
+    }, 1500);
+    stopResolvers.push(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+    try {
+      sendUci('stop');
+    } catch {
+      clearTimeout(timer);
+      resolve();
+    }
+  });
+}
 
 function postOut(msg: WorkerOutMessage): void {
   postMessage(msg);
@@ -128,6 +155,7 @@ function handleEngineLine(rawLine: string): void {
           lines: orderedLines,
         },
       });
+      resolveStopWaiters();
     }
   }
 }
@@ -364,12 +392,13 @@ self.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
         postOut({ id: msg.id, type: 'ok' });
         break;
       case 'stop':
-        if (engineModule) {
-          sendUci('stop');
-        }
+        await stopActiveSearch();
         postOut({ id: msg.id, type: 'ok' });
         break;
       case 'search': {
+        if (activeSearch) {
+          await stopActiveSearch();
+        }
         if (msg.request.multiPV !== undefined) {
           const multiPV = Math.max(1, msg.request.multiPV);
           if (multiPV !== appliedMultiPV) {

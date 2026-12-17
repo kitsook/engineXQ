@@ -15,7 +15,7 @@ import { useEngineStore } from '@/store/engineStore';
 import { useGameStore } from '@/store/gameStore';
 import { useUiStore } from '@/store/uiStore';
 
-const ANALYSIS_SPEEDS: readonly AnalysisSpeed[] = ['fast', 'standard', 'deep'];
+const ANALYSIS_SPEEDS: readonly AnalysisSpeed[] = ['fast', 'standard', 'deep', 'infinite'];
 
 export function AnalysisPanel() {
   const { t } = useTranslation();
@@ -131,13 +131,14 @@ export function AnalysisPanel() {
         </button>
       </div>
 
-      {/* Analysis & Hint Depth Level Selector (Fast / Standard / Deep) */}
-      <div className="grid grid-cols-3 gap-1 rounded-lg border border-stone-800 bg-stone-950/70 p-0.5 text-[11px]">
+      {/* Analysis & Hint Depth Level Selector (Fast / Standard / Deep / Continuous) */}
+      <div className="grid grid-cols-4 gap-1 rounded-lg border border-stone-800 bg-stone-950/70 p-0.5 text-[11px]">
         {ANALYSIS_SPEEDS.map((sp) => (
           <button
             key={sp}
             type="button"
             onClick={() => setAnalysisSpeed(sp)}
+            title={sp === 'infinite' ? t('review.speed.infiniteTitle') : undefined}
             className={`rounded-md py-1 font-medium transition ${
               analysisSpeed === sp
                 ? 'bg-stone-700 text-amber-200 shadow-sm'

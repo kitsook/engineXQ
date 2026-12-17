@@ -149,7 +149,9 @@
     "speed": {
       "fast": "Fast",
       "standard": "Standard",
-      "deep": "Deep"
+      "deep": "Deep",
+      "infinite": "∞",
+      "infiniteTitle": "Continuous — keeps deepening until a move is made"
     },
     "class": {
       "best": "Best",

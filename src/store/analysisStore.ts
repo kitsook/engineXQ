@@ -22,6 +22,7 @@ import { useEngineStore } from './engineStore';
 import { useGameStore } from './gameStore';
 
 let reviewAbortController: AbortController | null = null;
+let liveAnalysisRunId = 0;
 
 export interface AnalysisStoreState {
   enabled: boolean;
@@ -87,8 +88,15 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
 
   setEnabled: (enabled) => {
     if (!enabled) {
+      liveAnalysisRunId += 1;
       void liveAnalyzer.stop();
-      set({ enabled: false, analyzing: false, initProgress: null });
+      set({
+        enabled: false,
+        analyzing: false,
+        initProgress: null,
+        lines: [],
+        hintMove: null,
+      });
     } else {
       set({ enabled: true, analysisError: null });
     }
@@ -117,6 +125,7 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
   setReviewSpeed: (reviewSpeed) => set({ reviewSpeed }),
 
   runLiveAnalysis: async (fen) => {
+    const myRunId = ++liveAnalysisRunId;
     const { engineId, multiPV, analysisSpeed } = get();
     const { threads, hashMb } = useEngineStore.getState().redCustomDifficulty;
     const game = useGameStore.getState();
@@ -141,21 +150,27 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
         },
         {
           onLines: (updated) => {
+            if (myRunId !== liveAnalysisRunId) return;
             set({
               lines: updated,
               currentRedScore: updated[0]?.redScore ?? get().currentRedScore,
             });
           },
-          onProgress: (progress) => set({ initProgress: progress }),
+          onProgress: (progress) => {
+            if (myRunId !== liveAnalysisRunId) return;
+            set({ initProgress: progress });
+          },
         },
       );
+      if (myRunId !== liveAnalysisRunId) return;
       set({
         analyzing: false,
         initProgress: null,
-        lines,
+        lines: lines.length > 0 ? lines : get().lines,
         currentRedScore: lines[0]?.redScore ?? get().currentRedScore,
       });
     } catch (err) {
+      if (myRunId !== liveAnalysisRunId) return;
       const code =
         err instanceof PikafishAssetsMissingError
           ? err.code
@@ -174,6 +189,7 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
   },
 
   stopLiveAnalysis: async () => {
+    liveAnalysisRunId += 1;
     await liveAnalyzer.stop();
     set({ analyzing: false, initProgress: null });
   },

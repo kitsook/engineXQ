@@ -18,6 +18,7 @@ export class NativeEngineProcess {
   private stdoutBuffer = '';
   private initialized = false;
   private waitToken: { expected: string; resolve: () => void; reject: (err: Error) => void; timer: ReturnType<typeof setTimeout> } | null = null;
+  private stopWaiters: Array<() => void> = [];
   private activeSearch: {
     resolve: (res: SearchResult) => void;
     reject: (err: Error) => void;
@@ -148,8 +149,16 @@ export class NativeEngineProcess {
           info: orderedLines[0] ?? finished.latestInfo,
           lines: orderedLines,
         });
+        this.flushStopWaiters();
       }
     }
+  }
+
+  private flushStopWaiters(): void {
+    if (this.stopWaiters.length === 0) return;
+    const waiters = this.stopWaiters;
+    this.stopWaiters = [];
+    for (const fn of waiters) fn();
   }
 
   private failPending(err: Error): void {
@@ -164,6 +173,7 @@ export class NativeEngineProcess {
       this.activeSearch = null;
       search.reject(err);
     }
+    this.flushStopWaiters();
   }
 
   async setOptions(options: EngineOptions): Promise<void> {
@@ -226,14 +236,22 @@ export class NativeEngineProcess {
   }
 
   async stop(): Promise<void> {
-    if (!this.child || this.child.killed) return;
-    if (this.activeSearch) {
+    if (!this.child || this.child.killed || !this.activeSearch) return;
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(() => {
+        resolve();
+      }, 1500);
+      this.stopWaiters.push(() => {
+        clearTimeout(timer);
+        resolve();
+      });
       try {
         this.sendRaw('stop');
       } catch {
-        // Ignore broken pipe
+        clearTimeout(timer);
+        resolve();
       }
-    }
+    });
   }
 
   async dispose(): Promise<void> {
