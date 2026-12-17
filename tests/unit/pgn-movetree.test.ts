@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MoveTree,
+  buildMoveRows,
   exportPgn,
   parseIccsMove,
   parsePgn,
@@ -106,5 +107,29 @@ describe('MoveTree & PGN Import/Export', () => {
     const parsed = parsePgn(pgn);
     expect(parsed.tree.getRoot().fen).toBe(customFen);
     expect(parsed.tree.getMainLine().map((n) => n.iccs)).toEqual(['', 'd9e9', 'd1d9']);
+  });
+
+  it('pairs MoveLog rows accurately when Black moves first and preserves starting move number', () => {
+    // Black to move on move 10: 10. ... d9e9, 11. d1d2 e9e8, 12. d2d1
+    const customFen = '3k5/9/9/9/9/9/9/9/3R5/5K3 b - - 0 10';
+    const tree = new MoveTree(customFen);
+    tree.addMove(parseIccsMove(tree.getCurrentBoard(), 'd9e9')!);
+    tree.addMove(parseIccsMove(tree.getCurrentBoard(), 'd1d2')!);
+    tree.addMove(parseIccsMove(tree.getCurrentBoard(), 'e9e8')!);
+    tree.addMove(parseIccsMove(tree.getCurrentBoard(), 'd2d1')!);
+
+    const rows = buildMoveRows(tree.getMainLine());
+    expect(rows).toHaveLength(3);
+    expect(rows[0]!.moveNumber).toBe(10);
+    expect(rows[0]!.red).toBeUndefined();
+    expect(rows[0]!.black?.iccs).toBe('d9e9');
+
+    expect(rows[1]!.moveNumber).toBe(11);
+    expect(rows[1]!.red?.iccs).toBe('d1d2');
+    expect(rows[1]!.black?.iccs).toBe('e9e8');
+
+    expect(rows[2]!.moveNumber).toBe(12);
+    expect(rows[2]!.red?.iccs).toBe('d2d1');
+    expect(rows[2]!.black).toBeUndefined();
   });
 });

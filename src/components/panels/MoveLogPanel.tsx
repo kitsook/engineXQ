@@ -9,17 +9,11 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { classificationSymbol } from '@/analysis/evalUtils';
-import type { MoveNode } from '@/core/xiangqi';
+import { buildMoveRows, type MoveNode } from '@/core/xiangqi';
 import { useGameStore } from '@/store/gameStore';
 import { type NotationFormat, useUiStore } from '@/store/uiStore';
 
 const NOTATION_OPTIONS: readonly NotationFormat[] = ['traditional', 'iccs'];
-
-interface MoveRow {
-  moveNumber: number;
-  red?: MoveNode;
-  black?: MoveNode;
-}
 
 export function MoveLogPanel() {
   const { t } = useTranslation();
@@ -51,22 +45,7 @@ export function MoveLogPanel() {
   const isInSideVariation = !mainLineIds.has(currentNodeId);
 
   // Pair main line moves (excluding root) into Red/Black rows
-  const rows: MoveRow[] = [];
-  for (let i = 1; i < mainLine.length; i++) {
-    const node = mainLine[i]!;
-    const side = node.move?.piece.side;
-    const moveNumber = Math.ceil(node.ply / 2);
-    if (side === 'red') {
-      rows.push({ moveNumber, red: node });
-    } else {
-      const last = rows[rows.length - 1];
-      if (last && !last.black && last.moveNumber === moveNumber) {
-        last.black = node;
-      } else {
-        rows.push({ moveNumber, black: node });
-      }
-    }
-  }
+  const rows = buildMoveRows(mainLine);
 
   // Sibling variations at the current node's parent (if any)
   const parentNode = currentNode.parentId ? tree.getNode(currentNode.parentId) : undefined;

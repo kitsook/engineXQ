@@ -323,3 +323,40 @@ export class MoveTree {
     return tree;
   }
 }
+
+export interface MoveRow {
+  moveNumber: number;
+  red?: MoveNode;
+  black?: MoveNode;
+}
+
+/**
+ * Pairs a main-line move list (starting at root index 0) into Red/Black rows,
+ * preserving the root FEN's starting move number and handling Black-to-move setups.
+ */
+export function buildMoveRows(mainLine: readonly MoveNode[]): MoveRow[] {
+  if (mainLine.length <= 1) return [];
+  const rootBoard = parseFen(mainLine[0]!.fen);
+  const startMoveNumber = rootBoard.fullMoveNumber;
+  const startsWithBlack = rootBoard.turn === 'black';
+
+  const rows: MoveRow[] = [];
+  for (let i = 1; i < mainLine.length; i++) {
+    const node = mainLine[i]!;
+    const side = node.move?.piece.side;
+    const moveNumber =
+      startMoveNumber + (startsWithBlack ? Math.floor(i / 2) : Math.floor((i - 1) / 2));
+
+    if (side === 'red') {
+      rows.push({ moveNumber, red: node });
+    } else {
+      const last = rows[rows.length - 1];
+      if (last && !last.black && last.moveNumber === moveNumber) {
+        last.black = node;
+      } else {
+        rows.push({ moveNumber, black: node });
+      }
+    }
+  }
+  return rows;
+}
