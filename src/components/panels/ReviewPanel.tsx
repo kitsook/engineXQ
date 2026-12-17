@@ -1,4 +1,5 @@
 import {
+  AlertCircle,
   BarChart3,
   ChevronLeft,
   ChevronRight,
@@ -17,6 +18,7 @@ import {
 } from '@/analysis/evalUtils';
 import type { ReviewSpeed, ReviewedPly } from '@/analysis/gameReviewer';
 import { useAnalysisStore } from '@/store/analysisStore';
+import { useEngineStore } from '@/store/engineStore';
 import { useGameStore } from '@/store/gameStore';
 import { useUiStore } from '@/store/uiStore';
 
@@ -38,6 +40,12 @@ export function ReviewPanel() {
   const currentNodeId = useGameStore((s) => s.currentNodeId);
   const goToNode = useGameStore((s) => s.goToNode);
   const notationFormat = useUiStore((s) => s.notationFormat);
+
+  const availableEngines = useEngineStore((s) => s.availableEngines);
+  const engineId = useAnalysisStore((s) => s.engineId);
+  const setEngineId = useAnalysisStore((s) => s.setEngineId);
+  const analysisError = useAnalysisStore((s) => s.analysisError);
+  const fallbackToWukong = useAnalysisStore((s) => s.fallbackToWukong);
 
   const reviewSpeed = useAnalysisStore((s) => s.reviewSpeed);
   const reviewRunning = useAnalysisStore((s) => s.reviewRunning);
@@ -97,9 +105,23 @@ export function ReviewPanel() {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2.5 overflow-y-auto pr-0.5">
-      {/* Controls Row */}
+      {/* Engine & Speed Selector Row */}
       <div className="flex items-center gap-1.5">
-        <div className="inline-flex rounded-lg border border-stone-700 bg-stone-950/70 p-0.5 text-[11px]">
+        <select
+          aria-label={t('engines.selectEngine')}
+          disabled={reviewRunning}
+          value={engineId}
+          onChange={(e) => setEngineId(e.target.value)}
+          className="min-w-0 flex-1 rounded-md border border-stone-700 bg-stone-900 px-2 py-1.5 text-xs text-stone-100 focus:border-amber-500 focus:outline-none disabled:opacity-50"
+        >
+          {availableEngines.map((eng) => (
+            <option key={eng.id} value={eng.id}>
+              {eng.name}
+            </option>
+          ))}
+        </select>
+
+        <div className="inline-flex shrink-0 rounded-lg border border-stone-700 bg-stone-950/70 p-0.5 text-[11px]">
           {SPEEDS.map((sp) => (
             <button
               key={sp}
@@ -116,28 +138,52 @@ export function ReviewPanel() {
             </button>
           ))}
         </div>
-
-        {reviewRunning ? (
-          <button
-            type="button"
-            onClick={cancelGameReview}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-red-700 py-1.5 text-xs font-semibold text-white transition hover:bg-red-600"
-          >
-            <Square className="h-3 w-3" />
-            <span>{t('review.cancel')}</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            disabled={!canReview}
-            onClick={() => void startGameReview()}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-amber-600 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-500 disabled:opacity-40"
-          >
-            <Play className="h-3.5 w-3.5" />
-            <span>{t('review.analyzeGame')}</span>
-          </button>
-        )}
       </div>
+
+      {/* Start / Cancel Review Button */}
+      {reviewRunning ? (
+        <button
+          type="button"
+          onClick={cancelGameReview}
+          className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-red-700 py-2 text-xs font-semibold text-white transition hover:bg-red-600"
+        >
+          <Square className="h-3 w-3" />
+          <span>{t('review.cancel')}</span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          disabled={!canReview}
+          onClick={() => void startGameReview()}
+          className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-amber-600 py-2 text-xs font-semibold text-white transition hover:bg-amber-500 disabled:opacity-40"
+        >
+          <Play className="h-3.5 w-3.5" />
+          <span>{t('review.analyzeGame')}</span>
+        </button>
+      )}
+
+      {/* Engine Error Helper */}
+      {analysisError && (
+        <div className="flex flex-col gap-1.5 rounded-lg border border-red-700/60 bg-red-950/50 p-2.5 text-xs text-red-200">
+          <div className="flex items-start gap-1.5">
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-400" />
+            <span>
+              {analysisError.code === 'ASSETS_MISSING'
+                ? t('engines.pikafishAssetsMissing')
+                : analysisError.message}
+            </span>
+          </div>
+          {analysisError.engineId !== 'wukong-js' && (
+            <button
+              type="button"
+              onClick={fallbackToWukong}
+              className="self-start rounded-md border border-amber-500/60 bg-amber-700/50 px-2.5 py-1 text-[11px] font-semibold text-amber-100 hover:bg-amber-600/60"
+            >
+              {t('engines.switchToWukong')}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Progress Bar */}
       {reviewRunning && reviewProgress && (

@@ -389,10 +389,18 @@ export const useEngineStore = create<EngineStoreState>((set, get) => ({
 
       if (searchGeneration !== myGen) return false;
 
-      const fen = serializeFen(useGameStore.getState().board);
+      const gameNow = useGameStore.getState();
+      const path = gameNow.tree.getPathTo(gameNow.currentNodeId);
+      const rootFen = path[0]?.fen ?? serializeFen(gameNow.board);
+      const historyMoves = path
+        .slice(1)
+        .map((n) => n.iccs)
+        .filter(Boolean);
+
       const result = await engine.search(
         {
-          fen,
+          fen: rootFen,
+          moves: historyMoves.length > 0 ? historyMoves : undefined,
           ...resolved.searchParams,
         },
         (info) => {

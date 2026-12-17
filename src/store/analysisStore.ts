@@ -9,6 +9,7 @@ import {
 import {
   liveAnalyzer,
   type AnalysisLine,
+  type AnalysisSpeed,
   type HintResult,
 } from '@/analysis/liveAnalyzer';
 import { serializeFen } from '@/core/xiangqi';
@@ -17,6 +18,7 @@ import {
   engineRegistry,
   type EngineInitProgress,
 } from '@/engines';
+import { useEngineStore } from './engineStore';
 import { useGameStore } from './gameStore';
 
 let reviewAbortController: AbortController | null = null;
@@ -24,6 +26,7 @@ let reviewAbortController: AbortController | null = null;
 export interface AnalysisStoreState {
   enabled: boolean;
   engineId: string;
+  analysisSpeed: AnalysisSpeed;
   multiPV: number;
   showArrows: boolean;
   analyzing: boolean;
@@ -44,6 +47,7 @@ export interface AnalysisStoreState {
   setEnabled: (enabled: boolean) => void;
   toggleEnabled: () => void;
   setEngineId: (engineId: string) => void;
+  setAnalysisSpeed: (speed: AnalysisSpeed) => void;
   setMultiPV: (count: number) => void;
   toggleShowArrows: () => void;
   toggleShowBestMoveArrow: () => void;
@@ -63,6 +67,7 @@ export interface AnalysisStoreState {
 export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
   enabled: false,
   engineId: 'wukong-js',
+  analysisSpeed: 'standard',
   multiPV: 3,
   showArrows: true,
   analyzing: false,
@@ -98,6 +103,10 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
     set({ engineId, analysisError: null, lines: [], currentRedScore: null });
   },
 
+  setAnalysisSpeed: (analysisSpeed) => {
+    set({ analysisSpeed });
+  },
+
   setMultiPV: (count) => {
     const clamped = Math.max(1, Math.min(5, Math.floor(count)));
     set({ multiPV: clamped });
@@ -108,12 +117,28 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
   setReviewSpeed: (reviewSpeed) => set({ reviewSpeed }),
 
   runLiveAnalysis: async (fen) => {
-    const { engineId, multiPV } = get();
+    const { engineId, multiPV, analysisSpeed } = get();
+    const { threads, hashMb } = useEngineStore.getState().redCustomDifficulty;
+    const game = useGameStore.getState();
+    const path = game.tree.getPathTo(game.currentNodeId);
+    const rootFen = path[0]?.fen;
+    const moves = path
+      .slice(1)
+      .map((n) => n.iccs)
+      .filter(Boolean);
     set({ analyzing: true, analysisError: null });
 
     try {
       const lines = await liveAnalyzer.analyze(
-        { fen, engineId, multiPV },
+        {
+          fen,
+          rootFen,
+          moves: moves.length > 0 ? moves : undefined,
+          engineId,
+          multiPV,
+          speed: analysisSpeed,
+          options: { threads, hash: hashMb },
+        },
         {
           onLines: (updated) => {
             set({
@@ -158,11 +183,24 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
     if (game.status.state !== 'ongoing') return null;
 
     const fen = serializeFen(game.board);
-    const { engineId } = get();
+    const path = game.tree.getPathTo(game.currentNodeId);
+    const rootFen = path[0]?.fen ?? fen;
+    const moves = path
+      .slice(1)
+      .map((n) => n.iccs)
+      .filter(Boolean);
+    const { engineId, analysisSpeed } = get();
+    const { threads, hashMb } = useEngineStore.getState().redCustomDifficulty;
     set({ hintLoading: true, analysisError: null });
 
     try {
-      const hint = await liveAnalyzer.computeHint(fen, engineId);
+      const hint = await liveAnalyzer.computeHint(
+        fen,
+        engineId,
+        { threads, hash: hashMb },
+        analysisSpeed,
+        { rootFen, moves: moves.length > 0 ? moves : undefined },
+      );
       set({
         hintLoading: false,
         hintMove: hint,
@@ -199,6 +237,7 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
     reviewAbortController = new AbortController();
 
     const { engineId, reviewSpeed } = get();
+    const { threads, hashMb } = useEngineStore.getState().redCustomDifficulty;
     set({
       reviewRunning: true,
       reviewProgress: { current: 0, total: game.tree.getMainLine().length },
@@ -210,6 +249,7 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
         tree: game.tree,
         engineId,
         speed: reviewSpeed,
+        options: { threads, hash: hashMb },
         signal: reviewAbortController.signal,
         onProgress: (progress) => set({ reviewProgress: progress }),
       });

@@ -1,5 +1,11 @@
-import { parseFen, type MoveTree, type Side } from '@/core/xiangqi';
-import { engineRegistry, type XiangqiEngine } from '@/engines';
+import {
+  generateLegalMoves,
+  isInsufficientMaterial,
+  parseFen,
+  type MoveTree,
+  type Side,
+} from '@/core/xiangqi';
+import { engineRegistry, type EngineOptions, type XiangqiEngine } from '@/engines';
 import {
   classifyMove,
   computeAccuracyPercent,
@@ -46,7 +52,7 @@ const SPEED_PARAMS: Record<
 > = {
   fast: { wukongDepth: 2, wukongMs: 220, uciDepth: 8, uciMs: 300 },
   standard: { wukongDepth: 3, wukongMs: 550, uciDepth: 11, uciMs: 800 },
-  deep: { wukongDepth: 4, wukongMs: 1100, uciDepth: 14, uciMs: 1800 },
+  deep: { wukongDepth: 7, wukongMs: 2000, uciDepth: 22, uciMs: 2500 },
 };
 
 function emptyCounts(): ClassificationCounts {
@@ -67,10 +73,11 @@ export async function runGameReview(params: {
   tree: MoveTree;
   engineId: string;
   speed: ReviewSpeed;
+  options?: EngineOptions;
   signal?: AbortSignal;
   onProgress?: (progress: ReviewProgress) => void;
 }): Promise<GameReviewReport | null> {
-  const { tree, engineId, speed, signal, onProgress } = params;
+  const { tree, engineId, speed, options, signal, onProgress } = params;
   const mainLine = tree.getMainLine();
   if (mainLine.length <= 1) return null;
 
@@ -89,7 +96,19 @@ export async function runGameReview(params: {
     await engine.init();
     if (signal?.aborted) return null;
 
+    if (options) {
+      const caps = engine.descriptor.capabilities;
+      const filtered: EngineOptions = {};
+      if (caps.threads && options.threads !== undefined) filtered.threads = options.threads;
+      if (caps.hash && options.hash !== undefined) filtered.hash = options.hash;
+      if (Object.keys(filtered).length > 0) {
+        await engine.setOptions(filtered);
+        if (signal?.aborted) return null;
+      }
+    }
+
     const totalPositions = mainLine.length;
+    const rootFen = mainLine[0]!.fen;
     const evals: { redScore: NormalizedScore; bestMove: string }[] = [];
 
     for (let i = 0; i < totalPositions; i++) {
@@ -99,8 +118,34 @@ export async function runGameReview(params: {
       const node = mainLine[i]!;
       const board = parseFen(node.fen);
 
+      // Handle terminal checkmate/stalemate or insufficient material directly without
+      // asking the engine (which returns `bestmove (none)` with no score).
+      if (generateLegalMoves(board).length === 0) {
+        evals.push({
+          redScore: { type: 'mate', value: board.turn === 'red' ? -1 : 1 },
+          bestMove: '',
+        });
+        continue;
+      }
+      if (isInsufficientMaterial(board)) {
+        evals.push({
+          redScore: { type: 'cp', value: 0 },
+          bestMove: '',
+        });
+        continue;
+      }
+
+      const historyMoves =
+        i > 0
+          ? mainLine
+              .slice(1, i + 1)
+              .map((n) => n.iccs)
+              .filter(Boolean)
+          : undefined;
+
       const res = await engine.search({
-        fen: node.fen,
+        fen: rootFen,
+        moves: historyMoves && historyMoves.length > 0 ? historyMoves : undefined,
         depth,
         movetimeMs,
         multiPV: 1,

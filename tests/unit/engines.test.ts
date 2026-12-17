@@ -110,7 +110,15 @@ describe('Engine Registry & Difficulty Mapping', () => {
     const wukongCaps = engineRegistry.getDescriptor('wukong-js')!.capabilities;
 
     const begWukong = resolveDifficulty('beginner', 'wukong-js', wukongCaps);
-    const maxPika = resolveDifficulty('max', 'pikafish-wasm', pikaCaps);
+    const maxPika = resolveDifficulty('max', 'pikafish-wasm', pikaCaps, {
+      depth: 6,
+      movetimeMs: 1000,
+      skillLevel: 12,
+      noiseCp: 0,
+      nodesLimit: 0,
+      threads: 4,
+      hashMb: 128,
+    });
 
     // Pikafish custom: allows depth up to 30, passes nodes/threads/hash, omits skillLevel & noiseCp
     const customPika = resolveDifficulty('custom', 'pikafish-wasm', pikaCaps, {
@@ -135,7 +143,10 @@ describe('Engine Registry & Difficulty Mapping', () => {
     });
 
     expect(begWukong.searchParams.noiseCp).toBeGreaterThan(0);
+    expect(begWukong.options).toEqual({});
     expect(maxPika.searchParams.noiseCp).toBe(0);
+    // Non-custom presets (e.g. Grandmaster) must still apply configured Threads & Hash
+    expect(maxPika.options).toEqual({ threads: 4, hash: 128 });
     expect(customPika.options).toEqual({ threads: 4, hash: 128 });
     expect(customPika.searchParams.depth).toBe(22);
     expect(customPika.searchParams.nodes).toBe(100_000);
@@ -176,6 +187,21 @@ describe('WukongJS Built-in Search Engine', () => {
     expect(res.lines?.length).toBe(3);
     expect(new Set(res.lines?.map((l) => l.pv?.[0])).size).toBe(3);
     await adapter.dispose();
+  });
+
+  it('avoids repeating a previously visited position when winning', () => {
+    const engine = new WukongSearchEngine();
+    // Red has a Chariot vs lone Black King (overwhelmingly winning).
+    // History already visited the position after a1a2; Red should break the loop instead of repeating a1a2.
+    const fen = '3k5/9/9/9/9/9/9/9/R8/4K4 w - - 0 1';
+    const res = engine.search({
+      fen,
+      moves: ['a1a2', 'd9e9', 'a2a1', 'e9d9'],
+      depth: 3,
+      movetimeMs: 1000,
+    });
+    expect(res.bestMove).not.toBe('a1a2');
+    expect(res.bestMove).toMatch(/^[a-i][0-9][a-i][0-9]$/);
   });
 });
 

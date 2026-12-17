@@ -15,6 +15,7 @@ export function useLiveAnalysisController(): void {
 
   const enabled = useAnalysisStore((s) => s.enabled);
   const engineId = useAnalysisStore((s) => s.engineId);
+  const analysisSpeed = useAnalysisStore((s) => s.analysisSpeed);
   const multiPV = useAnalysisStore((s) => s.multiPV);
   const reviewRunning = useAnalysisStore((s) => s.reviewRunning);
   const clearHint = useAnalysisStore((s) => s.clearHint);
@@ -46,5 +47,5 @@ export function useLiveAnalysisController(): void {
       window.clearTimeout(timer);
       void useAnalysisStore.getState().stopLiveAnalysis();
     };
-  }, [enabled, fen, engineId, multiPV, reviewRunning, isGameEngineThinking, statusState]);
+  }, [enabled, fen, engineId, analysisSpeed, multiPV, reviewRunning, isGameEngineThinking, statusState]);
 }

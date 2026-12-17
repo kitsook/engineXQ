@@ -121,9 +121,17 @@ export class NativeEngineProcess {
     if (this.activeSearch) {
       const info = parseInfoLine(line);
       if (info) {
-        this.activeSearch.latestInfo = info;
-        this.activeSearch.lines.set(info.multipv ?? 1, info);
-        this.activeSearch.onInfo?.(info);
+        // Ignore scoreless progress lines (e.g. `currmove`) so real score/PV are preserved
+        if (info.score) {
+          const pvIdx = info.multipv ?? 1;
+          const prev = this.activeSearch.lines.get(pvIdx);
+          const isBoundOnly = Boolean(info.score.bound);
+          if (!prev || !isBoundOnly || (info.depth ?? 0) > (prev.depth ?? 0)) {
+            this.activeSearch.latestInfo = info;
+            this.activeSearch.lines.set(pvIdx, info);
+          }
+          this.activeSearch.onInfo?.(info);
+        }
         return;
       }
 

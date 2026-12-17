@@ -8,11 +8,14 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatPvMoves, formatRedScore } from '@/analysis/evalUtils';
+import type { AnalysisSpeed } from '@/analysis/liveAnalyzer';
 import { parseIccsMove, serializeFen } from '@/core/xiangqi';
 import { useAnalysisStore } from '@/store/analysisStore';
 import { useEngineStore } from '@/store/engineStore';
 import { useGameStore } from '@/store/gameStore';
 import { useUiStore } from '@/store/uiStore';
+
+const ANALYSIS_SPEEDS: readonly AnalysisSpeed[] = ['fast', 'standard', 'deep'];
 
 export function AnalysisPanel() {
   const { t } = useTranslation();
@@ -26,6 +29,7 @@ export function AnalysisPanel() {
 
   const enabled = useAnalysisStore((s) => s.enabled);
   const engineId = useAnalysisStore((s) => s.engineId);
+  const analysisSpeed = useAnalysisStore((s) => s.analysisSpeed);
   const multiPV = useAnalysisStore((s) => s.multiPV);
   const showArrows = useAnalysisStore((s) => s.showArrows);
   const analyzing = useAnalysisStore((s) => s.analyzing);
@@ -36,6 +40,7 @@ export function AnalysisPanel() {
 
   const toggleEnabled = useAnalysisStore((s) => s.toggleEnabled);
   const setEngineId = useAnalysisStore((s) => s.setEngineId);
+  const setAnalysisSpeed = useAnalysisStore((s) => s.setAnalysisSpeed);
   const setMultiPV = useAnalysisStore((s) => s.setMultiPV);
   const toggleShowArrows = useAnalysisStore((s) => s.toggleShowArrows);
   const requestHint = useAnalysisStore((s) => s.requestHint);
@@ -124,6 +129,24 @@ export function AnalysisPanel() {
         >
           {showArrows ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
         </button>
+      </div>
+
+      {/* Analysis & Hint Depth Level Selector (Fast / Standard / Deep) */}
+      <div className="grid grid-cols-3 gap-1 rounded-lg border border-stone-800 bg-stone-950/70 p-0.5 text-[11px]">
+        {ANALYSIS_SPEEDS.map((sp) => (
+          <button
+            key={sp}
+            type="button"
+            onClick={() => setAnalysisSpeed(sp)}
+            className={`rounded-md py-1 font-medium transition ${
+              analysisSpeed === sp
+                ? 'bg-stone-700 text-amber-200 shadow-sm'
+                : 'text-stone-400 hover:text-stone-200'
+            }`}
+          >
+            {t(`review.speed.${sp}`)}
+          </button>
+        ))}
       </div>
 
       {/* Telemetry Header */}

@@ -48,6 +48,9 @@ type WorkerOutMessage =
 let engineModule: PikafishModule | null = null;
 let uciCommandFn: ((cmd: string) => void) | null = null;
 let multiThreaded = false;
+let appliedThreads: number | null = null;
+let appliedHash: number | null = null;
+let appliedMultiPV: number | null = null;
 const recentEngineOutput: string[] = [];
 let activeSearch:
   | {
@@ -93,9 +96,18 @@ function handleEngineLine(rawLine: string): void {
   if (activeSearch) {
     const info = parseInfoLine(line);
     if (info) {
-      activeSearch.latestInfo = info;
-      activeSearch.lines.set(info.multipv ?? 1, info);
-      postOut({ id: activeSearch.reqId, type: 'info', info });
+      // Ignore scoreless progress lines (e.g. `info depth 22 currmove h2e2 currmovenumber 1`)
+      // so they never overwrite the real evaluation and PV before `bestmove`.
+      if (info.score) {
+        const pvIdx = info.multipv ?? 1;
+        const prev = activeSearch.lines.get(pvIdx);
+        const isBoundOnly = Boolean(info.score.bound);
+        if (!prev || !isBoundOnly || (info.depth ?? 0) > (prev.depth ?? 0)) {
+          activeSearch.latestInfo = info;
+          activeSearch.lines.set(pvIdx, info);
+        }
+        postOut({ id: activeSearch.reqId, type: 'info', info });
+      }
       return;
     }
 
@@ -293,6 +305,9 @@ async function initializePikafish(id: number, baseUrl: string, nnueUrl: string):
 
   await waitForToken('uci');
   sendUci(formatSetOptionCommand('EvalFile', '/pikafish.nnue', 'uci'));
+  appliedThreads = 1;
+  appliedHash = null;
+  appliedMultiPV = 1;
   if (!multiThreaded) {
     sendUci(formatSetOptionCommand('Threads', 1, 'uci'));
   }
@@ -311,18 +326,35 @@ self.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
         break;
       case 'setOptions': {
         const opts = msg.options;
+        let dirty = false;
         if (opts.threads !== undefined) {
           // Cap at 8 threads to match PTHREAD_POOL_SIZE=8 in pikafish-wasm
           const threads = multiThreaded ? Math.max(1, Math.min(8, opts.threads)) : 1;
-          sendUci(formatSetOptionCommand('Threads', threads, 'uci'));
+          if (threads !== appliedThreads) {
+            sendUci(formatSetOptionCommand('Threads', threads, 'uci'));
+            appliedThreads = threads;
+            dirty = true;
+          }
         }
         if (opts.hash !== undefined) {
-          sendUci(formatSetOptionCommand('Hash', Math.max(8, opts.hash), 'uci'));
+          const hash = Math.max(8, opts.hash);
+          if (hash !== appliedHash) {
+            sendUci(formatSetOptionCommand('Hash', hash, 'uci'));
+            appliedHash = hash;
+            dirty = true;
+          }
         }
         if (opts.multiPV !== undefined) {
-          sendUci(formatSetOptionCommand('MultiPV', Math.max(1, opts.multiPV), 'uci'));
+          const multiPV = Math.max(1, opts.multiPV);
+          if (multiPV !== appliedMultiPV) {
+            sendUci(formatSetOptionCommand('MultiPV', multiPV, 'uci'));
+            appliedMultiPV = multiPV;
+            dirty = true;
+          }
         }
-        await waitForToken('isready');
+        if (dirty) {
+          await waitForToken('isready');
+        }
         postOut({ id: msg.id, type: 'ok' });
         break;
       }
@@ -339,7 +371,11 @@ self.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
         break;
       case 'search': {
         if (msg.request.multiPV !== undefined) {
-          sendUci(formatSetOptionCommand('MultiPV', Math.max(1, msg.request.multiPV), 'uci'));
+          const multiPV = Math.max(1, msg.request.multiPV);
+          if (multiPV !== appliedMultiPV) {
+            sendUci(formatSetOptionCommand('MultiPV', multiPV, 'uci'));
+            appliedMultiPV = multiPV;
+          }
         }
         activeSearch = { reqId: msg.id, lines: new Map() };
         sendUci(formatPositionCommand(msg.request.fen, msg.request.moves));

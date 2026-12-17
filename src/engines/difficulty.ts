@@ -149,6 +149,12 @@ export function resolveDifficulty(
   if (capabilities.skillLevel) {
     options.skillLevel = preset.skillLevel;
   }
+  if (capabilities.threads) {
+    options.threads = custom.threads;
+  }
+  if (capabilities.hash) {
+    options.hash = custom.hashMb;
+  }
 
   return {
     options,

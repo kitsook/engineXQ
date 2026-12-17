@@ -160,6 +160,7 @@ const TT_MASK = BigInt(TT_SIZE - 1);
 export class WukongSearchEngine {
   private tt: (TTEntry | undefined)[] = new Array(TT_SIZE);
   private killers: number[][] = Array.from({ length: 64 }, () => [-1, -1]);
+  private historyHashes: bigint[] = [];
   private stopFlag = false;
   private nodes = 0;
   private deadlineMs = Infinity;
@@ -171,6 +172,17 @@ export class WukongSearchEngine {
       this.killers[i]![0] = -1;
       this.killers[i]![1] = -1;
     }
+  }
+
+  /**
+   * Checks whether `nextHash` (about to be pushed to `this.historyHashes`)
+   * already occurred earlier on the same side-to-move parity.
+   */
+  private wouldRepeat(nextHash: bigint): boolean {
+    for (let i = this.historyHashes.length - 2; i >= 0; i -= 2) {
+      if (this.historyHashes[i] === nextHash) return true;
+    }
+    return false;
   }
 
   requestStop(): void {
@@ -310,14 +322,20 @@ export class WukongSearchEngine {
       const move = moves[i]!;
       const token = makeMoveInPlace(state, move);
       let score: number;
-      if (i === 0) {
-        score = -this.negamax(state, nextDepth, -beta, -alpha, ply + 1);
+      if (state.halfMoveClock >= 120 || this.wouldRepeat(state.hash)) {
+        score = 0;
       } else {
-        // Principal Variation Search (zero-window probe)
-        score = -this.negamax(state, nextDepth, -alpha - 1, -alpha, ply + 1);
-        if (score > alpha && score < beta && !this.stopFlag) {
+        this.historyHashes.push(state.hash);
+        if (i === 0) {
           score = -this.negamax(state, nextDepth, -beta, -alpha, ply + 1);
+        } else {
+          // Principal Variation Search (zero-window probe)
+          score = -this.negamax(state, nextDepth, -alpha - 1, -alpha, ply + 1);
+          if (score > alpha && score < beta && !this.stopFlag) {
+            score = -this.negamax(state, nextDepth, -beta, -alpha, ply + 1);
+          }
         }
+        this.historyHashes.pop();
       }
       unmakeMoveInPlace(state, token);
 
@@ -389,10 +407,14 @@ export class WukongSearchEngine {
 
   search(request: SearchRequest, onInfo?: (info: EngineInfo) => void): SearchResult {
     let board = parseFen(request.fen);
+    this.historyHashes = [board.hash];
     if (request.moves) {
       for (const iccs of request.moves) {
         const m = parseIccsMove(board, iccs);
-        if (m) board = applyMove(board, m);
+        if (m) {
+          board = applyMove(board, m);
+          this.historyHashes.push(board.hash);
+        }
       }
     }
 
@@ -439,7 +461,14 @@ export class WukongSearchEngine {
 
       for (const move of orderedRoot) {
         const token = makeMoveInPlace(board, move);
-        const score = -this.negamax(board, depth - 1, -INF, INF, 1);
+        let score: number;
+        if (board.halfMoveClock >= 120 || this.wouldRepeat(board.hash)) {
+          score = 0;
+        } else {
+          this.historyHashes.push(board.hash);
+          score = -this.negamax(board, depth - 1, -INF, INF, 1);
+          this.historyHashes.pop();
+        }
         unmakeMoveInPlace(board, token);
 
         if (this.stopFlag) {

@@ -3,9 +3,30 @@ import {
   engineRegistry,
   type EngineInfo,
   type EngineInitProgress,
+  type EngineOptions,
   type XiangqiEngine,
 } from '@/engines';
 import { normalizeScoreToRed, type NormalizedScore } from './evalUtils';
+
+export type AnalysisSpeed = 'fast' | 'standard' | 'deep';
+
+export const LIVE_ANALYSIS_PARAMS: Record<
+  AnalysisSpeed,
+  { wukongDepth: number; wukongMs: number; uciDepth: number; uciMs: number }
+> = {
+  fast: { wukongDepth: 3, wukongMs: 800, uciDepth: 10, uciMs: 1000 },
+  standard: { wukongDepth: 5, wukongMs: 2200, uciDepth: 14, uciMs: 3000 },
+  deep: { wukongDepth: 7, wukongMs: 3500, uciDepth: 22, uciMs: 6000 },
+};
+
+export const HINT_PARAMS: Record<
+  AnalysisSpeed,
+  { wukongDepth: number; wukongMs: number; uciDepth: number; uciMs: number }
+> = {
+  fast: { wukongDepth: 3, wukongMs: 500, uciDepth: 8, uciMs: 500 },
+  standard: { wukongDepth: 4, wukongMs: 1100, uciDepth: 12, uciMs: 1200 },
+  deep: { wukongDepth: 6, wukongMs: 2200, uciDepth: 20, uciMs: 3000 },
+};
 
 export interface AnalysisLine {
   multipv: number;
@@ -73,10 +94,15 @@ export class LiveAnalyzer {
   async analyze(
     params: {
       fen: string;
+      /** Optional root FEN + ICCS moves for repetition-aware search (uses `fen` alone if omitted). */
+      rootFen?: string;
+      moves?: string[];
       engineId: string;
       multiPV: number;
+      speed?: AnalysisSpeed;
       depth?: number;
       movetimeMs?: number;
+      options?: EngineOptions;
     },
     callbacks: {
       onLines: (lines: AnalysisLine[]) => void;
@@ -87,6 +113,21 @@ export class LiveAnalyzer {
     const myGen = this.generation;
     const engine = await this.ensureEngine(params.engineId, callbacks.onProgress);
     if (this.generation !== myGen) return [];
+
+    if (params.options) {
+      const caps = engine.descriptor.capabilities;
+      const filtered: EngineOptions = {};
+      if (caps.threads && params.options.threads !== undefined) {
+        filtered.threads = params.options.threads;
+      }
+      if (caps.hash && params.options.hash !== undefined) {
+        filtered.hash = params.options.hash;
+      }
+      if (Object.keys(filtered).length > 0) {
+        await engine.setOptions(filtered);
+        if (this.generation !== myGen) return [];
+      }
+    }
 
     const board = parseFen(params.fen);
     const sideToMove = board.turn;
@@ -109,12 +150,14 @@ export class LiveAnalyzer {
     };
 
     const isWukong = params.engineId === 'wukong-js';
+    const tier = LIVE_ANALYSIS_PARAMS[params.speed ?? 'standard'];
     const result = await engine.search(
       {
-        fen: params.fen,
+        fen: params.rootFen ?? params.fen,
+        moves: params.rootFen && params.moves && params.moves.length > 0 ? params.moves : undefined,
         multiPV: params.multiPV,
-        depth: params.depth ?? (isWukong ? 5 : 14),
-        movetimeMs: params.movetimeMs ?? (isWukong ? 2200 : 3500),
+        depth: params.depth ?? (isWukong ? tier.wukongDepth : tier.uciDepth),
+        movetimeMs: params.movetimeMs ?? (isWukong ? tier.wukongMs : tier.uciMs),
       },
       handleInfo,
     );
@@ -130,14 +173,25 @@ export class LiveAnalyzer {
     return Array.from(lineMap.values()).sort((a, b) => a.multipv - b.multipv);
   }
 
-  async computeHint(fen: string, engineId: string): Promise<HintResult | null> {
+  async computeHint(
+    fen: string,
+    engineId: string,
+    options?: EngineOptions,
+    speed: AnalysisSpeed = 'standard',
+    history?: { rootFen: string; moves?: string[] },
+  ): Promise<HintResult | null> {
+    const isWukong = engineId === 'wukong-js';
+    const tier = HINT_PARAMS[speed];
     const lines = await this.analyze(
       {
         fen,
+        rootFen: history?.rootFen,
+        moves: history?.moves,
         engineId,
         multiPV: 1,
-        depth: engineId === 'wukong-js' ? 4 : 10,
-        movetimeMs: 1100,
+        depth: isWukong ? tier.wukongDepth : tier.uciDepth,
+        movetimeMs: isWukong ? tier.wukongMs : tier.uciMs,
+        options,
       },
       { onLines: () => undefined },
     );
