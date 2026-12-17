@@ -256,7 +256,7 @@ Provide 6 intuitive presets plus **Custom** mode, normalized across engines:
 | `intermediate` | Intermediate / 進階 / 进阶 | Skill 9, Depth 8, Movetime 600ms | Depth 4, Movetime 600ms |
 | `advanced` | Advanced / 高手 / 高手 | Skill 14, Depth 12, Movetime 1200ms | Depth 5, Movetime 1200ms |
 | `master` | Master / 大師 / 大师 | Skill 18, Depth 16, Movetime 2500ms | Depth 6, Movetime 2500ms |
-| `max` | Grandmaster / 特大 / 特大 | Skill 20 (Full Strength), Movetime 4000ms | Max Depth, Movetime 4000ms |
+| `max` | Grandmaster / 特級大師 / 特级大师 | Skill 20 (Full Strength), Movetime 4000ms | Max Depth, Movetime 4000ms |
 | `custom` | Custom / 自訂 / 自定义 | User-defined Depth / Movetime / Threads / Hash / Skill | User-defined Depth / Movetime |
 
 ### 5.3 Game Modes, Move Tree, Undo & Mid-Game Resume
