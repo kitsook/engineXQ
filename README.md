@@ -15,6 +15,26 @@ An offline-capable Progressive Web App (PWA) for playing and analyzing Chinese C
 - **Themes, Orientation & Trilingual UI**: 4 board themes, 4 piece sets (consistent classic Traditional Chinese characters + Symbolic Icons), adaptive vertical (portrait) & horizontal (landscape) layouts with 180° board flip, Web Audio wood-piece sounds, and Traditional Chinese (`繁體`), Simplified Chinese (`简体`), and English (`EN`) UI switching.
 - **PWA / Mobile App Shortcut**: Web App Manifest (`standalone`, `orientation: any`), Workbox service worker offline caching, and install prompt support.
 
+## Difficulty Levels
+
+Each difficulty preset maps to concrete per-engine search limits defined in [`src/engines/difficulty.ts`](./src/engines/difficulty.ts). A search stops as soon as **either** its depth limit **or** max think time is reached.
+
+| Preset | Wukong JS (Depth / Max Time / Randomness) | Pikafish WASM (Depth / Max Time) | Native UCI/UCCI (Depth / Max Time / Skill\*) |
+| --- | --- | --- | --- |
+| **Beginner** | Depth 2 / 200 ms / 160 cp | Depth 2 / 180 ms | Depth 2 / 180 ms / Skill 0 |
+| **Casual** | Depth 3 / 350 ms / 65 cp | Depth 5 / 350 ms | Depth 5 / 350 ms / Skill 4 |
+| **Intermediate** | Depth 4 / 650 ms / 18 cp | Depth 8 / 650 ms | Depth 8 / 650 ms / Skill 9 |
+| **Advanced** | Depth 5 / 1,200 ms / 0 cp | Depth 12 / 1,200 ms | Depth 12 / 1,200 ms / Skill 14 |
+| **Master** | Depth 6 / 2,200 ms / 0 cp | Depth 16 / 2,400 ms | Depth 16 / 2,400 ms / Skill 18 |
+| **Grandmaster** | Depth 8 / 3,500 ms / 0 cp | Depth 22 / 4,000 ms | Depth 22 / 4,000 ms / Skill 20 |
+
+- **Randomness (`cp`)**: Applies to **Wukong JS** — adds centipawn evaluation noise at lower tiers so the engine makes more human-like mistakes.
+- **\*Skill Level (`0–20`)**: Only sent to native UCI engines that declare `skillLevel` support (e.g., Fairy-Stockfish). Pikafish 2026 does not expose a `Skill Level` UCI option, so its presets scale strength via depth and time limits.
+- **Custom**: Lets you tune parameters directly (independently for Red and Black in Machine vs Machine mode):
+  - **Wukong JS**: Depth (`1–10`), Max Think Time (`0.2s–5.0s`), Randomness (`0–250 cp`).
+  - **Pikafish (WASM)**: Depth (`1–30`), Max Think Time (`0.2s–10.0s`), Node Limit (`Unlimited`, `1k`–`2M`), Threads (`1–8`), Hash (`16–512 MB`).
+  - **Native UCI / UCCI**: Depth (`1–30`), Max Think Time (`0.2s–10.0s`), plus `Skill Level`, `Node Limit`, `Threads`, and `Hash` according to each engine's declared capabilities.
+
 ## Scripts
 
 ```bash
