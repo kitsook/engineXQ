@@ -425,6 +425,17 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText('CC BY 4.0')).toBeVisible();
 
+    // Verify all first-level category tabs fit cleanly inside the modal on desktop without horizontal overflow
+    const categoryTabs = dialog.getByTestId('library-category-tabs');
+    const modalPanel = dialog.getByTestId('library-modal-panel');
+    const categoryOverflow = await categoryTabs.evaluate((el) => el.scrollWidth > el.clientWidth);
+    expect(categoryOverflow).toBe(false);
+    const panelBox = await modalPanel.boundingBox();
+    const lastTabBox = await categoryTabs.getByRole('button').last().boundingBox();
+    expect(panelBox).not.toBeNull();
+    expect(lastTabBox).not.toBeNull();
+    expect(lastTabBox!.x + lastTabBox!.width).toBeLessThanOrEqual(panelBox!.x + panelBox!.width);
+
     // Switch to Endgames and start first item in Play vs AI mode (no spoilers)
     await dialog.getByRole('button', { name: /Endgames/ }).click();
     await expect(dialog.getByRole('button', { name: 'Play vs AI' }).first()).toBeVisible({
@@ -446,8 +457,10 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
     await page.getByRole('button', { name: 'Library' }).click();
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: /Classical Manuals/ }).click();
-    await dialog.getByRole('button', { name: /Plum Flower & Counter Manual/ }).click();
-    await expect(dialog.getByText('Variations').first()).toBeVisible({ timeout: 10_000 });
+    await dialog.getByLabel('Collection').selectOption('classical-meihuapu');
+    await expect(
+      dialog.getByTestId('library-item-list').getByText('Variations', { exact: true }).first(),
+    ).toBeVisible({ timeout: 10_000 });
     await dialog.getByRole('button', { name: 'Study' }).first().click();
 
     await expect(dialog).toBeHidden();
@@ -466,5 +479,73 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
     await expect(dialog).toBeHidden();
     await page.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(page.getByText('Ply 1')).toBeVisible();
+  });
+
+  test('Mobile Portrait (390x844): Library modal keeps headers compact in Master Games and Classical Manuals', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.getByLabel('Language').selectOption('en');
+
+    await page.getByRole('button', { name: 'Library' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Xiangqi Library' });
+    await expect(dialog).toBeVisible();
+
+    const modalPanel = dialog.getByTestId('library-modal-panel');
+    const itemList = dialog.getByTestId('library-item-list');
+
+    // Switch to Master Games (7 collections + result & quick master filters)
+    await dialog.getByRole('button', { name: /Master Games/ }).click();
+    await expect(dialog.getByRole('button', { name: 'Study' }).first()).toBeVisible({
+      timeout: 10_000,
+    });
+
+    // Secondary filters start collapsed on mobile so the game list gets the majority of the screen
+    await expect(dialog.getByTestId('library-filters-drawer')).toBeHidden();
+
+    const masterPanelBox = await modalPanel.boundingBox();
+    const masterListBox = await itemList.boundingBox();
+    expect(masterPanelBox).not.toBeNull();
+    expect(masterListBox).not.toBeNull();
+    expect(masterListBox!.height).toBeGreaterThanOrEqual(masterPanelBox!.height * 0.55);
+    expect(masterListBox!.height).toBeGreaterThanOrEqual(380);
+
+    // Expanding Filters reveals result & quick master filters while preserving plenty of list space
+    await dialog.getByRole('button', { name: /Filters/ }).click();
+    await expect(dialog.getByTestId('library-filters-drawer')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Red Win' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: '許銀川' })).toBeVisible();
+
+    const expandedListBox = await itemList.boundingBox();
+    expect(expandedListBox).not.toBeNull();
+    expect(expandedListBox!.height).toBeGreaterThanOrEqual(masterPanelBox!.height * 0.45);
+
+    // Switching collection via dropdown works cleanly
+    await dialog.getByLabel('Collection').selectOption('ccpd-matches-ecco-a');
+    await expect(dialog.getByRole('button', { name: 'Study' }).first()).toBeVisible({
+      timeout: 10_000,
+    });
+
+    // Collapse filters and check Classical Manuals (12 treatises + chapters)
+    await dialog.getByRole('button', { name: /Filters/ }).click();
+    await expect(dialog.getByTestId('library-filters-drawer')).toBeHidden();
+    await dialog.getByRole('button', { name: /Classical Manuals/ }).click();
+    await dialog.getByLabel('Collection').selectOption('classical-meihuapu');
+    await expect(dialog.getByLabel('Chapter')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Study' }).first()).toBeVisible({
+      timeout: 10_000,
+    });
+
+    const classicalPanelBox = await modalPanel.boundingBox();
+    const classicalListBox = await itemList.boundingBox();
+    expect(classicalPanelBox).not.toBeNull();
+    expect(classicalListBox).not.toBeNull();
+    expect(classicalListBox!.height).toBeGreaterThanOrEqual(classicalPanelBox!.height * 0.55);
+
+    const hasHorizontalOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(hasHorizontalOverflow).toBe(false);
   });
 });
