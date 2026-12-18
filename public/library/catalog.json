@@ -8,6 +8,14 @@
       "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
       "attribution": "Yu-Han Tseng & Bo-Nian Chen (2026)",
       "url": "https://github.com/Yvonne761/Chinese-Chess-Practical-Dataset"
+    },
+    {
+      "id": "classical-pd",
+      "name": "Ming & Qing Classical Xiangqi Manuals (古譜)",
+      "license": "Public Domain (MIT-licensed XQF source archive)",
+      "licenseUrl": "https://github.com/zfdang/chinese-chess-fish-android/blob/main/LICENSE",
+      "attribution": "Historical Ming/Qing treatises (1570–1877); XQF archive via chinese-chess-fish-android",
+      "url": "https://github.com/zfdang/chinese-chess-fish-android"
     }
   ],
   "packs": [
@@ -514,6 +522,303 @@
           "count": 81
         }
       ]
+    },
+    {
+      "id": "classical-shiqing-yaqu",
+      "category": "classical",
+      "source": "classical-pd",
+      "file": "classical/shiqing-yaqu.json",
+      "labelKey": "classicalShiqingYaqu",
+      "count": 549,
+      "customFenCount": 549,
+      "bytes": 111699,
+      "subgroups": [
+        {
+          "id": "卷一",
+          "count": 92
+        },
+        {
+          "id": "卷二",
+          "count": 96
+        },
+        {
+          "id": "卷三",
+          "count": 96
+        },
+        {
+          "id": "卷四",
+          "count": 91
+        },
+        {
+          "id": "卷五",
+          "count": 90
+        },
+        {
+          "id": "卷六",
+          "count": 84
+        }
+      ]
+    },
+    {
+      "id": "classical-juzhongmi",
+      "category": "classical",
+      "source": "classical-pd",
+      "file": "classical/juzhongmi.json",
+      "labelKey": "classicalJuzhongmi",
+      "count": 179,
+      "customFenCount": 146,
+      "bytes": 70997,
+      "subgroups": [
+        {
+          "id": "得先",
+          "count": 20
+        },
+        {
+          "id": "桔中秘残局谱",
+          "count": 128
+        },
+        {
+          "id": "让双马",
+          "count": 8
+        },
+        {
+          "id": "让先",
+          "count": 13
+        },
+        {
+          "id": "让左马",
+          "count": 10
+        }
+      ]
+    },
+    {
+      "id": "classical-meihuapu",
+      "category": "classical",
+      "source": "classical-pd",
+      "file": "classical/meihuapu.json",
+      "labelKey": "classicalMeihuapu",
+      "count": 39,
+      "customFenCount": 0,
+      "bytes": 52649,
+      "subgroups": [
+        {
+          "id": "当头炮破过宫炮",
+          "count": 5
+        },
+        {
+          "id": "当头炮破转角马",
+          "count": 3
+        },
+        {
+          "id": "列手炮",
+          "count": 5
+        },
+        {
+          "id": "屏风马破当头炮",
+          "count": 8
+        },
+        {
+          "id": "顺炮横车破直车",
+          "count": 5
+        },
+        {
+          "id": "顺炮直车破横车",
+          "count": 5
+        },
+        {
+          "id": "反梅花谱",
+          "count": 8
+        }
+      ]
+    },
+    {
+      "id": "classical-baiju",
+      "category": "classical",
+      "source": "classical-pd",
+      "file": "classical/baiju.json",
+      "labelKey": "classicalBaiju",
+      "count": 105,
+      "customFenCount": 105,
+      "bytes": 24350,
+      "subgroups": []
+    },
+    {
+      "id": "classical-zhuxiangzhai",
+      "category": "classical",
+      "source": "classical-pd",
+      "file": "classical/zhuxiangzhai.json",
+      "labelKey": "classicalZhuxiangzhai",
+      "count": 200,
+      "customFenCount": 200,
+      "bytes": 135457,
+      "subgroups": [
+        {
+          "id": "初集",
+          "count": 82
+        },
+        {
+          "id": "二集",
+          "count": 68
+        },
+        {
+          "id": "三集",
+          "count": 50
+        }
+      ]
+    },
+    {
+      "id": "classical-xinwu",
+      "category": "classical",
+      "source": "classical-pd",
+      "file": "classical/xinwu.json",
+      "labelKey": "classicalXinwu",
+      "count": 154,
+      "customFenCount": 154,
+      "bytes": 36679,
+      "subgroups": []
+    },
+    {
+      "id": "classical-zichudonglai",
+      "category": "classical",
+      "source": "classical-pd",
+      "file": "classical/zichudonglai.json",
+      "labelKey": "classicalZichudonglai",
+      "count": 35,
+      "customFenCount": 0,
+      "bytes": 8760,
+      "subgroups": [
+        {
+          "id": "“自”字 信手炮 （共五局）",
+          "count": 5
+        },
+        {
+          "id": "“出”字 列手炮 （共五局）",
+          "count": 5
+        },
+        {
+          "id": "“洞”字 入手炮 （共五局）",
+          "count": 5
+        },
+        {
+          "id": "“来”字 顺手炮 （共五局）",
+          "count": 5
+        },
+        {
+          "id": "“无”字 袖手炮 （共五局）",
+          "count": 5
+        },
+        {
+          "id": "“敌”字 出手炮 （共五局）",
+          "count": 5
+        },
+        {
+          "id": "“手”字 应手炮 （共五局）",
+          "count": 5
+        }
+      ]
+    },
+    {
+      "id": "classical-jinpeng",
+      "category": "classical",
+      "source": "classical-pd",
+      "file": "classical/jinpeng.json",
+      "labelKey": "classicalJinpeng",
+      "count": 51,
+      "customFenCount": 16,
+      "bytes": 44242,
+      "subgroups": [
+        {
+          "id": "得先",
+          "count": 21
+        },
+        {
+          "id": "让双马",
+          "count": 6
+        },
+        {
+          "id": "让先",
+          "count": 14
+        },
+        {
+          "id": "让左马",
+          "count": 10
+        }
+      ]
+    },
+    {
+      "id": "classical-meihuaquan",
+      "category": "classical",
+      "source": "classical-pd",
+      "file": "classical/meihuaquan.json",
+      "labelKey": "classicalMeihuaquan",
+      "count": 50,
+      "customFenCount": 21,
+      "bytes": 41335,
+      "subgroups": [
+        {
+          "id": "上卷",
+          "count": 15
+        },
+        {
+          "id": "下卷",
+          "count": 21
+        },
+        {
+          "id": "中卷",
+          "count": 14
+        }
+      ]
+    },
+    {
+      "id": "classical-yuanshen",
+      "category": "classical",
+      "source": "classical-pd",
+      "file": "classical/yuanshen.json",
+      "labelKey": "classicalYuanshen",
+      "count": 24,
+      "customFenCount": 24,
+      "bytes": 5874,
+      "subgroups": [
+        {
+          "id": "卷二",
+          "count": 23
+        },
+        {
+          "id": "卷一",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "classical-xiangjuhuicun",
+      "category": "classical",
+      "source": "classical-pd",
+      "file": "classical/xiangjuhuicun.json",
+      "labelKey": "classicalXiangjuhuicun",
+      "count": 77,
+      "customFenCount": 77,
+      "bytes": 15337,
+      "subgroups": [
+        {
+          "id": "初集",
+          "count": 40
+        },
+        {
+          "id": "二集",
+          "count": 37
+        }
+      ]
+    },
+    {
+      "id": "classical-lanke",
+      "category": "classical",
+      "source": "classical-pd",
+      "file": "classical/lanke.json",
+      "labelKey": "classicalLanke",
+      "count": 251,
+      "customFenCount": 251,
+      "bytes": 42965,
+      "subgroups": []
     }
   ]
 }

@@ -12,7 +12,7 @@ An offline-capable Progressive Web App (PWA) for playing and analyzing Chinese C
 - **Live Analysis & Post-Game Review**: Evaluation bar, Multi-PV candidate lines (1–5), board PV arrows, 1-tap Hint, and batch post-game blunder review with interactive SVG evaluation graph, accuracy %, and inline move badges (`★`, `?!`, `?`, `??`).
 - **Custom Board Setup (Board Editor)**: Piece palette with legal remaining counts, drag-to-move / drag-off-board-to-delete / tap-to-place / erase, presets, FEN import/export, and real-time legality validation.
 - **Move Log, Persistence & PGN/FEN**: Branching move tree with variation promotion, Traditional Chinese & ICCS notation toggle, automatic mid-game resume via IndexedDB, Saved Games library, and `.pgn` / FEN import & export.
-- **Built-in Xiangqi Library (CCPD, CC BY 4.0)**: Browse, search, and filter **31,417** deduplicated practical records across **Checkmate Drills**, **Endgames**, **Middlegames**, **Openings (ECCO)**, **Full-Game Tactics**, and **Master & AI Matches** (sharded into lazy-loaded, offline-cached JSON packs). Load any item to **Study / Analyze** (full move tree) or **Play vs AI** (starting position without spoilers, with one-click solution reveal).
+- **Built-in Xiangqi Library (CCPD + Ming/Qing Classical Manuals)**: Browse, search, and filter **33,131** deduplicated, rule-validated records across **Checkmate Drills**, **Endgames**, **Middlegames**, **Openings (ECCO)**, **Full-Game Tactics**, **Classical Manuals (13 Ming/Qing treatises including *《適情雅趣》*, *《橘中秘》*, *《梅花譜》*, *《百局象棋譜》*, *《竹香齋象戲譜》*, *《心武殘編》*, etc. with full variation trees)**, and **Master & AI Matches** (sharded into lazy-loaded, offline-cached JSON packs). Load any item to **Study / Analyze** (full move & variation tree) or **Play vs AI** (starting position without spoilers, with one-click solution reveal).
 - **Themes, Orientation & Trilingual UI**: 4 board themes, 4 piece sets (consistent classic Traditional Chinese characters + Symbolic Icons), adaptive vertical (portrait) & horizontal (landscape) layouts with 180° board flip, Web Audio wood-piece sounds, and Traditional Chinese (`繁體`), Simplified Chinese (`简体`), and English (`EN`) UI switching.
 - **PWA / Mobile App Shortcut**: Web App Manifest (`standalone`, `orientation: any`), Workbox service worker offline caching, and install prompt support.
 
@@ -62,6 +62,9 @@ node scripts/fetch-pikafish-wasm.mjs
 
 # Optional: rebuild public/library/ccpd/*.json from a local clone of CCPD
 npx tsx scripts/build-ccpd-library.ts /path/to/Chinese-Chess-Practical-Dataset
+
+# Optional: rebuild public/library/classical/*.json from Ming/Qing .xqf manuals
+npx tsx scripts/build-classical-library.ts /path/to/古谱篇
 ```
 
 ## Deployment (GitHub Pages Project Site)
@@ -83,4 +86,5 @@ EngineXQ includes a ready-to-use workflow at [`.github/workflows/deploy-pages.ym
 
 - EngineXQ source code is licensed under the [MIT License](./LICENSE).
 - The bundled Xiangqi game & puzzle library under `public/library/ccpd/` is derived from the [Chinese Chess Practical Dataset (CCPD)](https://github.com/Yvonne761/Chinese-Chess-Practical-Dataset) by Yu-Han Tseng & Bo-Nian Chen (2026) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- The bundled Ming & Qing classical manuals under `public/library/classical/` contain public-domain historical compositions (1570–1877) extracted from MIT-licensed `.xqf` archives in [`zfdang/chinese-chess-fish-android`](https://github.com/zfdang/chinese-chess-fish-android) with modern commentary stripped. See [THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md).
 - Optional third-party engine artifacts downloaded at build/deploy time (Pikafish WASM under GPL-3.0 and Pikafish NNUE under Pikafish's non-commercial NNUE-License) remain subject to their own licenses. See [THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md).

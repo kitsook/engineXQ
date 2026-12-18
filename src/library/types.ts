@@ -6,6 +6,7 @@ export type LibraryCategoryId =
   | 'midgame'
   | 'opening'
   | 'tactics'
+  | 'classical'
   | 'matches';
 
 export const LIBRARY_CATEGORY_ORDER: LibraryCategoryId[] = [
@@ -14,6 +15,7 @@ export const LIBRARY_CATEGORY_ORDER: LibraryCategoryId[] = [
   'midgame',
   'opening',
   'tactics',
+  'classical',
   'matches',
 ];
 
@@ -84,6 +86,7 @@ export interface LibraryItem {
   isCustomFen: boolean;
   movesIccs: string;
   plyCount: number;
+  hasVariations: boolean;
   startTurn: Side;
   subgroup: string;
   searchText: string;

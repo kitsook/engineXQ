@@ -7,7 +7,7 @@
 **EngineXQ** is an offline-capable Progressive Web App (PWA) for playing and analyzing Chinese Chess (Xiangqi) on desktop and mobile browsers, with optional local native UCI/UCCI engine integration.
 
 - **Stack:** React 19 · TypeScript (strict) · Vite 6 · Tailwind CSS v4 · Zustand 5 · IndexedDB (`idb`) · `i18next` · `vite-plugin-pwa` (`injectManifest`) · Vitest · Playwright.
-- **License:** EngineXQ source is **MIT** (`LICENSE`). The bundled Xiangqi Library (`public/library/ccpd/`) is derived from the Chinese Chess Practical Dataset (CCPD) under **CC BY 4.0**. Third-party Pikafish WASM (GPL-3.0) and NNUE weights (non-commercial `NNUE-License`) are **never committed to Git**; they are fetched at build/deploy time. See [`THIRD_PARTY_LICENSES.md`](../THIRD_PARTY_LICENSES.md).
+- **License:** EngineXQ source is **MIT** (`LICENSE`). The bundled Xiangqi Library includes CCPD (`public/library/ccpd/`, **CC BY 4.0**) and Ming/Qing Classical Manuals (`public/library/classical/`, **Public Domain** historical works extracted from MIT-licensed `.xqf` archives with commentary stripped). Third-party Pikafish WASM (GPL-3.0) and NNUE weights (non-commercial `NNUE-License`) are **never committed to Git**; they are fetched at build/deploy time. See [`THIRD_PARTY_LICENSES.md`](../THIRD_PARTY_LICENSES.md).
 
 ```mermaid
 flowchart TB
@@ -65,7 +65,7 @@ flowchart TB
 | `src/assets/fonts/` | Subsetted 13.8 KB `shuowen-small-seal.woff2` (12 Small Seal glyphs for the `Ink Seal` piece set). |
 | `src/sw.ts` | Unified Workbox precache + runtime Pikafish JS/WASM cache + COOP/COEP header injector. |
 | `server/` | Optional local Node.js WebSocket bridge (`bridgeServer.ts`, `engineProcess.ts`, `protocol.ts`) wrapping native UCI/UCCI executables. |
-| `scripts/` | `fetch-pikafish-wasm.mjs` (downloads Pikafish WASM + verified pinned NNUE into gitignored `public/engines/pikafish/`), `build-ccpd-library.ts` (converts/deduplicates CCPD Big5 PGNs into `public/library/ccpd/*.json` + `catalog.json`), and `generate-icons.mjs` (Playwright-rendered PWA PNGs). |
+| `scripts/` | `fetch-pikafish-wasm.mjs` (downloads Pikafish WASM + verified pinned NNUE into gitignored `public/engines/pikafish/`), `build-ccpd-library.ts` (converts/deduplicates CCPD Big5 PGNs into `public/library/ccpd/*.json`), `build-classical-library.ts` + `lib/xqfParser.ts` (clean-room `.xqf` parser converting Ming/Qing manuals with variation trees into `public/library/classical/*.json` and merging `catalog.json`), and `generate-icons.mjs` (Playwright-rendered PWA PNGs). |
 | `tests/` | `tests/unit/` (Vitest, 10 suites) and `tests/e2e/app.spec.ts` (Playwright Chromium E2E across desktop landscape & mobile portrait). |
 
 ---
@@ -155,15 +155,20 @@ Future changes **must preserve** these product decisions:
 - **Unified Service Worker (`src/sw.ts`):**
   - Built via `vite-plugin-pwa` `injectManifest` (MUST keep literal `self.__WB_MANIFEST` token for Workbox manifest injection).
   - Precaches app shell + `woff2` + icons (`globPatterns` in `vite.config.ts`, explicitly excluding `library/**` via `globIgnores` so the 14 MB library packs are never eagerly precached).
-  - Runtime CacheFirst for `/engines/pikafish/` JS/WASM assets (explicitly skips `.nnue`, which lives in IndexedDB) and `/library/*.json` packs (stored in versioned `LIBRARY_CACHE`, currently `enginexq-library-v2`, with NetworkFirst + offline cache fallback for `/library/catalog.json`). On `activate`, any older `enginexq-library-*` caches are automatically purged.
+  - Runtime CacheFirst for `/engines/pikafish/` JS/WASM assets (explicitly skips `.nnue`, which lives in IndexedDB) and `/library/*.json` packs (stored in versioned `LIBRARY_CACHE`, currently `enginexq-library-v3`, with NetworkFirst + offline cache fallback for `/library/catalog.json`). On `activate`, any older `enginexq-library-*` caches are automatically purged.
   - Injects `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: credentialless`, and `Cross-Origin-Resource-Policy: cross-origin` onto all same-origin responses so `SharedArrayBuffer` / Pikafish pthreads work on static hosts like GitHub Pages (which cannot set custom HTTP headers). `src/main.tsx` reloads once on first visit if `crossOriginIsolated` is false after SW activation.
 - **Built-in Library Regeneration & Cache Invalidation:**
   - **Regenerate CCPD packs:** Clone the upstream dataset (`Yvonne761/Chinese-Chess-Practical-Dataset`) to a temporary folder outside the repo, then run:
     ```bash
     npx tsx scripts/build-ccpd-library.ts /path/to/Chinese-Chess-Practical-Dataset
     ```
-    The script decodes Big5 PGNs to UTF-8, enforces `validateFen()` on every starting position, normalizes opening variations to `INITIAL_FEN`, deduplicates globally, and writes `public/library/catalog.json` + `public/library/ccpd/*.json`. Run `npm test` afterward (`tests/unit/library.test.ts` validates `validateFen()`, deduplication, and `MoveTree` reconstruction across all packs).
-  - **Invalidate PWA cache for deployed users:** Because `ccpd/*.json` packs are served `CacheFirst`, **bump `LIBRARY_CACHE`** in `src/sw.ts` (e.g., `enginexq-library-v2` → `enginexq-library-v3`) whenever committed pack contents change. On the next SW activation, `src/sw.ts` deletes all older `enginexq-library-*` caches automatically.
+    The script decodes Big5 PGNs to UTF-8, enforces `validateFen()` on every starting position, normalizes opening variations to `INITIAL_FEN`, deduplicates globally, and merges `public/library/ccpd/*.json` into `public/library/catalog.json` (preserving `classical` packs).
+  - **Regenerate Classical Manuals packs:** From a local checkout of `zfdang/chinese-chess-fish-android`, run:
+    ```bash
+    npx tsx scripts/build-classical-library.ts /path/to/chinese-chess-fish-android/app/src/main/assets/XQF/古谱篇
+    ```
+    The script parses the 13 Ming/Qing `.xqf` manuals via `scripts/lib/xqfParser.ts`, strips modern commentary, validates all starting FENs and variation branches against EngineXQ's rules, and merges `public/library/classical/*.json` into `public/library/catalog.json` (preserving `ccpd` packs). Run `npm test` afterward (`tests/unit/library.test.ts` validates `validateFen()`, deduplication, and `MoveTree` reconstruction across all packs).
+  - **Invalidate PWA cache for deployed users:** Because `ccpd/*.json` and `classical/*.json` packs are served `CacheFirst`, **bump `LIBRARY_CACHE`** in `src/sw.ts` (e.g., `enginexq-library-v3` → `enginexq-library-v4`) whenever committed pack contents change. On the next SW activation, `src/sw.ts` deletes all older `enginexq-library-*` caches automatically.
   - **Clear cache locally during dev/debugging:** Delete `enginexq-library-*` in browser DevTools → **Application → Cache Storage** (or run `caches.keys().then(ks => ks.filter(k => k.startsWith('enginexq-library-')).forEach(k => caches.delete(k)))` in the browser console) and reload. In unit tests, call `resetLibraryCache()` from `src/library/libraryLoader.ts` to clear the in-memory promise cache.
 - **GitHub Pages Deployment (`.github/workflows/deploy-pages.yml`):**
   - Downloads Pikafish WASM + verified pinned NNUE during CI (`node scripts/fetch-pikafish-wasm.mjs`), builds with `VITE_BASE_PATH="/<repo>/"`, and deploys via `actions/deploy-pages`.

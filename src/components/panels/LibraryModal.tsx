@@ -102,6 +102,7 @@ export function LibraryModal({
   const [turnFilter, setTurnFilter] = useState<'all' | 'red' | 'black'>('all');
   const [resultFilter, setResultFilter] = useState<'all' | '1-0' | '0-1' | '1/2-1/2'>('all');
   const [eccoFilter, setEccoFilter] = useState<string>('all');
+  const [subgroupFilter, setSubgroupFilter] = useState<string>('all');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [pickedRandomId, setPickedRandomId] = useState<string | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
@@ -147,6 +148,7 @@ export function LibraryModal({
       midgame: 0,
       opening: 0,
       tactics: 0,
+      classical: 0,
       matches: 0,
     };
     if (!catalog) return totals;
@@ -203,6 +205,7 @@ export function LibraryModal({
     setTurnFilter('all');
     setResultFilter('all');
     setEccoFilter('all');
+    setSubgroupFilter('all');
     setVisibleCount(PAGE_SIZE);
     setPickedRandomId(null);
   }, []);
@@ -213,9 +216,15 @@ export function LibraryModal({
   }, [selectedPack]);
 
   const showTurnFilter =
-    activeCategory === 'checkmate' || activeCategory === 'endgame' || activeCategory === 'midgame';
+    activeCategory === 'checkmate' ||
+    activeCategory === 'endgame' ||
+    activeCategory === 'midgame';
   const showEccoFilter = activeCategory === 'opening' || activeCategory === 'tactics';
   const showResultFilter = activeCategory === 'matches' || activeCategory === 'tactics';
+  const classicalChapters = useMemo(() => {
+    if (activeCategory !== 'classical' || !selectedPack?.subgroups) return [];
+    return selectedPack.subgroups.length > 1 ? selectedPack.subgroups : [];
+  }, [activeCategory, selectedPack]);
 
   const filteredItems = useMemo(() => {
     const terms = searchQuery
@@ -229,6 +238,7 @@ export function LibraryModal({
       if (positionFilter === 'full' && item.isCustomFen) return false;
       if (turnFilter !== 'all' && item.startTurn !== turnFilter) return false;
       if (resultFilter !== 'all' && item.result !== resultFilter) return false;
+      if (subgroupFilter !== 'all' && item.subgroup !== subgroupFilter) return false;
       if (eccoFilter !== 'all') {
         const first = item.ecco[0] ?? '';
         if (eccoFilter === 'other') {
@@ -244,7 +254,7 @@ export function LibraryModal({
       }
       return true;
     });
-  }, [items, searchQuery, positionFilter, turnFilter, resultFilter, eccoFilter]);
+  }, [items, searchQuery, positionFilter, turnFilter, resultFilter, subgroupFilter, eccoFilter]);
 
   const pickedRandomItem = useMemo(() => {
     if (!pickedRandomId) return null;
@@ -338,7 +348,10 @@ export function LibraryModal({
                 <button
                   key={pack.id}
                   type="button"
-                  onClick={() => setActivePackId(pack.id)}
+                  onClick={() => {
+                    setActivePackId(pack.id);
+                    setSubgroupFilter('all');
+                  }}
                   className={`rounded-md border px-2 py-1 text-[11px] font-medium transition ${
                     active
                       ? 'border-amber-500/70 bg-stone-800 text-amber-200'
@@ -497,6 +510,42 @@ export function LibraryModal({
               </div>
             )}
 
+            {classicalChapters.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1 rounded-lg border border-stone-800 bg-stone-950/70 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSubgroupFilter('all');
+                    setVisibleCount(PAGE_SIZE);
+                  }}
+                  className={`rounded-md px-2 py-0.5 font-medium transition ${
+                    subgroupFilter === 'all'
+                      ? 'bg-stone-700 text-amber-200'
+                      : 'text-stone-400 hover:text-stone-200'
+                  }`}
+                >
+                  {t('library.allFilter')}
+                </button>
+                {classicalChapters.map((ch) => (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    onClick={() => {
+                      setSubgroupFilter(ch.id);
+                      setVisibleCount(PAGE_SIZE);
+                    }}
+                    className={`rounded-md px-2 py-0.5 font-medium transition ${
+                      subgroupFilter === ch.id
+                        ? 'bg-stone-700 text-amber-200'
+                        : 'text-stone-400 hover:text-stone-200'
+                    }`}
+                  >
+                    {ch.id} <span className="text-[10px] opacity-70">({ch.count})</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
             {activeCategory === 'matches' && (
               <div className="flex flex-wrap items-center gap-1">
                 <span className="text-stone-500">{t('library.quickMasters')}</span>
@@ -610,9 +659,17 @@ export function LibraryModal({
                             ? t('library.positionBadge')
                             : t('library.fullGameBadge')}
                         </span>
+                        {item.hasVariations && (
+                          <span className="rounded border border-emerald-700/60 bg-emerald-950/50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-200">
+                            {t('library.variationsBadge')}
+                          </span>
+                        )}
                       </div>
 
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-stone-400">
+                        {item.category === 'classical' && item.subgroup && (
+                          <span className="text-amber-300/90">{item.subgroup}</span>
+                        )}
                         {hasPlayers && (
                           <span className="text-stone-300">
                             <span className="text-red-300">{item.red || t('sides.red')}</span>

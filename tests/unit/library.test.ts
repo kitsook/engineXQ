@@ -33,7 +33,8 @@ describe('Built-in Xiangqi Library (CCPD)', () => {
     const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8')) as LibraryCatalog;
     expect(catalog.version).toBe(1);
     expect(catalog.sources.some((s) => s.id === 'ccpd' && s.license === 'CC BY 4.0')).toBe(true);
-    expect(catalog.packs.length).toBeGreaterThanOrEqual(12);
+    expect(catalog.sources.some((s) => s.id === 'classical-pd')).toBe(true);
+    expect(catalog.packs.length).toBeGreaterThanOrEqual(24);
 
     const matchKeys = new Set<string>();
     let totalItems = 0;
@@ -71,7 +72,41 @@ describe('Built-in Xiangqi Library (CCPD)', () => {
       }
     }
 
-    expect(totalItems).toBeGreaterThan(30_000);
+    expect(totalItems).toBeGreaterThan(33_000);
+  });
+
+  it('reconstructs every branching classical manual variation tree cleanly', () => {
+    const catalog = JSON.parse(
+      fs.readFileSync(path.join(LIBRARY_DIR, 'catalog.json'), 'utf8'),
+    ) as LibraryCatalog;
+
+    const classicalPacks = catalog.packs.filter((p) => p.category === 'classical');
+    expect(classicalPacks).toHaveLength(12);
+
+    let verifiedWithVariations = 0;
+    for (const meta of classicalPacks) {
+      const pack = JSON.parse(
+        fs.readFileSync(path.join(LIBRARY_DIR, meta.file), 'utf8'),
+      ) as LibraryPackFile;
+      const items = unpackLibraryPack(pack);
+
+      for (const item of items) {
+        const tree = buildMoveTreeFromLibraryItem(item);
+        expect(tree.getCurrentNode().id).toBe('root');
+        expect(tree.getMainLine().length - 1).toBe(item.plyCount);
+
+        if (item.hasVariations) {
+          verifiedWithVariations += 1;
+          const serialized = tree.serialize();
+          const hasBranchNode = Object.values(serialized.nodes).some(
+            (n) => n.children.length > 1,
+          );
+          expect(hasBranchNode, `Expected branch node in ${item.id}`).toBe(true);
+        }
+      }
+    }
+
+    expect(verifiedWithVariations).toBeGreaterThan(500);
   });
 
   it('unpacks items and reconstructs legal MoveTrees positioned at root across every pack', () => {

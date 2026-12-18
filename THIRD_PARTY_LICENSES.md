@@ -50,7 +50,15 @@ When built or deployed with optional external engine binaries and weights, the f
 - **License:** Creative Commons Attribution 4.0 International (CC BY 4.0) — https://creativecommons.org/licenses/by/4.0/
 - **Changes Made:** Decoded Big5 PGN files to UTF-8, validated moves against Xiangqi rules via `scripts/build-ccpd-library.ts`, removed exact and move-level duplicates (merging metadata), and sharded into lazy-loaded compact ICCS JSON packs by category and ECCO classification.
 
-## 6. Core Open-Source Libraries
+## 6. Ming & Qing Classical Xiangqi Manuals (`public/library/classical/`) — Public Domain / MIT Source Archive
+
+- **Artifacts (deduplicated & converted to compact UTF-8 JSON packs with variation trees):**
+  - `public/library/classical/*.json` (1,714 unique validated positions & games across 13 Ming/Qing treatises: *《適情雅趣》*, *《橘中秘》*, *《梅花譜》*, *《反梅花譜》*, *《百局象棋譜》*, *《竹香齋象戲譜》*, *《心武殘編》*, *《自出洞來無敵手》*, *《金鵬十八變》*, *《梅花泉》*, *《淵深海闊》*, *《象局匯存》*, *《爛柯神機》*)
+- **Historical Works:** Ming & Qing Dynasty treatises (1570–1877) — **Public Domain**
+- **XQF Archive Source:** `zfdang/chinese-chess-fish-android` (https://github.com/zfdang/chinese-chess-fish-android), MIT License (`Copyright (c) 2024 Zhengfa Dang`)
+- **Changes Made:** Parsed via EngineXQ's clean-room MIT TypeScript XQF parser (`scripts/lib/xqfParser.ts`), stripped all modern commentary/annotations, excluded 20th-century/modern books, validated all starting FENs and variation branches against Xiangqi rules via `scripts/build-classical-library.ts`, and exported as compact ICCS JSON packs.
+
+## 7. Core Open-Source Libraries
 
 - **React / React DOM** — MIT
 - **Zustand** — MIT

@@ -455,22 +455,36 @@ const catalogPacks = packs.map((pack) => {
   };
 });
 
+const catalogPath = path.join(outRoot, 'catalog.json');
+const existingCatalog = fs.existsSync(catalogPath)
+  ? (JSON.parse(fs.readFileSync(catalogPath, 'utf8')) as {
+      version: number;
+      sources: Array<{ id: string; [k: string]: unknown }>;
+      packs: Array<{ source: string; [k: string]: unknown }>;
+    })
+  : { version: 1, sources: [], packs: [] };
+
+const ccpdSource = {
+  id: 'ccpd',
+  name: 'Chinese Chess Practical Dataset (CCPD)',
+  license: 'CC BY 4.0',
+  licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+  attribution: 'Yu-Han Tseng & Bo-Nian Chen (2026)',
+  url: 'https://github.com/Yvonne761/Chinese-Chess-Practical-Dataset',
+};
+
 const catalog = {
   version: 1,
   sources: [
-    {
-      id: 'ccpd',
-      name: 'Chinese Chess Practical Dataset (CCPD)',
-      license: 'CC BY 4.0',
-      licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
-      attribution: 'Yu-Han Tseng & Bo-Nian Chen (2026)',
-      url: 'https://github.com/Yvonne761/Chinese-Chess-Practical-Dataset',
-    },
+    ccpdSource,
+    ...existingCatalog.sources.filter((s) => s.id !== 'ccpd'),
   ],
-  packs: catalogPacks,
+  packs: [
+    ...catalogPacks,
+    ...existingCatalog.packs.filter((p) => p.source !== 'ccpd'),
+  ],
 };
 
-const catalogPath = path.join(outRoot, 'catalog.json');
 fs.writeFileSync(catalogPath, `${JSON.stringify(catalog, null, 2)}\n`, 'utf8');
 
 console.log('\n=== SUMMARY ===');

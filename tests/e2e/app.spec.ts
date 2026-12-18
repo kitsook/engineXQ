@@ -442,6 +442,18 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
     await page.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(page.getByText('Ply 1')).toBeVisible();
 
+    // Reopen Library, browse Classical Manuals (with variations), and Study a Plum Flower game
+    await page.getByRole('button', { name: 'Library' }).click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: /Classical Manuals/ }).click();
+    await dialog.getByRole('button', { name: /Plum Flower & Counter Manual/ }).click();
+    await expect(dialog.getByText('Variations').first()).toBeVisible({ timeout: 10_000 });
+    await dialog.getByRole('button', { name: 'Study' }).first().click();
+
+    await expect(dialog).toBeHidden();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(page.getByText('Ply 1')).toBeVisible();
+
     // Reopen Library, browse Master Games, and Study a game
     await page.getByRole('button', { name: 'Library' }).click();
     await expect(dialog).toBeVisible();

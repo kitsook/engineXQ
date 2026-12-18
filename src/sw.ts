@@ -21,7 +21,7 @@ interface SwGlobalScope {
 declare const self: SwGlobalScope;
 
 const PIKAFISH_CACHE = 'enginexq-pikafish-assets-v1';
-const LIBRARY_CACHE = 'enginexq-library-v2';
+const LIBRARY_CACHE = 'enginexq-library-v3';
 const precache = new PrecacheController();
 precache.addToCacheList(self.__WB_MANIFEST);
 
