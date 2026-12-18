@@ -23,6 +23,8 @@ import {
   listSavedGames,
   saveGameRecord,
 } from '@/storage/sessionPersistence';
+import { useAnalysisStore } from '@/store/analysisStore';
+import { useEngineStore } from '@/store/engineStore';
 import { useGameStore } from '@/store/gameStore';
 import { type NotationFormat, useUiStore } from '@/store/uiStore';
 
@@ -184,7 +186,16 @@ export function SavedGamesModal({ open, onClose }: SavedGamesModalProps) {
     await refreshGames();
   };
 
+  const resetTransientStateForLoad = () => {
+    const engine = useEngineStore.getState();
+    engine.setMvmPlaying(false);
+    void engine.cancelSearch();
+    engine.clearEngineError();
+    useAnalysisStore.getState().clearReview();
+  };
+
   const handleLoadGame = (record: SavedGameRecord) => {
+    resetTransientStateForLoad();
     const restored = MoveTree.deserialize(record.tree);
     loadTree(restored, {
       title: record.title,
@@ -206,6 +217,7 @@ export function SavedGamesModal({ open, onClose }: SavedGamesModalProps) {
     if (!raw) return;
     try {
       const parsed = parsePgn(raw);
+      resetTransientStateForLoad();
       loadTree(parsed.tree, {
         title: parsed.headers.Event || '',
         event: parsed.headers.Event || 'EngineXQ',
@@ -234,6 +246,7 @@ export function SavedGamesModal({ open, onClose }: SavedGamesModalProps) {
       });
       return;
     }
+    resetTransientStateForLoad();
     newGame(raw);
     setFenImportText('');
     onClose();

@@ -75,7 +75,6 @@ export function AppShell() {
   const [engineSettingsOpen, setEngineSettingsOpen] = useState(false);
   const { canInstall, promptInstall } = usePwaInstall();
 
-  const tree = useGameStore((s) => s.tree);
   const board = useGameStore((s) => s.board);
   const currentNodeId = useGameStore((s) => s.currentNodeId);
   const lastAction = useGameStore((s) => s.lastAction);
@@ -108,6 +107,7 @@ export function AppShell() {
   const engineError = useEngineStore((s) => s.engineError);
   const bridgeConnected = useEngineStore((s) => s.bridgeConnected);
   const cancelSearch = useEngineStore((s) => s.cancelSearch);
+  const clearEngineError = useEngineStore((s) => s.clearEngineError);
   const setMvmPlaying = useEngineStore((s) => s.setMvmPlaying);
 
   const analysisEnabled = useAnalysisStore((s) => s.enabled);
@@ -171,7 +171,6 @@ export function AppShell() {
 
   const boardInputDisabled = isThinking || isSideAi(gameMode, humanSide, board.turn);
   const currentFen = useMemo(() => serializeFen(board), [board]);
-  const hasChildren = (tree.getNode(currentNodeId)?.children.length ?? 0) > 0;
   const aiAutoMovePending = shouldAutoTriggerAi({
     hydrated,
     statusState: status.state,
@@ -180,7 +179,6 @@ export function AppShell() {
     humanSide,
     boardTurn: board.turn,
     mvmPlaying,
-    hasChildren,
     lastAction,
   });
 
@@ -478,6 +476,7 @@ export function AppShell() {
               onClick={() => {
                 setMvmPlaying(false);
                 void cancelSearch();
+                clearEngineError();
                 clearReview();
                 newGame();
               }}
@@ -605,6 +604,7 @@ export function AppShell() {
           onStartFromFen={(fen) => {
             setMvmPlaying(false);
             void cancelSearch();
+            clearEngineError();
             clearReview();
             newGame(fen);
             setEditorOpen(false);

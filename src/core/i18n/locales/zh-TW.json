@@ -37,6 +37,8 @@
     "play": "開始對弈",
     "pause": "暫停",
     "stepMove": "單步",
+    "playAiMove": "AI 走棋",
+    "playAiMoveTitle": "讓 AI 從目前局面走棋",
     "moveDelay": "每步延遲",
     "depth": "搜尋深度",
     "thinkTime": "思考時間",

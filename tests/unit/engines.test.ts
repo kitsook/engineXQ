@@ -301,7 +301,6 @@ describe('Game Modes (HvM / MvM) & Smart Undo', () => {
         humanSide: 'red',
         boardTurn: useGameStore.getState().board.turn,
         mvmPlaying: false,
-        hasChildren: true,
         lastAction: useGameStore.getState().lastAction,
       }),
     ).toBe(false);
@@ -322,7 +321,6 @@ describe('Game Modes (HvM / MvM) & Smart Undo', () => {
         humanSide: 'red',
         boardTurn: useGameStore.getState().board.turn,
         mvmPlaying: false,
-        hasChildren: true,
         lastAction: useGameStore.getState().lastAction,
       }),
     ).toBe(true);
@@ -331,6 +329,83 @@ describe('Game Modes (HvM / MvM) & Smart Undo', () => {
     expect(await useEngineStore.getState().requestMachineMove()).toBe(true);
     expect(useGameStore.getState().board.turn).toBe('red');
     expect(useGameStore.getState().tree.getCurrentNode().ply).toBe(2);
+  });
+
+  it('does not auto-trigger HvM AI on load, reset, init, or mode/side switches', () => {
+    for (const lastAction of ['reset', 'init', 'navigate', 'idle'] as const) {
+      expect(
+        shouldAutoTriggerAi({
+          hydrated: true,
+          statusState: 'ongoing',
+          engineError: null,
+          gameMode: 'hvm',
+          humanSide: 'red',
+          boardTurn: 'black',
+          mvmPlaying: false,
+          lastAction,
+        }),
+      ).toBe(false);
+    }
+
+    // Playing a Red move in HvH and then switching to HvM (AI = Black) marks idle and waits
+    useEngineStore.getState().setGameMode('hvh');
+    expect(useGameStore.getState().makeMove(fromIccsSquare('h2')!, fromIccsSquare('e2')!)).toBe(
+      true,
+    );
+    expect(useGameStore.getState().lastAction).toBe('move');
+
+    useEngineStore.getState().setGameMode('hvm');
+    expect(useGameStore.getState().lastAction).toBe('idle');
+    expect(
+      shouldAutoTriggerAi({
+        hydrated: true,
+        statusState: 'ongoing',
+        engineError: null,
+        gameMode: 'hvm',
+        humanSide: 'red',
+        boardTurn: 'black',
+        mvmPlaying: false,
+        lastAction: useGameStore.getState().lastAction,
+      }),
+    ).toBe(false);
+
+    // Switching human side also marks idle so AI waits until triggered
+    useGameStore.getState().newGame();
+    expect(useGameStore.getState().makeMove(fromIccsSquare('h2')!, fromIccsSquare('e2')!)).toBe(
+      true,
+    );
+    useEngineStore.getState().setHumanSide('black');
+    expect(useGameStore.getState().lastAction).toBe('idle');
+  });
+
+  it('allows MvM playback to start from navigated/interior nodes whenever mvmPlaying is true', () => {
+    expect(
+      shouldAutoTriggerAi({
+        hydrated: true,
+        statusState: 'ongoing',
+        engineError: null,
+        gameMode: 'mvm',
+        humanSide: 'red',
+        boardTurn: 'red',
+        mvmPlaying: false,
+        lastAction: 'navigate',
+      }),
+    ).toBe(false);
+
+    for (const lastAction of ['navigate', 'reset', 'init', 'idle', 'move'] as const) {
+      expect(
+        shouldAutoTriggerAi({
+          hydrated: true,
+          statusState: 'ongoing',
+          engineError: null,
+          gameMode: 'mvm',
+          humanSide: 'red',
+          boardTurn: 'black',
+          mvmPlaying: true,
+          lastAction,
+        }),
+      ).toBe(true);
+    }
   });
 
   it('synchronously clears thinking state on cancelSearch', async () => {

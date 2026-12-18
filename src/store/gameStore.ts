@@ -17,7 +17,7 @@ import type { ActiveSessionSnapshot, GameMetadata } from '@/storage/db';
 import { useUiStore } from './uiStore';
 
 export type VariationMode = 'branch' | 'overwrite';
-export type GameActionKind = 'init' | 'move' | 'navigate' | 'reset';
+export type GameActionKind = 'init' | 'move' | 'navigate' | 'reset' | 'idle';
 
 export const DEFAULT_GAME_METADATA: GameMetadata = {
   title: '',
@@ -61,6 +61,7 @@ export interface GameStoreState {
   loadTree: (tree: MoveTree, metadata?: Partial<GameMetadata>) => void;
   hydrateFromSession: (snapshot: ActiveSessionSnapshot | null) => void;
   dismissResumedNotice: () => void;
+  markIdle: () => void;
   toSessionSnapshot: () => ActiveSessionSnapshot;
   getMainLine: () => MoveNode[];
   getCurrentNode: () => MoveNode;
@@ -313,6 +314,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   },
 
   dismissResumedNotice: () => set({ resumedNoticeVisible: false }),
+
+  markIdle: () => set({ lastAction: 'idle' }),
 
   toSessionSnapshot: () => {
     const s = get();

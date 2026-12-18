@@ -106,7 +106,6 @@ export interface AutoTriggerAiParams {
   humanSide: Side;
   boardTurn: Side;
   mvmPlaying: boolean;
-  hasChildren: boolean;
   lastAction: GameActionKind;
 }
 
@@ -120,16 +119,15 @@ export function shouldAutoTriggerAi(params: AutoTriggerAiParams): boolean {
   if (params.statusState !== 'ongoing') return false;
   if (params.engineError) return false;
   if (!isSideAi(params.gameMode, params.humanSide, params.boardTurn)) return false;
-  if (params.gameMode === 'mvm' && !params.mvmPlaying) return false;
 
-  // In HvM, an active human move (including replaying an existing branch after undo/rollback)
-  // must always trigger an AI response rather than stalling on pre-existing child nodes.
-  if (params.gameMode === 'hvm' && params.lastAction === 'move') {
-    return true;
+  if (params.gameMode === 'mvm') {
+    return params.mvmPlaying;
   }
 
-  // When scrubbing history, undoing/redoing, or loading a tree, only auto-play at leaf nodes.
-  return !params.hasChildren;
+  // In HvM, only auto-trigger in direct response to an active move on the board.
+  // Loaded games, history navigation, resets, and mode/side switches wait for the
+  // user to either move (on human's turn) or trigger the AI explicitly (on AI's turn).
+  return params.lastAction === 'move';
 }
 
 // Engine instance pool: reuses one worker per engineId (keeps mobile memory safe in MvM)
@@ -292,6 +290,7 @@ export const useEngineStore = create<EngineStoreState>((set, get) => ({
 
   setGameMode: (gameMode) => {
     void stopAllEngines();
+    useGameStore.getState().markIdle();
     set({
       gameMode,
       mvmPlaying: false,
@@ -306,6 +305,7 @@ export const useEngineStore = create<EngineStoreState>((set, get) => ({
 
   setHumanSide: (humanSide) => {
     void stopAllEngines();
+    useGameStore.getState().markIdle();
     set({
       humanSide,
       isThinking: false,

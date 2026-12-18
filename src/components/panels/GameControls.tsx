@@ -1,7 +1,7 @@
-import { ArrowUpDown, Loader2, Redo2, RotateCcw, Undo2 } from 'lucide-react';
+import { ArrowUpDown, Loader2, Play, Redo2, RotateCcw, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAnalysisStore } from '@/store/analysisStore';
-import { useEngineStore } from '@/store/engineStore';
+import { isSideAi, shouldAutoTriggerAi, useEngineStore } from '@/store/engineStore';
 import { useGameStore } from '@/store/gameStore';
 import { useUiStore } from '@/store/uiStore';
 
@@ -16,13 +16,21 @@ export function GameControls({ compact = false }: GameControlsProps) {
   const inCheckSide = useGameStore((s) => s.inCheckSide);
   const tree = useGameStore((s) => s.tree);
   const version = useGameStore((s) => s.version);
+  const lastAction = useGameStore((s) => s.lastAction);
+  const hydrated = useGameStore((s) => s.hydrated);
   const redo = useGameStore((s) => s.redo);
   const newGame = useGameStore((s) => s.newGame);
   const toggleFlipped = useUiStore((s) => s.toggleFlipped);
 
+  const gameMode = useEngineStore((s) => s.gameMode);
+  const humanSide = useEngineStore((s) => s.humanSide);
+  const mvmPlaying = useEngineStore((s) => s.mvmPlaying);
+  const engineError = useEngineStore((s) => s.engineError);
   const smartUndo = useEngineStore((s) => s.smartUndo);
   const cancelSearch = useEngineStore((s) => s.cancelSearch);
+  const clearEngineError = useEngineStore((s) => s.clearEngineError);
   const setMvmPlaying = useEngineStore((s) => s.setMvmPlaying);
+  const requestMachineMove = useEngineStore((s) => s.requestMachineMove);
   const isThinking = useEngineStore((s) => s.isThinking);
   const activeInfo = useEngineStore((s) => s.activeInfo);
   const initProgress = useEngineStore((s) => s.initProgress);
@@ -34,6 +42,24 @@ export function GameControls({ compact = false }: GameControlsProps) {
   const hasAnyMoves = tree.getRoot().children.length > 0;
 
   const isLoadingEngine = Boolean(initProgress && initProgress.stage !== 'ready');
+  const isWaitingForAiTrigger =
+    hydrated &&
+    gameMode === 'hvm' &&
+    status.state === 'ongoing' &&
+    !isThinking &&
+    !isLoadingEngine &&
+    !engineError &&
+    isSideAi(gameMode, humanSide, board.turn) &&
+    !shouldAutoTriggerAi({
+      hydrated,
+      statusState: status.state,
+      engineError,
+      gameMode,
+      humanSide,
+      boardTurn: board.turn,
+      mvmPlaying,
+      lastAction,
+    });
   const nnuePct =
     isLoadingEngine &&
     initProgress?.stage === 'downloading-nnue' &&
@@ -86,6 +112,8 @@ export function GameControls({ compact = false }: GameControlsProps) {
     if (inCheckSide) {
       statusText = `${statusText} · ${t('status.check')}`;
       statusTone = 'bg-red-950/70 text-red-200 border-red-500/60';
+    } else if (isWaitingForAiTrigger) {
+      statusTone = 'bg-stone-800/90 text-stone-200 border-emerald-600/60';
     }
   }
 
@@ -95,6 +123,7 @@ export function GameControls({ compact = false }: GameControlsProps) {
     }
     setMvmPlaying(false);
     await cancelSearch();
+    clearEngineError();
     useAnalysisStore.getState().clearReview();
     newGame();
   };
@@ -108,7 +137,19 @@ export function GameControls({ compact = false }: GameControlsProps) {
           {showSpinner && <Loader2 className={`h-3.5 w-3.5 shrink-0 animate-spin ${spinnerClass}`} />}
           <span className="truncate">{statusText}</span>
         </span>
-        <span className="shrink-0 font-mono text-xs tabular-nums opacity-80">{statusRight}</span>
+        {isWaitingForAiTrigger ? (
+          <button
+            type="button"
+            onClick={() => void requestMachineMove()}
+            title={t('engines.playAiMoveTitle')}
+            className="flex shrink-0 items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-emerald-500"
+          >
+            <Play className="h-3 w-3 fill-current" />
+            <span>{t('engines.playAiMove')}</span>
+          </button>
+        ) : (
+          <span className="shrink-0 font-mono text-xs tabular-nums opacity-80">{statusRight}</span>
+        )}
         {nnuePct !== null && (
           <span
             aria-hidden="true"

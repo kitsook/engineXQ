@@ -37,6 +37,8 @@
     "play": "Play",
     "pause": "Pause",
     "stepMove": "Step",
+    "playAiMove": "AI Move",
+    "playAiMoveTitle": "Let AI play from this position",
     "moveDelay": "Move delay",
     "depth": "Depth",
     "thinkTime": "Time",

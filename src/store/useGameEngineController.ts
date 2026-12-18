@@ -4,10 +4,12 @@ import { useGameStore } from './gameStore';
 
 /**
  * Orchestrates automatic AI turns for Human vs Machine (HvM) and Machine vs Machine (MvM).
- * - Cancels any in-flight AI search if the user navigates away from the searched position.
- * - Triggers AI replies after any active human move in HvM (even when replaying an existing
- *   branch node after rolling back / undoing), while avoiding unwanted auto-play during
- *   history scrubbing.
+ * - Cancels any in-flight AI search and pauses MvM playback when the position changes
+ *   externally (e.g. history navigation, loading a saved game, or reset).
+ * - In HvM, triggers AI replies strictly after an active human move, while waiting for
+ *   explicit user action on loaded, navigated, or reset AI-turn positions.
+ * - In MvM, plays continuously from the current node whenever `mvmPlaying` is active,
+ *   including after stepping back into an existing move tree.
  */
 export function useGameEngineController(): void {
   const tree = useGameStore((s) => s.tree);
@@ -25,10 +27,15 @@ export function useGameEngineController(): void {
   const blackEngineId = useEngineStore((s) => s.blackEngineId);
   const engineError = useEngineStore((s) => s.engineError);
 
-  // Cancel any in-flight search if the position changes externally (e.g. MoveLog click or ArrowLeft)
+  // Cancel any in-flight search (and pause MvM playback) when the position changes
+  // externally via navigation, loading, or reset rather than an active move.
   useEffect(() => {
-    if (useEngineStore.getState().isThinking) {
-      void useEngineStore.getState().cancelSearch();
+    const engine = useEngineStore.getState();
+    const action = useGameStore.getState().lastAction;
+    if (action !== 'move' && engine.mvmPlaying) {
+      engine.setMvmPlaying(false);
+    } else if (engine.isThinking) {
+      void engine.cancelSearch();
     }
   }, [tree, currentNodeId]);
 
@@ -41,7 +48,6 @@ export function useGameEngineController(): void {
       return;
     }
 
-    const hasChildren = (tree.getNode(currentNodeId)?.children.length ?? 0) > 0;
     const shouldTrigger = shouldAutoTriggerAi({
       hydrated,
       statusState,
@@ -50,7 +56,6 @@ export function useGameEngineController(): void {
       humanSide,
       boardTurn,
       mvmPlaying,
-      hasChildren,
       lastAction,
     });
     if (!shouldTrigger) return;
@@ -61,8 +66,6 @@ export function useGameEngineController(): void {
       const latestEngine = useEngineStore.getState();
       if (latestEngine.isThinking) return;
 
-      const latestHasChildren =
-        (latestGame.tree.getNode(latestGame.currentNodeId)?.children.length ?? 0) > 0;
       if (
         !shouldAutoTriggerAi({
           hydrated: latestGame.hydrated,
@@ -72,7 +75,6 @@ export function useGameEngineController(): void {
           humanSide: latestEngine.humanSide,
           boardTurn: latestGame.board.turn,
           mvmPlaying: latestEngine.mvmPlaying,
-          hasChildren: latestHasChildren,
           lastAction: latestGame.lastAction,
         })
       ) {

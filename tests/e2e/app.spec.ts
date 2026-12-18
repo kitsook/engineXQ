@@ -189,6 +189,82 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
     await expect(page.getByText('Red to move')).toBeVisible();
   });
 
+  test('vs AI waits on loaded Black-to-move saved game and plays when AI Move is clicked', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto('/');
+    await page.getByLabel('Language').selectOption('en');
+
+    // Play 2 moves in 2 Players mode, then step back to ply 1 (Black to move, interior node) and save
+    await clickSquare(page, 7, 2);
+    await clickSquare(page, 4, 2);
+    await clickSquare(page, 7, 9);
+    await clickSquare(page, 6, 7);
+    await expect(page.getByText('Ply 2')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByText('Ply 1')).toBeVisible();
+    await expect(page.getByText('Black to move')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Games / PGN' }).click();
+    await page.getByPlaceholder('Game title (optional)').fill('Black Turn Midgame');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('Game saved to library.')).toBeVisible();
+    await page.getByRole('button', { name: 'Close' }).click();
+
+    // Switch to vs AI (Human = Red, AI = Black, Beginner) and load the saved game
+    await page.getByRole('button', { name: 'vs AI', exact: true }).click();
+    await page.locator('select[aria-label="Difficulty"]').selectOption('beginner');
+    await page.getByRole('button', { name: 'Games / PGN' }).click();
+    await page.getByRole('button', { name: 'Load', exact: true }).first().click();
+
+    // AI must NOT start unexpectedly; contextual AI Move button should be ready
+    await page.waitForTimeout(350);
+    await expect(page.getByText('Black to move')).toBeVisible();
+    const aiMoveBtn = page.getByRole('button', { name: 'AI Move' });
+    await expect(aiMoveBtn).toBeVisible();
+
+    // Clicking AI Move lets Black play and returns turn to Red
+    await aiMoveBtn.click();
+    await expect(page.getByText('Red to move')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText('Ply 2')).toBeVisible();
+  });
+
+  test('AI vs AI starts playing after stepping back from a finished game', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto('/');
+    await page.getByLabel('Language').selectOption('en');
+
+    // Load a valid 1-move-to-checkmate position via FEN import: Red Rook b1 -> b9 delivers checkmate
+    await page.getByRole('button', { name: 'Games / PGN' }).click();
+    await page.getByRole('button', { name: 'Import' }).click();
+    await page
+      .getByPlaceholder('rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1')
+      .fill('3k5/R8/9/9/9/9/9/9/1R7/4K4 w - - 0 1');
+    await page.getByRole('button', { name: 'Load FEN' }).click();
+
+    // Deliver checkmate: b1 (file 1, rank 1) -> b9 (file 1, rank 9)
+    await clickSquare(page, 1, 1);
+    await clickSquare(page, 1, 9);
+    await expect(page.getByText('Checkmate — Red wins')).toBeVisible();
+
+    // Switch to AI vs AI (fast Beginner + 0.3s delay), step back 1 move, then click Play
+    await page.getByRole('button', { name: 'AI vs AI', exact: true }).click();
+    await page.locator('select[aria-label="Red Difficulty"]').selectOption('beginner');
+    await page.locator('select[aria-label="Black Difficulty"]').selectOption('beginner');
+    await page.locator('select[aria-label="Move delay"]').selectOption('300');
+
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByText('Red to move')).toBeVisible();
+    await expect(page.getByText('Ply 0')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+
+    // AI opponents must actually play from the backed-up interior node (advancing past Ply 0)
+    await expect(page.getByText('Ply 0')).toBeHidden({ timeout: 10_000 });
+  });
+
   test('Board Editor validates positions and launches custom games', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 860 });
     await page.goto('/');

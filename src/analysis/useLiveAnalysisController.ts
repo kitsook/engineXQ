@@ -10,7 +10,6 @@ import { useGameStore } from '@/store/gameStore';
  * and clears stale hint arrows on position updates.
  */
 export function useLiveAnalysisController(): void {
-  const tree = useGameStore((s) => s.tree);
   const board = useGameStore((s) => s.board);
   const currentNodeId = useGameStore((s) => s.currentNodeId);
   const lastAction = useGameStore((s) => s.lastAction);
@@ -31,7 +30,6 @@ export function useLiveAnalysisController(): void {
   const isGameEngineThinking = useEngineStore((s) => s.isThinking);
 
   const fen = serializeFen(board);
-  const hasChildren = (tree.getNode(currentNodeId)?.children.length ?? 0) > 0;
   const aiAutoMovePending = shouldAutoTriggerAi({
     hydrated,
     statusState,
@@ -40,7 +38,6 @@ export function useLiveAnalysisController(): void {
     humanSide,
     boardTurn: board.turn,
     mvmPlaying,
-    hasChildren,
     lastAction,
   });
 
@@ -78,8 +75,6 @@ export function useLiveAnalysisController(): void {
       ) {
         return;
       }
-      const latestHasChildren =
-        (latestGame.tree.getNode(latestGame.currentNodeId)?.children.length ?? 0) > 0;
       if (
         shouldAutoTriggerAi({
           hydrated: latestGame.hydrated,
@@ -89,7 +84,6 @@ export function useLiveAnalysisController(): void {
           humanSide: latestEngine.humanSide,
           boardTurn: latestGame.board.turn,
           mvmPlaying: latestEngine.mvmPlaying,
-          hasChildren: latestHasChildren,
           lastAction: latestGame.lastAction,
         })
       ) {
