@@ -21,7 +21,7 @@ interface SwGlobalScope {
 declare const self: SwGlobalScope;
 
 const PIKAFISH_CACHE = 'enginexq-pikafish-assets-v1';
-const LIBRARY_CACHE = 'enginexq-library-v1';
+const LIBRARY_CACHE = 'enginexq-library-v2';
 const precache = new PrecacheController();
 precache.addToCacheList(self.__WB_MANIFEST);
 
@@ -54,6 +54,12 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
       cleanupOutdatedCaches();
+      const cacheNames = await caches.keys();
+      await Promise.all(
+        cacheNames
+          .filter((name) => name.startsWith('enginexq-library-') && name !== LIBRARY_CACHE)
+          .map((name) => caches.delete(name)),
+      );
       await precache.activate(event);
       await self.clients.claim();
     })(),

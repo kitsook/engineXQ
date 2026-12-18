@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parsePgn } from '@/core/xiangqi';
+import { INITIAL_FEN, parsePgn, validateFen } from '@/core/xiangqi';
 import {
   buildMoveTreeFromLibraryItem,
   unpackLibraryPack,
@@ -46,6 +46,20 @@ describe('Built-in Xiangqi Library (CCPD)', () => {
       expect(pack.category).toBe(meta.category);
       expect(pack.items.length).toBe(meta.count);
       totalItems += pack.items.length;
+
+      if (meta.category === 'opening') {
+        expect(meta.customFenCount).toBe(0);
+      }
+
+      // Every single item across all packs must have a legal Xiangqi starting FEN
+      for (const tuple of pack.items) {
+        const startFen = tuple[6] || INITIAL_FEN;
+        const validation = validateFen(startFen);
+        expect(
+          validation.valid,
+          `Invalid starting FEN in ${meta.id} (${tuple[0]}): ${validation.errors.map((e) => e.code).join(', ')}`,
+        ).toBe(true);
+      }
 
       // Verify zero duplicate (fen + moves) across all Master/AI match packs
       if (meta.category === 'matches') {

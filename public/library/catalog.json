@@ -53,13 +53,13 @@
       "source": "ccpd",
       "file": "ccpd/midgame.json",
       "labelKey": "midgame",
-      "count": 1921,
-      "customFenCount": 1780,
-      "bytes": 548546,
+      "count": 1920,
+      "customFenCount": 1779,
+      "bytes": 548341,
       "subgroups": [
         {
           "id": "position",
-          "count": 1780
+          "count": 1779
         },
         {
           "id": "full-game",
@@ -73,9 +73,9 @@
       "source": "ccpd",
       "file": "ccpd/opening.json",
       "labelKey": "opening",
-      "count": 792,
-      "customFenCount": 29,
-      "bytes": 187877,
+      "count": 785,
+      "customFenCount": 0,
+      "bytes": 184736,
       "subgroups": [
         {
           "id": "D",
@@ -83,11 +83,11 @@
         },
         {
           "id": "C",
-          "count": 213
+          "count": 212
         },
         {
           "id": "A",
-          "count": 137
+          "count": 134
         },
         {
           "id": "B",
@@ -95,7 +95,7 @@
         },
         {
           "id": "E",
-          "count": 42
+          "count": 39
         },
         {
           "id": "other",

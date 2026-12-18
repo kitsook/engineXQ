@@ -44,7 +44,7 @@ When built or deployed with optional external engine binaries and weights, the f
 
 - **Artifacts (deduplicated & converted to compact UTF-8 JSON packs):**
   - `public/library/catalog.json`
-  - `public/library/ccpd/*.json` (31,425 unique verified checkmate drills, practical endgames, middlegames, opening variations, full-game tactics, and master/computer matches)
+  - `public/library/ccpd/*.json` (31,417 unique verified checkmate drills, practical endgames, middlegames, opening variations, full-game tactics, and master/computer matches)
 - **Authors:** Yu-Han Tseng & Bo-Nian Chen (2026)
 - **Source:** https://github.com/Yvonne761/Chinese-Chess-Practical-Dataset
 - **License:** Creative Commons Attribution 4.0 International (CC BY 4.0) — https://creativecommons.org/licenses/by/4.0/

@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { validateFen } from '../src/core/xiangqi/fen.ts';
 import { parsePgn } from '../src/core/xiangqi/pgn.ts';
 import { INITIAL_FEN } from '../src/core/xiangqi/types.ts';
 
@@ -115,11 +116,22 @@ function metadataRichness(e: Omit<ParsedEntry, 'score'>): number {
   return s;
 }
 
-function parseSingleFile(filePath: string, subgroup: string): ParsedEntry | null {
+function parseSingleFile(
+  filePath: string,
+  subgroup: string,
+  forceInitialFen = false,
+): ParsedEntry | null {
   const buf = fs.readFileSync(filePath);
-  const raw = decodePgn(buf);
+  let raw = decodePgn(buf);
+  if (forceInitialFen) {
+    // Repair upstream CCPD opening PGNs whose [FEN] accidentally dropped/corrupted 1 piece
+    raw = raw.replace(/^\[FEN\s+".*"\]/m, `[FEN "${INITIAL_FEN}"]`);
+  }
   try {
     const parsed = parsePgn(raw);
+    const rootFen = parsed.tree.getRoot().fen;
+    if (!validateFen(rootFen).valid) return null;
+
     const mainLine = parsed.tree.getMainLine();
     if (mainLine.length <= 1) return null; // skip 0-move files
 
@@ -129,7 +141,6 @@ function parseSingleFile(filePath: string, subgroup: string): ParsedEntry | null
       .join('');
     if (!moves || moves.length % 4 !== 0) return null;
 
-    const rootFen = parsed.tree.getRoot().fen;
     const fen = rootFen === INITIAL_FEN ? '' : rootFen;
     const title = cleanText(parsed.headers.Event);
     const red = cleanText(parsed.headers.Red);
@@ -177,6 +188,7 @@ function dedupeMerge(map: Map<string, ParsedEntry>, entry: ParsedEntry, preferSu
 function processFlatCategory(
   folderName: string,
   assignSubgroup: (entry: ParsedEntry) => string,
+  forceInitialFen = false,
 ): { items: ParsedEntry[]; rawCount: number; skippedCount: number } {
   const dir = path.join(datasetDir, folderName);
   const files = collectPgnFiles(dir).sort();
@@ -184,7 +196,7 @@ function processFlatCategory(
   let skipped = 0;
 
   for (const file of files) {
-    const parsed = parseSingleFile(file, '');
+    const parsed = parseSingleFile(file, '', forceInitialFen);
     if (!parsed) {
       skipped++;
       continue;
@@ -207,7 +219,7 @@ const checkmateRes = processFlatCategory('殺局_殺法_練習題', (e) =>
 );
 const endgameRes = processFlatCategory('殘局', () => 'practical');
 const midgameRes = processFlatCategory('中局', (e) => (e.fen ? 'position' : 'full-game'));
-const openingRes = processFlatCategory('開局', (e) => (e.ecco ? e.ecco[0]! : 'other'));
+const openingRes = processFlatCategory('開局', (e) => (e.ecco ? e.ecco[0]! : 'other'), true);
 const tacticsRes = processFlatCategory('全盤戰術', (e) => (e.ecco ? e.ecco[0]! : 'other'));
 
 console.log('Parsing & deduplicating 對局 (Master & Computer Matches)...');
