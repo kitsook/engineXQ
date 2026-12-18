@@ -287,6 +287,20 @@ export class MoveTree {
     return format === 'traditional' ? node.chineseTrad : node.chineseSimp;
   }
 
+  /**
+   * Returns standard full-move number prefix for `node` (e.g. `"1."` for Red, `"1..."` for Black),
+   * derived from its parent position's FEN so custom starting move numbers and Black-to-move setups match.
+   */
+  getMoveNumberPrefix(node: MoveNode): string {
+    if (!node.parentId) return '';
+    const parent = this.nodes.get(node.parentId);
+    if (!parent) return '';
+    const parentBoard = parseFen(parent.fen);
+    return parentBoard.turn === 'red'
+      ? `${parentBoard.fullMoveNumber}.`
+      : `${parentBoard.fullMoveNumber}...`;
+  }
+
   serialize(): SerializedMoveTree {
     const nodesObj: Record<string, SerializedMoveNode> = {};
     for (const [id, node] of this.nodes.entries()) {
@@ -348,18 +362,19 @@ export interface MoveRow {
 }
 
 /**
- * Pairs a main-line move list (starting at root index 0) into Red/Black rows,
- * preserving the root FEN's starting move number and handling Black-to-move setups.
+ * Pairs a move sequence (starting at a base position node at index 0 — either root or
+ * a branch's parent node) into Red/Black rows, preserving the base FEN's starting move
+ * number and handling Black-to-move starts (e.g. `1. ... | Black`).
  */
-export function buildMoveRows(mainLine: readonly MoveNode[]): MoveRow[] {
-  if (mainLine.length <= 1) return [];
-  const rootBoard = parseFen(mainLine[0]!.fen);
-  const startMoveNumber = rootBoard.fullMoveNumber;
-  const startsWithBlack = rootBoard.turn === 'black';
+export function buildMoveRows(line: readonly MoveNode[]): MoveRow[] {
+  if (line.length <= 1) return [];
+  const baseBoard = parseFen(line[0]!.fen);
+  const startMoveNumber = baseBoard.fullMoveNumber;
+  const startsWithBlack = baseBoard.turn === 'black';
 
   const rows: MoveRow[] = [];
-  for (let i = 1; i < mainLine.length; i++) {
-    const node = mainLine[i]!;
+  for (let i = 1; i < line.length; i++) {
+    const node = line[i]!;
     const side = node.move?.piece.side;
     const moveNumber =
       startMoveNumber + (startsWithBlack ? Math.floor(i / 2) : Math.floor((i - 1) / 2));

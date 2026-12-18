@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
+  GitBranch,
   Loader2,
   Play,
   Square,
@@ -49,6 +50,7 @@ export function ReviewPanel() {
 
   const reviewSpeed = useAnalysisStore((s) => s.reviewSpeed);
   const reviewRunning = useAnalysisStore((s) => s.reviewRunning);
+  const reviewTargetIsVariation = useAnalysisStore((s) => s.reviewTargetIsVariation);
   const reviewProgress = useAnalysisStore((s) => s.reviewProgress);
   const reviewReport = useAnalysisStore((s) => s.reviewReport);
   const showBestMoveArrow = useAnalysisStore((s) => s.showBestMoveArrow);
@@ -59,8 +61,30 @@ export function ReviewPanel() {
   const toggleShowBestMoveArrow = useAnalysisStore((s) => s.toggleShowBestMoveArrow);
 
   void version;
-  const mainLineLen = tree.getMainLine().length;
-  const canReview = mainLineLen > 1;
+  const mainLine = tree.getMainLine();
+  const activeLine = tree.getActiveLine(currentNodeId);
+  const canReview = activeLine.length > 1;
+  const mainLineIds = new Set(mainLine.map((n) => n.id));
+  const isInSideVariation = !mainLineIds.has(currentNodeId);
+
+  const reportNodeIds = reviewReport
+    ? new Set(['root', ...reviewReport.plies.map((p) => p.nodeId)])
+    : null;
+  const isOffReviewedLine = Boolean(
+    reviewReport && reportNodeIds && !reportNodeIds.has(currentNodeId),
+  );
+
+  const branchStartNode =
+    reviewReport?.isVariation && reviewReport.branchNodeId
+      ? tree.getNode(reviewReport.branchNodeId)
+      : undefined;
+  const branchBadgeLabel = reviewReport?.isVariation
+    ? branchStartNode
+      ? t('review.branchBadgeMove', {
+          move: `${tree.getMoveNumberPrefix(branchStartNode)} ${tree.getMoveLabel(branchStartNode, notationFormat)}`.trim(),
+        })
+      : t('review.branchBadge', { ply: reviewReport.branchStartPly })
+    : null;
 
   const currentReviewedPly: ReviewedPly | undefined = reviewReport?.plies.find(
     (p) => p.nodeId === currentNodeId,
@@ -90,10 +114,12 @@ export function ReviewPanel() {
   // Format played vs best move for the currently selected ply
   let bestMoveLabel = '';
   let playedMoveLabel = '';
+  let playedMovePrefix = '';
   if (currentReviewedPly) {
     const node = tree.getNode(currentReviewedPly.nodeId);
     const parent = node?.parentId ? tree.getNode(node.parentId) : undefined;
     if (node && parent) {
+      playedMovePrefix = tree.getMoveNumberPrefix(node);
       playedMoveLabel = tree.getMoveLabel(node, notationFormat);
       if (currentReviewedPly.bestMoveIccs) {
         bestMoveLabel =
@@ -155,10 +181,18 @@ export function ReviewPanel() {
           type="button"
           disabled={!canReview}
           onClick={() => void startGameReview()}
-          className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-amber-600 py-2 text-xs font-semibold text-white transition hover:bg-amber-500 disabled:opacity-40"
+          className={`flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold text-white transition disabled:opacity-40 ${
+            isInSideVariation
+              ? 'bg-sky-600 hover:bg-sky-500'
+              : 'bg-amber-600 hover:bg-amber-500'
+          }`}
         >
-          <Play className="h-3.5 w-3.5" />
-          <span>{t('review.analyzeGame')}</span>
+          {isInSideVariation ? (
+            <GitBranch className="h-3.5 w-3.5" />
+          ) : (
+            <Play className="h-3.5 w-3.5" />
+          )}
+          <span>{isInSideVariation ? t('review.analyzeBranch') : t('review.analyzeGame')}</span>
         </button>
       )}
 
@@ -191,7 +225,7 @@ export function ReviewPanel() {
           <div className="mb-1 flex items-center justify-between text-stone-300">
             <span className="flex items-center gap-1.5">
               <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-400" />
-              {t('review.analyzing')}
+              {reviewTargetIsVariation ? t('review.analyzingBranch') : t('review.analyzing')}
             </span>
             <span className="font-mono text-[11px]">
               {reviewProgress.current} / {reviewProgress.total}
@@ -219,14 +253,26 @@ export function ReviewPanel() {
         <>
           {/* Interactive SVG Evaluation Graph */}
           <div className="rounded-lg border border-stone-800 bg-stone-950/70 p-2">
-            <div className="mb-1 flex items-center justify-between text-[11px] text-stone-400">
-              <span>{t('review.evalGraph')}</span>
-              <span>{t('review.clickToJump')}</span>
+            <div className="mb-1 flex items-center justify-between gap-1.5 text-[11px] text-stone-400">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="shrink-0">{t('review.evalGraph')}</span>
+                {branchBadgeLabel && (
+                  <span
+                    data-testid="review-branch-badge"
+                    className="inline-flex min-w-0 items-center gap-1 truncate rounded border border-sky-700/70 bg-sky-950/70 px-1.5 py-0.5 text-[10px] font-medium text-sky-200"
+                  >
+                    <GitBranch className="h-2.5 w-2.5 shrink-0" />
+                    <span className="truncate">{branchBadgeLabel}</span>
+                  </span>
+                )}
+              </div>
+              <span className="shrink-0">{t('review.clickToJump')}</span>
             </div>
             <EvalGraph
               initialWp={reviewReport.initialRedWinProb}
               plies={reviewReport.plies}
               activeNodeId={currentNodeId}
+              branchNodeId={reviewReport.branchNodeId}
               onSelectNode={goToNode}
             />
           </div>
@@ -296,12 +342,23 @@ export function ReviewPanel() {
             </button>
           </div>
 
+          {/* Off-reviewed-line Notice */}
+          {isOffReviewedLine && (
+            <div
+              data-testid="review-off-line-notice"
+              className="flex items-center gap-1.5 rounded-lg border border-sky-800/60 bg-sky-950/35 px-2.5 py-2 text-[11px] text-sky-200"
+            >
+              <GitBranch className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+              <span>{t('review.viewingDifferentBranch')}</span>
+            </div>
+          )}
+
           {/* Selected Move Detail */}
           {currentReviewedPly && (
             <div className="rounded-lg border border-stone-800 bg-stone-900/80 p-2.5 text-xs">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-stone-100">
-                  #{currentReviewedPly.ply} {playedMoveLabel}{' '}
+                  {playedMovePrefix || `#${currentReviewedPly.ply}`} {playedMoveLabel}{' '}
                   <span
                     className="ml-1 font-mono font-bold"
                     style={{ color: CLASS_COLORS[currentReviewedPly.classification] }}
@@ -332,11 +389,13 @@ function EvalGraph({
   initialWp,
   plies,
   activeNodeId,
+  branchNodeId,
   onSelectNode,
 }: {
   initialWp: number;
   plies: ReviewedPly[];
   activeNodeId: string;
+  branchNodeId: string | null;
   onSelectNode: (nodeId: string) => void;
 }) {
   const width = 320;
@@ -368,6 +427,8 @@ function EvalGraph({
   const areaPath = `${linePath} L ${coords[coords.length - 1]!.x.toFixed(1)} ${midY} L ${coords[0]!.x.toFixed(1)} ${midY} Z`;
 
   const activePoint = coords.find((c) => c.nodeId === activeNodeId);
+  const branchIdx = branchNodeId ? coords.findIndex((c) => c.nodeId === branchNodeId) : -1;
+  const branchOriginX = branchIdx > 0 ? coords[branchIdx - 1]!.x : null;
 
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className="block h-20 w-full cursor-pointer">
@@ -380,6 +441,28 @@ function EvalGraph({
         height={plotH / 2}
         fill="rgba(28, 25, 23, 0.45)"
       />
+
+      {/* Branch divergence shading & divider (starts at the parent position where the branch splits) */}
+      {branchOriginX !== null && (
+        <g data-testid="eval-graph-branch-marker">
+          <rect
+            x={branchOriginX}
+            y={padY}
+            width={Math.max(1, padX + plotW - branchOriginX)}
+            height={plotH}
+            fill="rgba(56, 189, 248, 0.12)"
+          />
+          <line
+            x1={branchOriginX}
+            y1={padY}
+            x2={branchOriginX}
+            y2={padY + plotH}
+            stroke="rgba(56, 189, 248, 0.7)"
+            strokeDasharray="2 2"
+            strokeWidth={1.2}
+          />
+        </g>
+      )}
 
       {/* Midline */}
       <line

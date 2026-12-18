@@ -125,6 +125,7 @@ All engines implement the `XiangqiEngine` interface (`init`, `setOptions`, `newG
   - `Standard`: Wukong `d3/0.55s` · Pikafish/Native `d11/0.8s`
   - `Deep`: Wukong `d7/2.0s` · Pikafish/Native `d22/2.5s`
   - Shares the Analysis/Review engine selector (visible in both tabs) and configured `threads`/`hash`.
+  - Reviews the **active line** (`tree.getActiveLine(currentNodeId)`) rather than only the main line, recording variation divergence metadata (`isVariation`, `branchStartPly`, `branchNodeId`) for graph markers, branch indicators, and inline badges on side-variation pills.
   - Evaluates terminal checkmate/stalemate (`generateLegalMoves(board).length === 0`) and insufficient-material positions directly without calling the engine (which would otherwise return `bestmove (none)` with no score).
 - **Board Arrow Precedence (`AppShell.tsx`):** `Hint` > `Live Analysis Multi-PV` (when `analysisEnabled && showArrows`) > `Review Best Move` (strictly scoped to `activeTab === 'review' && reviewReport && showBestMoveArrow`).
 

@@ -117,6 +117,9 @@ describe('LiveAnalyzer & Batch Post-Game Blunder Reviewer', () => {
     });
 
     expect(report).not.toBeNull();
+    expect(report!.isVariation).toBe(false);
+    expect(report!.branchStartPly).toBeNull();
+    expect(report!.branchNodeId).toBeNull();
     expect(report!.plies).toHaveLength(2);
     expect(progressUpdates.length).toBeGreaterThanOrEqual(2);
 
@@ -129,6 +132,76 @@ describe('LiveAnalyzer & Batch Post-Game Blunder Reviewer', () => {
     const node1 = tree.getMainLine()[1]!;
     expect(node1.evaluation?.classification).toBe('blunder');
     expect(node1.evaluation?.bestMoveIccs).toBe('e2e5');
+  });
+
+  it('reviews the active side variation instead of only the main line', async () => {
+    // Shared ply 1, then main line vs side variation diverging at ply 2
+    const startFen = '5k3/9/9/9/4r4/9/9/4R4/9/3K5 w - - 0 1';
+    const tree = new MoveTree(startFen);
+
+    // Main line: 1. e2e5 (captures hanging rook), 1... f9f8
+    const main1 = tree.addMove(parseIccsMove(tree.getCurrentBoard(), 'e2e5')!);
+    const main2 = tree.addMove(parseIccsMove(tree.getCurrentBoard(), 'f9f8')!);
+
+    // Side variation from root: 1. e2d2 (blunder!), 1... e5a5
+    tree.goToStart();
+    const branch1 = tree.addMove(parseIccsMove(tree.getCurrentBoard(), 'e2d2')!);
+    const branch2 = tree.addMove(parseIccsMove(tree.getCurrentBoard(), 'e5a5')!);
+
+    // Position cursor at the first move of the branch — review should still include its continuation to leaf
+    tree.goTo(branch1.id);
+
+    const report = await runGameReview({
+      tree,
+      targetNodeId: branch1.id,
+      engineId: 'wukong-js',
+      speed: 'fast',
+    });
+
+    expect(report).not.toBeNull();
+    expect(report!.isVariation).toBe(true);
+    expect(report!.branchStartPly).toBe(1);
+    expect(report!.branchNodeId).toBe(branch1.id);
+    expect(report!.plies.map((p) => p.nodeId)).toEqual([branch1.id, branch2.id]);
+    expect(report!.plies[0]!.bestMoveIccs).toBe('e2e5');
+    expect(report!.plies[0]!.classification).toBe('blunder');
+
+    // Branch nodes are annotated while untouched main-line nodes remain clean
+    expect(branch1.evaluation?.classification).toBe('blunder');
+    expect(branch2.evaluation).toBeDefined();
+    expect(main1.evaluation).toBeUndefined();
+    expect(main2.evaluation).toBeUndefined();
+  });
+
+  it('startGameReview in analysisStore targets the active branch and records branchStartPly', async () => {
+    const tree = new MoveTree(INITIAL_FEN);
+    // Shared ply 1: h2e2
+    const shared1 = tree.addMove(parseIccsMove(tree.getCurrentBoard(), 'h2e2')!);
+    // Main line ply 2: h9g7
+    const main2 = tree.addMove(parseIccsMove(tree.getCurrentBoard(), 'h9g7')!);
+
+    // Side variation at ply 2: h7e7, then continuation ply 3: h0g2
+    tree.goTo(shared1.id);
+    const branch2 = tree.addMove(parseIccsMove(tree.getCurrentBoard(), 'h7e7')!);
+    const branch3 = tree.addMove(parseIccsMove(tree.getCurrentBoard(), 'h0g2')!);
+
+    useGameStore.getState().loadTree(tree);
+    useGameStore.getState().goToNode(branch2.id);
+    useAnalysisStore.getState().setEngineId('wukong-js');
+    useAnalysisStore.getState().setReviewSpeed('fast');
+
+    const report = await useAnalysisStore.getState().startGameReview();
+
+    expect(report).not.toBeNull();
+    expect(report!.isVariation).toBe(true);
+    expect(report!.branchStartPly).toBe(2);
+    expect(report!.branchNodeId).toBe(branch2.id);
+    expect(report!.plies.map((p) => p.nodeId)).toEqual([shared1.id, branch2.id, branch3.id]);
+    expect(main2.evaluation).toBeUndefined();
+    expect(branch2.evaluation).toBeDefined();
+    expect(branch3.evaluation).toBeDefined();
+
+    useAnalysisStore.getState().clearReview();
   });
 
   it('cancels batch review cleanly via AbortSignal', async () => {

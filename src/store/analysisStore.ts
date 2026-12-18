@@ -44,6 +44,7 @@ export interface AnalysisStoreState {
 
   reviewSpeed: ReviewSpeed;
   reviewRunning: boolean;
+  reviewTargetIsVariation: boolean;
   reviewProgress: ReviewProgress | null;
   reviewReport: GameReviewReport | null;
   showBestMoveArrow: boolean;
@@ -86,6 +87,7 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
 
   reviewSpeed: 'fast',
   reviewRunning: false,
+  reviewTargetIsVariation: false,
   reviewProgress: null,
   reviewReport: null,
   showBestMoveArrow: true,
@@ -303,7 +305,12 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
   startGameReview: async () => {
     if (get().reviewRunning) return null;
     const game = useGameStore.getState();
-    if (game.tree.getMainLine().length <= 1) return null;
+    const targetNodeId = game.currentNodeId;
+    const activeLine = game.tree.getActiveLine(targetNodeId);
+    if (activeLine.length <= 1) return null;
+
+    const mainLineIds = new Set(game.tree.getMainLine().map((n) => n.id));
+    const targetIsVariation = !mainLineIds.has(targetNodeId);
 
     // Pause live analysis while batch review runs
     await liveAnalyzer.stop();
@@ -314,13 +321,15 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
     const { threads, hashMb } = useEngineStore.getState().redCustomDifficulty;
     set({
       reviewRunning: true,
-      reviewProgress: { current: 0, total: game.tree.getMainLine().length },
+      reviewTargetIsVariation: targetIsVariation,
+      reviewProgress: { current: 0, total: activeLine.length },
       analysisError: null,
     });
 
     try {
       const report = await runGameReview({
         tree: game.tree,
+        targetNodeId,
         engineId,
         speed: reviewSpeed,
         options: { threads, hash: hashMb },
@@ -331,9 +340,14 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
       if (report) {
         // Bump gameStore version so MoveLogPanel re-renders with new inline move badges
         useGameStore.setState((s) => ({ version: s.version + 1 }));
-        set({ reviewReport: report, reviewRunning: false, reviewProgress: null });
+        set({
+          reviewReport: report,
+          reviewRunning: false,
+          reviewTargetIsVariation: false,
+          reviewProgress: null,
+        });
       } else {
-        set({ reviewRunning: false, reviewProgress: null });
+        set({ reviewRunning: false, reviewTargetIsVariation: false, reviewProgress: null });
       }
       return report;
     } catch (err) {
@@ -343,6 +357,7 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
           : (err as { code?: string })?.code;
       set({
         reviewRunning: false,
+        reviewTargetIsVariation: false,
         reviewProgress: null,
         analysisError: {
           engineId,
@@ -357,7 +372,7 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
   cancelGameReview: () => {
     reviewAbortController?.abort();
     reviewAbortController = null;
-    set({ reviewRunning: false, reviewProgress: null });
+    set({ reviewRunning: false, reviewTargetIsVariation: false, reviewProgress: null });
   },
 
   clearReview: () => set({ reviewReport: null, reviewProgress: null }),

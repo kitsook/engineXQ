@@ -96,6 +96,9 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
 
     const sidePanel = page.getByTestId('side-variation-panel');
     await expect(sidePanel).toBeVisible();
+    await expect(sidePanel.getByText('1.', { exact: true })).toBeVisible();
+    await expect(sidePanel.getByText('...', { exact: true })).toBeVisible();
+    await expect(sidePanel.getByText('2.', { exact: true })).toBeVisible();
     await expect(sidePanel.getByRole('button', { name: /砲8平5/ })).toBeVisible();
     await expect(sidePanel.getByRole('button', { name: /傌二進三/ })).toBeVisible();
     await expect(sidePanel.getByRole('button', { name: /馬2進3/ })).toBeVisible();
@@ -365,6 +368,23 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
     await page.getByRole('button', { name: 'Review' }).click();
     await page.getByRole('button', { name: 'Analyze Game' }).click();
     await expect(page.getByText('Evaluation Graph')).toBeVisible({ timeout: 15_000 });
+
+    // Create a side branch from ply 1 (砲8平5: h7->e7) and run branch review
+    await page.getByRole('button', { name: 'Moves' }).click();
+    await page.getByRole('button', { name: '炮二平五' }).click();
+    await clickSquare(page, 7, 7);
+    await clickSquare(page, 4, 7);
+    await expect(page.getByTestId('side-variation-panel')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Review' }).click();
+    await expect(page.getByTestId('review-off-line-notice')).toBeVisible();
+    await page.getByRole('button', { name: 'Analyze Branch' }).click();
+    await expect(page.getByTestId('review-branch-badge')).toContainText('Branch 1... 砲8平5', {
+      timeout: 15_000,
+    });
+    await expect(page.getByText('1... 砲8平5').last()).toBeVisible();
+    await expect(page.getByTestId('eval-graph-branch-marker')).toBeVisible();
+    await expect(page.getByTestId('review-off-line-notice')).toBeHidden();
   });
 
   test('PWA manifest and icons are served cleanly', async ({ request }) => {

@@ -36,6 +36,12 @@ export interface GameReviewReport {
   engineId: string;
   speed: ReviewSpeed;
   createdAt: number;
+  /** True when the reviewed line diverges from the main line */
+  isVariation: boolean;
+  /** Ply number where this reviewed line first diverges from the main line (null for main line) */
+  branchStartPly: number | null;
+  /** Node ID of the first non-mainline move in this reviewed line (null for main line) */
+  branchNodeId: string | null;
   /** Red win probability at root (ply 0) for graph origin */
   initialRedScore: NormalizedScore;
   initialRedWinProb: number;
@@ -65,21 +71,29 @@ export interface ReviewProgress {
 }
 
 /**
- * Batch post-game reviewer: evaluates every ply along the main line, computes ΔWP,
- * classifies inaccuracies/mistakes/blunders, annotates MoveTree nodes, and returns
- * a structured GameReviewReport.
+ * Batch post-game reviewer: evaluates every ply along the active line passing through
+ * `targetNodeId` (defaults to the tree's current node, which equals the main line when
+ * on the main line or at root), computes ΔWP, classifies inaccuracies/mistakes/blunders,
+ * annotates MoveTree nodes, and returns a structured GameReviewReport.
  */
 export async function runGameReview(params: {
   tree: MoveTree;
+  targetNodeId?: string;
   engineId: string;
   speed: ReviewSpeed;
   options?: EngineOptions;
   signal?: AbortSignal;
   onProgress?: (progress: ReviewProgress) => void;
 }): Promise<GameReviewReport | null> {
-  const { tree, engineId, speed, options, signal, onProgress } = params;
-  const mainLine = tree.getMainLine();
-  if (mainLine.length <= 1) return null;
+  const { tree, targetNodeId, engineId, speed, options, signal, onProgress } = params;
+  const line = tree.getActiveLine(targetNodeId ?? tree.getCurrentId());
+  if (line.length <= 1) return null;
+
+  const mainLineIds = new Set(tree.getMainLine().map((n) => n.id));
+  const firstVariationNode = line.slice(1).find((n) => !mainLineIds.has(n.id));
+  const isVariation = Boolean(firstVariationNode);
+  const branchStartPly = firstVariationNode?.ply ?? null;
+  const branchNodeId = firstVariationNode?.id ?? null;
 
   const isWukong = engineId === 'wukong-js';
   const cfg = SPEED_PARAMS[speed];
@@ -107,15 +121,15 @@ export async function runGameReview(params: {
       }
     }
 
-    const totalPositions = mainLine.length;
-    const rootFen = mainLine[0]!.fen;
+    const totalPositions = line.length;
+    const rootFen = line[0]!.fen;
     const evals: { redScore: NormalizedScore; bestMove: string }[] = [];
 
     for (let i = 0; i < totalPositions; i++) {
       if (signal?.aborted) return null;
       onProgress?.({ current: i, total: totalPositions });
 
-      const node = mainLine[i]!;
+      const node = line[i]!;
       const board = parseFen(node.fen);
 
       // Handle terminal checkmate/stalemate or insufficient material directly without
@@ -137,7 +151,7 @@ export async function runGameReview(params: {
 
       const historyMoves =
         i > 0
-          ? mainLine
+          ? line
               .slice(1, i + 1)
               .map((n) => n.iccs)
               .filter(Boolean)
@@ -172,8 +186,8 @@ export async function runGameReview(params: {
     const redCounts = emptyCounts();
     const blackCounts = emptyCounts();
 
-    for (let i = 1; i < mainLine.length; i++) {
-      const node = mainLine[i]!;
+    for (let i = 1; i < line.length; i++) {
+      const node = line[i]!;
       const side: Side = node.move?.piece.side ?? (i % 2 === 1 ? 'red' : 'black');
       const before = evals[i - 1]!;
       const after = evals[i]!;
@@ -219,6 +233,9 @@ export async function runGameReview(params: {
       engineId,
       speed,
       createdAt: Date.now(),
+      isVariation,
+      branchStartPly,
+      branchNodeId,
       initialRedScore,
       initialRedWinProb,
       plies,

@@ -182,5 +182,21 @@ describe('MoveTree & PGN Import/Export', () => {
       n3Sub.id,
       n4Sub.id,
     ]);
+
+    // Paired rows for a branch slice starting on Black's 1st move: 1. ... | h7e7, 2. b0c2 | b9c7
+    const branchRows = buildMoveRows(tree.getActiveLine().slice(1));
+    expect(branchRows).toHaveLength(2);
+    expect(branchRows[0]!.moveNumber).toBe(1);
+    expect(branchRows[0]!.red).toBeUndefined();
+    expect(branchRows[0]!.black?.id).toBe(n2Var.id);
+    expect(branchRows[1]!.moveNumber).toBe(2);
+    expect(branchRows[1]!.red?.id).toBe(n3Sub.id);
+    expect(branchRows[1]!.black?.id).toBe(n4Sub.id);
+
+    // Full-move prefixes match standard PGN numbering
+    expect(tree.getMoveNumberPrefix(n1)).toBe('1.');
+    expect(tree.getMoveNumberPrefix(n2Var)).toBe('1...');
+    expect(tree.getMoveNumberPrefix(n3Sub)).toBe('2.');
+    expect(tree.getMoveNumberPrefix(n4Sub)).toBe('2...');
   });
 });
