@@ -7,7 +7,7 @@
 **EngineXQ** is an offline-capable Progressive Web App (PWA) for playing and analyzing Chinese Chess (Xiangqi) on desktop and mobile browsers, with optional local native UCI/UCCI engine integration.
 
 - **Stack:** React 19 · TypeScript (strict) · Vite 6 · Tailwind CSS v4 · Zustand 5 · IndexedDB (`idb`) · `i18next` · `vite-plugin-pwa` (`injectManifest`) · Vitest · Playwright.
-- **License:** EngineXQ source is **MIT** (`LICENSE`). Third-party Pikafish WASM (GPL-3.0) and NNUE weights (non-commercial `NNUE-License`) are **never committed to Git**; they are fetched at build/deploy time. See [`THIRD_PARTY_LICENSES.md`](../THIRD_PARTY_LICENSES.md).
+- **License:** EngineXQ source is **MIT** (`LICENSE`). The bundled Xiangqi Library (`public/library/ccpd/`) is derived from the Chinese Chess Practical Dataset (CCPD) under **CC BY 4.0**. Third-party Pikafish WASM (GPL-3.0) and NNUE weights (non-commercial `NNUE-License`) are **never committed to Git**; they are fetched at build/deploy time. See [`THIRD_PARTY_LICENSES.md`](../THIRD_PARTY_LICENSES.md).
 
 ```mermaid
 flowchart TB
@@ -59,12 +59,13 @@ flowchart TB
 | `src/analysis/` | Eval normalization & ΔWP move classification (`evalUtils.ts`), dedicated Live Analysis/Hint runner (`liveAnalyzer.ts`, `useLiveAnalysisController.ts`), and batch Post-Game Blunder Reviewer (`gameReviewer.ts`). |
 | `src/store/` | Zustand state: `gameStore.ts`, `engineStore.ts`, `analysisStore.ts`, `uiStore.ts`, plus `useGameEngineController.ts` (HvM / MvM turn loop). |
 | `src/storage/` | IndexedDB schema (`db.ts`), CRUD + `localStorage` fallback (`sessionPersistence.ts`), debounced auto-save hook (`useSessionAutoSave.ts`). |
-| `src/components/` | `board/` (SVG board, pieces, overlays, EvalBar), `editor/` (BoardEditor), `layout/` (AppShell, PlayerBar), `panels/` (EngineModePanel, GameControls, MoveLogPanel, AnalysisPanel, ReviewPanel, SavedGamesModal), `settings/` (EngineSettingsModal, ThemePicker), `pwa/` (install hook). |
+| `src/components/` | `board/` (SVG board, pieces, overlays, EvalBar), `editor/` (BoardEditor), `layout/` (AppShell, PlayerBar), `panels/` (EngineModePanel, GameControls, MoveLogPanel, AnalysisPanel, ReviewPanel, LibraryModal, SavedGamesModal), `settings/` (EngineSettingsModal, ThemePicker), `pwa/` (install hook). |
+| `src/library/` | Built-in Xiangqi Library types (`types.ts`) and lazy pack loader / `MoveTree` reconstructor (`libraryLoader.ts`) backed by sharded JSON under `public/library/`. |
 | `src/themes/` | 4 board themes (`boardThemes.ts`) and 4 piece sets (`pieceThemes.ts`). |
 | `src/assets/fonts/` | Subsetted 13.8 KB `shuowen-small-seal.woff2` (12 Small Seal glyphs for the `Ink Seal` piece set). |
 | `src/sw.ts` | Unified Workbox precache + runtime Pikafish JS/WASM cache + COOP/COEP header injector. |
 | `server/` | Optional local Node.js WebSocket bridge (`bridgeServer.ts`, `engineProcess.ts`, `protocol.ts`) wrapping native UCI/UCCI executables. |
-| `scripts/` | `fetch-pikafish-wasm.mjs` (downloads Pikafish WASM + verified pinned NNUE into gitignored `public/engines/pikafish/`) and `generate-icons.mjs` (Playwright-rendered PWA PNGs). |
+| `scripts/` | `fetch-pikafish-wasm.mjs` (downloads Pikafish WASM + verified pinned NNUE into gitignored `public/engines/pikafish/`), `build-ccpd-library.ts` (converts/deduplicates CCPD Big5 PGNs into `public/library/ccpd/*.json` + `catalog.json`), and `generate-icons.mjs` (Playwright-rendered PWA PNGs). |
 | `tests/` | `tests/unit/` (Vitest, 10 suites) and `tests/e2e/app.spec.ts` (Playwright Chromium E2E across desktop landscape & mobile portrait). |
 
 ---
@@ -153,8 +154,8 @@ Future changes **must preserve** these product decisions:
 - **IndexedDB (`enginexq-db`, v1):** Three object stores: `activeSession` (single key `'current'`), `savedGames` (indexed by `updatedAt`), and `weights` (NNUE `ArrayBuffer` keyed by versioned ID e.g. `pikafish-nnue-2026-09-06`).
 - **Unified Service Worker (`src/sw.ts`):**
   - Built via `vite-plugin-pwa` `injectManifest` (MUST keep literal `self.__WB_MANIFEST` token for Workbox manifest injection).
-  - Precaches app shell + `woff2` + icons (`globPatterns` in `vite.config.ts`).
-  - Runtime CacheFirst for `/engines/pikafish/` JS/WASM assets (explicitly skips `.nnue`, which lives in IndexedDB).
+  - Precaches app shell + `woff2` + icons (`globPatterns` in `vite.config.ts`, explicitly excluding `library/**` via `globIgnores` so the 14 MB library packs are never eagerly precached).
+  - Runtime CacheFirst for `/engines/pikafish/` JS/WASM assets (explicitly skips `.nnue`, which lives in IndexedDB) and `/library/*.json` packs (with NetworkFirst + offline cache fallback for `/library/catalog.json`).
   - Injects `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: credentialless`, and `Cross-Origin-Resource-Policy: cross-origin` onto all same-origin responses so `SharedArrayBuffer` / Pikafish pthreads work on static hosts like GitHub Pages (which cannot set custom HTTP headers). `src/main.tsx` reloads once on first visit if `crossOriginIsolated` is false after SW activation.
 - **GitHub Pages Deployment (`.github/workflows/deploy-pages.yml`):**
   - Downloads Pikafish WASM + verified pinned NNUE during CI (`node scripts/fetch-pikafish-wasm.mjs`), builds with `VITE_BASE_PATH="/<repo>/"`, and deploys via `actions/deploy-pages`.

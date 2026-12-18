@@ -40,7 +40,17 @@ When built or deployed with optional external engine binaries and weights, the f
 - **Source:** https://www.cns11643.gov.tw/downloadList.jsp?ID=2&ID2=20
 - **License:** Taiwan Open Government Data License, version 1.0 (https://data.gov.tw/license — compatible with CC-BY 4.0; permits commercial use, modification/subsetting, and redistribution with attribution).
 
-## 5. Core Open-Source Libraries
+## 5. Chinese Chess Practical Dataset (CCPD) — CC BY 4.0
+
+- **Artifacts (deduplicated & converted to compact UTF-8 JSON packs):**
+  - `public/library/catalog.json`
+  - `public/library/ccpd/*.json` (31,425 unique verified checkmate drills, practical endgames, middlegames, opening variations, full-game tactics, and master/computer matches)
+- **Authors:** Yu-Han Tseng & Bo-Nian Chen (2026)
+- **Source:** https://github.com/Yvonne761/Chinese-Chess-Practical-Dataset
+- **License:** Creative Commons Attribution 4.0 International (CC BY 4.0) — https://creativecommons.org/licenses/by/4.0/
+- **Changes Made:** Decoded Big5 PGN files to UTF-8, validated moves against Xiangqi rules via `scripts/build-ccpd-library.ts`, removed exact and move-level duplicates (merging metadata), and sharded into lazy-loaded compact ICCS JSON packs by category and ECCO classification.
+
+## 6. Core Open-Source Libraries
 
 - **React / React DOM** — MIT
 - **Zustand** — MIT

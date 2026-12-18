@@ -222,7 +222,8 @@ export function parsePgn(pgn: string): PgnGame {
   const lines = pgn.replace(/\r\n/g, '\n').split('\n');
   const moveLines: string[] = [];
 
-  const headerRegex = /^\s*\[([A-Za-z0-9_]+)\s+"((?:\\.|[^"\\])*)"\]\s*$/;
+  // Tolerate unescaped ASCII quotes inside header values (common in Big5/legacy PGNs)
+  const headerRegex = /^\s*\[([A-Za-z0-9_]+)\s+"(.*)"\]\s*$/;
   for (const line of lines) {
     const match = headerRegex.exec(line);
     if (match) {

@@ -21,6 +21,7 @@ interface SwGlobalScope {
 declare const self: SwGlobalScope;
 
 const PIKAFISH_CACHE = 'enginexq-pikafish-assets-v1';
+const LIBRARY_CACHE = 'enginexq-library-v1';
 const precache = new PrecacheController();
 precache.addToCacheList(self.__WB_MANIFEST);
 
@@ -71,6 +72,37 @@ async function handleSameOriginGet(request: Request): Promise<Response> {
   // 2. Runtime CacheFirst for Pikafish JS/WASM assets (NNUE weights are cached in IndexedDB)
   if (url.pathname.includes('/engines/pikafish/') && !url.pathname.endsWith('.nnue')) {
     const cache = await caches.open(PIKAFISH_CACHE);
+    const cached = await cache.match(request);
+    if (cached) {
+      return withCoiHeaders(cached);
+    }
+    const netRes = await fetch(request);
+    if (netRes.ok) {
+      await cache.put(request, netRes.clone());
+    }
+    return withCoiHeaders(netRes);
+  }
+
+  // 2b. Runtime caching for built-in Library JSON packs (lazy-loaded & offline-capable)
+  if (url.pathname.includes('/library/') && url.pathname.endsWith('.json')) {
+    const cache = await caches.open(LIBRARY_CACHE);
+    const isCatalog = url.pathname.endsWith('/catalog.json');
+    if (isCatalog) {
+      try {
+        const netRes = await fetch(request);
+        if (netRes.ok) {
+          await cache.put(request, netRes.clone());
+        }
+        return withCoiHeaders(netRes);
+      } catch (err) {
+        const cached = await cache.match(request);
+        if (cached) {
+          return withCoiHeaders(cached);
+        }
+        throw err;
+      }
+    }
+
     const cached = await cache.match(request);
     if (cached) {
       return withCoiHeaders(cached);

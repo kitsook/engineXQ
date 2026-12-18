@@ -411,4 +411,48 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
     await expect(page.getByText('Ply 2')).toBeVisible({ timeout: 25_000 });
     await expect(page.getByText('Red to move')).toBeVisible();
   });
+
+  test('Built-in Xiangqi Library: browse categories, Play vs AI with solution reveal, and Study master games', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto('/');
+    await page.getByLabel('Language').selectOption('en');
+
+    // Open dedicated Library modal
+    await page.getByRole('button', { name: 'Library' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Xiangqi Library' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText('CC BY 4.0')).toBeVisible();
+
+    // Switch to Endgames and start first item in Play vs AI mode (no spoilers)
+    await dialog.getByRole('button', { name: /Endgames/ }).click();
+    await expect(dialog.getByRole('button', { name: 'Play vs AI' }).first()).toBeVisible({
+      timeout: 10_000,
+    });
+    await dialog.getByRole('button', { name: 'Play vs AI' }).first().click();
+
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText(/Practicing vs AI:/)).toBeVisible();
+    await expect(page.getByText('Ply 0')).toBeVisible();
+
+    // Click Load Solution to reveal reference move tree
+    await page.getByRole('button', { name: /Load Solution/ }).click();
+    await expect(page.getByText(/Practicing vs AI:/)).toBeHidden();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(page.getByText('Ply 1')).toBeVisible();
+
+    // Reopen Library, browse Master Games, and Study a game
+    await page.getByRole('button', { name: 'Library' }).click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: /Master Games/ }).click();
+    await expect(dialog.getByRole('button', { name: 'Study' }).first()).toBeVisible({
+      timeout: 10_000,
+    });
+    await dialog.getByRole('button', { name: 'Study' }).first().click();
+
+    await expect(dialog).toBeHidden();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(page.getByText('Ply 1')).toBeVisible();
+  });
 });

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   BarChart3,
+  BookOpen,
   Cpu,
   Download,
   FolderOpen,
@@ -22,6 +23,7 @@ import { BoardEditor } from '@/components/editor/BoardEditor';
 import { AnalysisPanel } from '@/components/panels/AnalysisPanel';
 import { EngineModePanel } from '@/components/panels/EngineModePanel';
 import { GameControls } from '@/components/panels/GameControls';
+import { LibraryModal } from '@/components/panels/LibraryModal';
 import { MoveLogPanel } from '@/components/panels/MoveLogPanel';
 import { ReviewPanel } from '@/components/panels/ReviewPanel';
 import { SavedGamesModal } from '@/components/panels/SavedGamesModal';
@@ -30,6 +32,8 @@ import { EngineSettingsModal } from '@/components/settings/EngineSettingsModal';
 import { ThemePicker } from '@/components/settings/ThemePicker';
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '@/core/i18n';
 import { fromIccsSquare, serializeFen, type Side } from '@/core/xiangqi';
+import { buildMoveTreeFromLibraryItem } from '@/library/libraryLoader';
+import type { LibraryItem } from '@/library/types';
 import { useSessionAutoSave } from '@/storage/useSessionAutoSave';
 import { useAnalysisStore } from '@/store/analysisStore';
 import { isSideAi, shouldAutoTriggerAi, useEngineStore } from '@/store/engineStore';
@@ -71,8 +75,10 @@ export function AppShell() {
   useLiveAnalysisController();
 
   const [savedModalOpen, setSavedModalOpen] = useState(false);
+  const [libraryModalOpen, setLibraryModalOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [engineSettingsOpen, setEngineSettingsOpen] = useState(false);
+  const [practiceItem, setPracticeItem] = useState<LibraryItem | null>(null);
   const { canInstall, promptInstall } = usePwaInstall();
 
   const board = useGameStore((s) => s.board);
@@ -92,6 +98,7 @@ export function AppShell() {
   const goForward = useGameStore((s) => s.goForward);
   const goToEnd = useGameStore((s) => s.goToEnd);
   const newGame = useGameStore((s) => s.newGame);
+  const loadTree = useGameStore((s) => s.loadTree);
   const dismissResumedNotice = useGameStore((s) => s.dismissResumedNotice);
 
   const gameMode = useEngineStore((s) => s.gameMode);
@@ -109,6 +116,8 @@ export function AppShell() {
   const cancelSearch = useEngineStore((s) => s.cancelSearch);
   const clearEngineError = useEngineStore((s) => s.clearEngineError);
   const setMvmPlaying = useEngineStore((s) => s.setMvmPlaying);
+  const setGameMode = useEngineStore((s) => s.setGameMode);
+  const setHumanSide = useEngineStore((s) => s.setHumanSide);
 
   const analysisEnabled = useAnalysisStore((s) => s.enabled);
   const analysisLines = useAnalysisStore((s) => s.lines);
@@ -130,14 +139,56 @@ export function AppShell() {
   const showCoordinates = useUiStore((s) => s.showCoordinates);
   const activeTab = useUiStore((s) => s.activePortraitTab);
   const setLanguage = useUiStore((s) => s.setLanguage);
+  const setFlipped = useUiStore((s) => s.setFlipped);
   const toggleSound = useUiStore((s) => s.toggleSound);
   const setActiveTab = useUiStore((s) => s.setActivePortraitTab);
 
   const boardTheme = BOARD_THEMES[boardThemeId];
   const pieceTheme = PIECE_THEMES[pieceThemeId];
 
+  const handleStudyLibraryItem = (item: LibraryItem) => {
+    setMvmPlaying(false);
+    void cancelSearch();
+    clearEngineError();
+    clearReview();
+    const tree = buildMoveTreeFromLibraryItem(item);
+    loadTree(tree, {
+      title: item.title || `${item.red || t('sides.red')} vs ${item.black || t('sides.black')}`,
+      event: item.title || 'CCPD',
+      red: item.red || t('sides.red'),
+      black: item.black || t('sides.black'),
+    });
+    if (item.isCustomFen) {
+      setFlipped(item.startTurn === 'black');
+    } else {
+      setFlipped(false);
+    }
+    setGameMode('hvh');
+    setPracticeItem(null);
+    setActiveTab('moves');
+    setLibraryModalOpen(false);
+  };
+
+  const handlePlayAiLibraryItem = (item: LibraryItem) => {
+    setMvmPlaying(false);
+    void cancelSearch();
+    clearEngineError();
+    clearReview();
+    newGame(item.initialFen, {
+      title: item.title || `${item.red || t('sides.red')} vs ${item.black || t('sides.black')}`,
+      event: item.title || 'CCPD',
+      red: item.red || t('sides.red'),
+      black: item.black || t('sides.black'),
+    });
+    setGameMode('hvm');
+    setHumanSide(item.startTurn);
+    setFlipped(item.startTurn === 'black');
+    setPracticeItem(item);
+    setLibraryModalOpen(false);
+  };
+
   useEffect(() => {
-    if (savedModalOpen || editorOpen || engineSettingsOpen) return;
+    if (savedModalOpen || libraryModalOpen || editorOpen || engineSettingsOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (
@@ -162,7 +213,16 @@ export function AppShell() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [editorOpen, engineSettingsOpen, goBack, goForward, goToEnd, goToStart, savedModalOpen]);
+  }, [
+    editorOpen,
+    engineSettingsOpen,
+    goBack,
+    goForward,
+    goToEnd,
+    goToStart,
+    libraryModalOpen,
+    savedModalOpen,
+  ]);
 
   const topSide: Side = flipped ? 'red' : 'black';
   const bottomSide: Side = flipped ? 'black' : 'red';
@@ -407,6 +467,16 @@ export function AppShell() {
 
           <button
             type="button"
+            onClick={() => setLibraryModalOpen(true)}
+            title={t('actions.library')}
+            className="flex h-8 items-center gap-1.5 rounded-lg border border-stone-700 bg-stone-900 px-2 text-xs font-medium text-stone-200 transition hover:bg-stone-800 sm:px-2.5"
+          >
+            <BookOpen className="h-3.5 w-3.5 text-amber-400" />
+            <span className="hidden sm:inline">{t('actions.library')}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setSavedModalOpen(true)}
             title={t('actions.savedGames')}
             className="flex h-8 items-center gap-1.5 rounded-lg border border-stone-700 bg-stone-900 px-2 text-xs font-medium text-stone-200 transition hover:bg-stone-800 sm:px-2.5"
@@ -478,6 +548,7 @@ export function AppShell() {
                 void cancelSearch();
                 clearEngineError();
                 clearReview();
+                setPracticeItem(null);
                 newGame();
               }}
               className="rounded border border-amber-500/60 bg-amber-700/50 px-2 py-0.5 font-semibold hover:bg-amber-600/60"
@@ -489,6 +560,36 @@ export function AppShell() {
               onClick={dismissResumedNotice}
               aria-label={t('actions.dismiss')}
               className="rounded p-0.5 text-amber-200/80 hover:bg-amber-900/60 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Library Practice Banner (when playing a Library position vs AI without spoilers) */}
+      {practiceItem && (
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-emerald-700/50 bg-emerald-950/50 px-3 py-1.5 text-xs text-emerald-100 sm:px-4">
+          <span className="truncate">
+            {t('library.practiceBanner', {
+              title:
+                practiceItem.title ||
+                `${practiceItem.red || t('sides.red')} vs ${practiceItem.black || t('sides.black')}`,
+            })}
+          </span>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleStudyLibraryItem(practiceItem)}
+              className="rounded border border-emerald-500/60 bg-emerald-700/50 px-2 py-0.5 font-semibold hover:bg-emerald-600/60"
+            >
+              {t('library.loadSolution', { plies: practiceItem.plyCount })}
+            </button>
+            <button
+              type="button"
+              onClick={() => setPracticeItem(null)}
+              aria-label={t('actions.dismiss')}
+              className="rounded p-0.5 text-emerald-200/80 hover:bg-emerald-900/60 hover:text-white"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -587,6 +688,14 @@ export function AppShell() {
           </section>
         </main>
       )}
+
+      {/* Built-in Xiangqi Library Modal */}
+      <LibraryModal
+        open={libraryModalOpen}
+        onClose={() => setLibraryModalOpen(false)}
+        onStudyItem={handleStudyLibraryItem}
+        onPlayAiItem={handlePlayAiLibraryItem}
+      />
 
       {/* Saved Games / PGN / FEN Modal */}
       <SavedGamesModal open={savedModalOpen} onClose={() => setSavedModalOpen(false)} />

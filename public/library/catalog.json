@@ -1,0 +1,519 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": "ccpd",
+      "name": "Chinese Chess Practical Dataset (CCPD)",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "Yu-Han Tseng & Bo-Nian Chen (2026)",
+      "url": "https://github.com/Yvonne761/Chinese-Chess-Practical-Dataset"
+    }
+  ],
+  "packs": [
+    {
+      "id": "ccpd-checkmate",
+      "category": "checkmate",
+      "source": "ccpd",
+      "file": "ccpd/checkmate.json",
+      "labelKey": "checkmate",
+      "count": 94,
+      "customFenCount": 79,
+      "bytes": 22146,
+      "subgroups": [
+        {
+          "id": "drill",
+          "count": 79
+        },
+        {
+          "id": "full-game",
+          "count": 15
+        }
+      ]
+    },
+    {
+      "id": "ccpd-endgame",
+      "category": "endgame",
+      "source": "ccpd",
+      "file": "ccpd/endgame.json",
+      "labelKey": "endgame",
+      "count": 244,
+      "customFenCount": 244,
+      "bytes": 83333,
+      "subgroups": [
+        {
+          "id": "practical",
+          "count": 244
+        }
+      ]
+    },
+    {
+      "id": "ccpd-midgame",
+      "category": "midgame",
+      "source": "ccpd",
+      "file": "ccpd/midgame.json",
+      "labelKey": "midgame",
+      "count": 1921,
+      "customFenCount": 1780,
+      "bytes": 548546,
+      "subgroups": [
+        {
+          "id": "position",
+          "count": 1780
+        },
+        {
+          "id": "full-game",
+          "count": 141
+        }
+      ]
+    },
+    {
+      "id": "ccpd-opening",
+      "category": "opening",
+      "source": "ccpd",
+      "file": "ccpd/opening.json",
+      "labelKey": "opening",
+      "count": 792,
+      "customFenCount": 29,
+      "bytes": 187877,
+      "subgroups": [
+        {
+          "id": "D",
+          "count": 244
+        },
+        {
+          "id": "C",
+          "count": 213
+        },
+        {
+          "id": "A",
+          "count": 137
+        },
+        {
+          "id": "B",
+          "count": 127
+        },
+        {
+          "id": "E",
+          "count": 42
+        },
+        {
+          "id": "other",
+          "count": 29
+        }
+      ]
+    },
+    {
+      "id": "ccpd-tactics",
+      "category": "tactics",
+      "source": "ccpd",
+      "file": "ccpd/tactics.json",
+      "labelKey": "tactics",
+      "count": 429,
+      "customFenCount": 0,
+      "bytes": 169554,
+      "subgroups": [
+        {
+          "id": "C",
+          "count": 163
+        },
+        {
+          "id": "B",
+          "count": 73
+        },
+        {
+          "id": "D",
+          "count": 69
+        },
+        {
+          "id": "E",
+          "count": 66
+        },
+        {
+          "id": "A",
+          "count": 58
+        }
+      ]
+    },
+    {
+      "id": "ccpd-matches-ai",
+      "category": "matches",
+      "source": "ccpd",
+      "file": "ccpd/matches-ai.json",
+      "labelKey": "matchesAi",
+      "count": 196,
+      "customFenCount": 0,
+      "bytes": 96919,
+      "subgroups": [
+        {
+          "id": "ai-mvm",
+          "count": 155
+        },
+        {
+          "id": "ai-hvm",
+          "count": 41
+        }
+      ]
+    },
+    {
+      "id": "ccpd-matches-ecco-a",
+      "category": "matches",
+      "source": "ccpd",
+      "file": "ccpd/matches-ecco-a.json",
+      "labelKey": "matchesEccoA",
+      "count": 5545,
+      "customFenCount": 0,
+      "bytes": 2810317,
+      "subgroups": [
+        {
+          "id": "全國賽對局譜",
+          "count": 1675
+        },
+        {
+          "id": "各地杯賽",
+          "count": 735
+        },
+        {
+          "id": "起傌局",
+          "count": 525
+        },
+        {
+          "id": "胡榮華",
+          "count": 393
+        },
+        {
+          "id": "呂欽",
+          "count": 362
+        },
+        {
+          "id": "過宮炮",
+          "count": 331
+        },
+        {
+          "id": "許銀川",
+          "count": 326
+        },
+        {
+          "id": "世界盃",
+          "count": 213
+        },
+        {
+          "id": "趙國榮",
+          "count": 210
+        },
+        {
+          "id": "李來群",
+          "count": 205
+        },
+        {
+          "id": "象甲聯賽",
+          "count": 138
+        },
+        {
+          "id": "銀荔杯",
+          "count": 125
+        }
+      ]
+    },
+    {
+      "id": "ccpd-matches-ecco-b",
+      "category": "matches",
+      "source": "ccpd",
+      "file": "ccpd/matches-ecco-b.json",
+      "labelKey": "matchesEccoB",
+      "count": 3512,
+      "customFenCount": 0,
+      "bytes": 1733412,
+      "subgroups": [
+        {
+          "id": "全國賽對局譜",
+          "count": 1387
+        },
+        {
+          "id": "各地杯賽",
+          "count": 446
+        },
+        {
+          "id": "呂欽",
+          "count": 262
+        },
+        {
+          "id": "世界盃",
+          "count": 259
+        },
+        {
+          "id": "胡榮華",
+          "count": 174
+        },
+        {
+          "id": "李來群",
+          "count": 174
+        },
+        {
+          "id": "許銀川",
+          "count": 173
+        },
+        {
+          "id": "趙國榮",
+          "count": 103
+        },
+        {
+          "id": "中炮局",
+          "count": 87
+        },
+        {
+          "id": "象甲聯賽",
+          "count": 85
+        },
+        {
+          "id": "亞洲杯",
+          "count": 78
+        },
+        {
+          "id": "世界智力運動會",
+          "count": 77
+        }
+      ]
+    },
+    {
+      "id": "ccpd-matches-ecco-c1",
+      "category": "matches",
+      "source": "ccpd",
+      "file": "ccpd/matches-ecco-c1.json",
+      "labelKey": "matchesEccoC1",
+      "count": 5496,
+      "customFenCount": 0,
+      "bytes": 2730423,
+      "subgroups": [
+        {
+          "id": "全國賽對局譜",
+          "count": 1984
+        },
+        {
+          "id": "各地杯賽",
+          "count": 674
+        },
+        {
+          "id": "中炮局",
+          "count": 451
+        },
+        {
+          "id": "呂欽",
+          "count": 435
+        },
+        {
+          "id": "許銀川",
+          "count": 293
+        },
+        {
+          "id": "趙國榮",
+          "count": 280
+        },
+        {
+          "id": "世界盃",
+          "count": 269
+        },
+        {
+          "id": "楊官璘",
+          "count": 200
+        },
+        {
+          "id": "象甲聯賽",
+          "count": 173
+        },
+        {
+          "id": "胡榮華",
+          "count": 162
+        },
+        {
+          "id": "李來群",
+          "count": 129
+        },
+        {
+          "id": "亞洲杯",
+          "count": 125
+        }
+      ]
+    },
+    {
+      "id": "ccpd-matches-ecco-c2",
+      "category": "matches",
+      "source": "ccpd",
+      "file": "ccpd/matches-ecco-c2.json",
+      "labelKey": "matchesEccoC2",
+      "count": 4419,
+      "customFenCount": 0,
+      "bytes": 2210915,
+      "subgroups": [
+        {
+          "id": "全國賽對局譜",
+          "count": 1283
+        },
+        {
+          "id": "中炮局",
+          "count": 692
+        },
+        {
+          "id": "各地杯賽",
+          "count": 556
+        },
+        {
+          "id": "呂欽",
+          "count": 454
+        },
+        {
+          "id": "許銀川",
+          "count": 303
+        },
+        {
+          "id": "趙國榮",
+          "count": 241
+        },
+        {
+          "id": "李來群",
+          "count": 148
+        },
+        {
+          "id": "胡榮華",
+          "count": 119
+        },
+        {
+          "id": "銀荔杯",
+          "count": 110
+        },
+        {
+          "id": "象甲聯賽",
+          "count": 107
+        },
+        {
+          "id": "楊官璘",
+          "count": 105
+        },
+        {
+          "id": "世界盃",
+          "count": 102
+        }
+      ]
+    },
+    {
+      "id": "ccpd-matches-ecco-d",
+      "category": "matches",
+      "source": "ccpd",
+      "file": "ccpd/matches-ecco-d.json",
+      "labelKey": "matchesEccoD",
+      "count": 3665,
+      "customFenCount": 0,
+      "bytes": 1651038,
+      "subgroups": [
+        {
+          "id": "全國賽對局譜",
+          "count": 1419
+        },
+        {
+          "id": "中炮局",
+          "count": 451
+        },
+        {
+          "id": "各地杯賽",
+          "count": 386
+        },
+        {
+          "id": "世界盃",
+          "count": 221
+        },
+        {
+          "id": "胡榮華",
+          "count": 194
+        },
+        {
+          "id": "呂欽",
+          "count": 154
+        },
+        {
+          "id": "李來群",
+          "count": 142
+        },
+        {
+          "id": "許銀川",
+          "count": 132
+        },
+        {
+          "id": "趙國榮",
+          "count": 123
+        },
+        {
+          "id": "楊官璘",
+          "count": 102
+        },
+        {
+          "id": "象甲聯賽",
+          "count": 79
+        },
+        {
+          "id": "銀荔杯",
+          "count": 64
+        }
+      ]
+    },
+    {
+      "id": "ccpd-matches-ecco-e",
+      "category": "matches",
+      "source": "ccpd",
+      "file": "ccpd/matches-ecco-e.json",
+      "labelKey": "matchesEccoE",
+      "count": 5112,
+      "customFenCount": 0,
+      "bytes": 2595657,
+      "subgroups": [
+        {
+          "id": "全國賽對局譜",
+          "count": 1883
+        },
+        {
+          "id": "各地杯賽",
+          "count": 1041
+        },
+        {
+          "id": "呂欽",
+          "count": 402
+        },
+        {
+          "id": "許銀川",
+          "count": 315
+        },
+        {
+          "id": "象甲聯賽",
+          "count": 269
+        },
+        {
+          "id": "世界盃",
+          "count": 205
+        },
+        {
+          "id": "趙國榮",
+          "count": 187
+        },
+        {
+          "id": "李來群",
+          "count": 179
+        },
+        {
+          "id": "銀荔杯",
+          "count": 163
+        },
+        {
+          "id": "胡榮華",
+          "count": 135
+        },
+        {
+          "id": "亞洲杯",
+          "count": 90
+        },
+        {
+          "id": "世界智力運動會",
+          "count": 81
+        }
+      ]
+    }
+  ]
+}
