@@ -70,6 +70,68 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
     await page.getByRole('button', { name: 'Flip' }).click();
   });
 
+  test('Move Log preserves full branch continuation and sibling/child switchers when switching branches', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await page.getByLabel('Language').selectOption('en');
+
+    // Main line: 1. 炮二平五 (h2->e2), 1... 馬8進7 (h9->g7)
+    await clickSquare(page, 7, 2);
+    await clickSquare(page, 4, 2);
+    await clickSquare(page, 7, 9);
+    await clickSquare(page, 6, 7);
+    await expect(page.getByText('馬8進7')).toBeVisible();
+
+    // Go back to 1. 炮二平五 and create a branch with 3 moves:
+    // 1... 砲8平5 (h7->e7), 2. 傌二進三 (h0->g2), 2... 馬2進3 (b9->c7)
+    await page.getByRole('button', { name: '炮二平五' }).click();
+    await clickSquare(page, 7, 7);
+    await clickSquare(page, 4, 7);
+    await clickSquare(page, 7, 0);
+    await clickSquare(page, 6, 2);
+    await clickSquare(page, 1, 9);
+    await clickSquare(page, 2, 7);
+
+    const sidePanel = page.getByTestId('side-variation-panel');
+    await expect(sidePanel).toBeVisible();
+    await expect(sidePanel.getByRole('button', { name: /砲8平5/ })).toBeVisible();
+    await expect(sidePanel.getByRole('button', { name: /傌二進三/ })).toBeVisible();
+    await expect(sidePanel.getByRole('button', { name: /馬2進3/ })).toBeVisible();
+
+    // Jump away to the original main line (馬8進7)
+    await page.getByRole('button', { name: '馬8進7', exact: true }).first().click();
+    await expect(sidePanel).toBeHidden();
+
+    // Switch back into the branch via the Variations switcher
+    const switcher = page.getByTestId('variation-switcher');
+    await expect(switcher).toBeVisible();
+    await switcher.getByRole('button', { name: '砲8平5', exact: true }).click();
+
+    // Full branch continuation MUST still be visible and clickable right away
+    await expect(sidePanel).toBeVisible();
+    await expect(sidePanel.getByRole('button', { name: /砲8平5/ })).toBeVisible();
+    await expect(sidePanel.getByRole('button', { name: /傌二進三/ })).toBeVisible();
+    await expect(sidePanel.getByRole('button', { name: /馬2進3/ })).toBeVisible();
+
+    // Clicking the last move in the branch jumps straight to Ply 4
+    await sidePanel.getByRole('button', { name: /馬2進3/ }).click();
+    await expect(page.getByText('Ply 4')).toBeVisible();
+
+    // Create a sub-branch from 砲8平5 (2. 傌八進七: b0->c2) so 砲8平5 has both sibling & child variations
+    await sidePanel.getByRole('button', { name: /砲8平5/ }).click();
+    await clickSquare(page, 1, 0);
+    await clickSquare(page, 2, 2);
+    await sidePanel.getByRole('button', { name: /砲8平5/ }).click();
+
+    // Both sibling alternatives (馬8進7 / 砲8平5) and next-move branches (傌二進三 / 傌八進七) appear
+    await expect(switcher.getByText('Alternatives at this move')).toBeVisible();
+    await expect(switcher.getByText('Next move branches')).toBeVisible();
+    await expect(switcher.getByRole('button', { name: '馬8進7', exact: true })).toBeVisible();
+    await expect(switcher.getByRole('button', { name: '傌八進七', exact: true })).toBeVisible();
+  });
+
   test('Mobile Portrait (390x844): fits cleanly without horizontal overflow and switches tabs', async ({
     page,
   }) => {

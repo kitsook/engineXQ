@@ -259,6 +259,23 @@ export class MoveTree {
   }
 
   /**
+   * Returns the full line passing through `nodeId`: root -> `nodeId` followed by
+   * its primary continuation (`children[0]`) down to a leaf.
+   */
+  getActiveLine(nodeId: string = this.currentId): MoveNode[] {
+    const line = this.getPathTo(nodeId);
+    let curr = line[line.length - 1];
+    while (curr && curr.children.length > 0) {
+      const nextId: string = curr.children[0]!;
+      curr = this.nodes.get(nextId);
+      if (curr) {
+        line.push(curr);
+      }
+    }
+    return line;
+  }
+
+  /**
    * Returns all position hashes from root to current node (for repetition checks).
    */
   getCurrentPositionHashes(): bigint[] {

@@ -38,11 +38,14 @@ export function MoveLogPanel() {
   void version;
   const currentNode = tree.getCurrentNode();
   const mainLine = tree.getMainLine();
-  const activePath = tree.getPathTo(currentNodeId);
+  const activeLine = tree.getActiveLine(currentNodeId);
 
   // Determine whether the cursor is currently inside a non-mainline variation
   const mainLineIds = new Set(mainLine.map((n) => n.id));
   const isInSideVariation = !mainLineIds.has(currentNodeId);
+  const sideVariationMoves = isInSideVariation
+    ? activeLine.slice(1).filter((node) => !mainLineIds.has(node.id))
+    : [];
 
   // Pair main line moves (excluding root) into Red/Black rows
   const rows = buildMoveRows(mainLine);
@@ -129,29 +132,40 @@ export function MoveLogPanel() {
 
       {/* Active Side-Variation Breadcrumb */}
       {isInSideVariation && (
-        <div className="rounded-lg border border-sky-700/60 bg-sky-950/40 px-2.5 py-1.5 text-xs text-sky-200">
+        <div
+          data-testid="side-variation-panel"
+          className="rounded-lg border border-sky-700/60 bg-sky-950/40 px-2.5 py-1.5 text-xs text-sky-200"
+        >
           <div className="mb-1 flex items-center justify-between">
             <span className="flex items-center gap-1 font-semibold">
               <GitBranch className="h-3.5 w-3.5" />
               {t('panels.variations')}
             </span>
           </div>
-          <div className="flex flex-wrap gap-1">
-            {activePath.slice(1).map((node) => {
-              const isOffMain = !mainLineIds.has(node.id);
-              if (!isOffMain) return null;
+          <div className="flex max-h-28 flex-wrap gap-1 overflow-y-auto">
+            {sideVariationMoves.map((node) => {
+              const hasSubVariations =
+                (node.parentId ? tree.getNode(node.parentId)?.children.length ?? 0 : 0) > 1;
+              const isActive = node.id === currentNodeId;
               return (
                 <button
                   key={node.id}
                   type="button"
                   onClick={() => goToNode(node.id)}
-                  className={`rounded px-1.5 py-0.5 font-mono transition ${
-                    node.id === currentNodeId
-                      ? 'bg-sky-500 text-stone-950 font-semibold'
+                  className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono transition ${
+                    isActive
+                      ? 'bg-sky-500 font-semibold text-stone-950'
                       : 'bg-sky-900/60 text-sky-100 hover:bg-sky-800/80'
                   }`}
                 >
-                  {node.ply}. {tree.getMoveLabel(node, notationFormat)}
+                  <span>
+                    {node.ply}. {tree.getMoveLabel(node, notationFormat)}
+                  </span>
+                  {hasSubVariations && (
+                    <GitBranch
+                      className={`h-3 w-3 shrink-0 ${isActive ? 'text-stone-900' : 'text-sky-300/90'}`}
+                    />
+                  )}
                 </button>
               );
             })}
@@ -218,41 +232,57 @@ export function MoveLogPanel() {
 
       {/* Sibling / Child Variations Switcher */}
       {(siblingVariations.length > 1 || childVariations.length > 1) && (
-        <div className="rounded-lg border border-stone-800 bg-stone-900/80 p-2 text-xs">
-          <div className="mb-1.5 flex items-center gap-1.5 font-medium text-stone-300">
-            <GitBranch className="h-3.5 w-3.5 text-amber-400" />
-            <span>{t('panels.variations')}</span>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {(childVariations.length > 1 ? childVariations : siblingVariations).map((v, idx) => (
-              <div
-                key={v.id}
-                className={`inline-flex items-center overflow-hidden rounded border ${
-                  v.id === currentNodeId
-                    ? 'border-amber-500 bg-amber-600/25 text-amber-100'
-                    : 'border-stone-700 bg-stone-800 text-stone-300'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => goToNode(v.id)}
-                  className="px-2 py-1 hover:bg-stone-700/60"
-                >
-                  {tree.getMoveLabel(v, notationFormat)}
-                </button>
-                {idx > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => promoteVariation(v.id)}
-                    className="border-l border-stone-700 px-1.5 py-1 text-stone-400 hover:bg-stone-700 hover:text-amber-300"
-                    title={t('actions.promoteVariation')}
-                  >
-                    <ArrowUpRight className="h-3 w-3" />
-                  </button>
-                )}
+        <div
+          data-testid="variation-switcher"
+          className="space-y-2 rounded-lg border border-stone-800 bg-stone-900/80 p-2 text-xs"
+        >
+          {siblingVariations.length > 1 && childVariations.length > 1 ? (
+            <>
+              <div>
+                <div className="mb-1 flex items-center gap-1.5 font-medium text-stone-300">
+                  <GitBranch className="h-3.5 w-3.5 text-amber-400" />
+                  <span>{t('panels.siblingVariations')}</span>
+                </div>
+                <VariationChips
+                  variations={siblingVariations}
+                  currentNodeId={currentNodeId}
+                  getLabel={(v) => tree.getMoveLabel(v, notationFormat)}
+                  promoteTitle={t('actions.promoteVariation')}
+                  onSelect={goToNode}
+                  onPromote={promoteVariation}
+                />
               </div>
-            ))}
-          </div>
+              <div className="border-t border-stone-800 pt-1.5">
+                <div className="mb-1 flex items-center gap-1.5 font-medium text-stone-300">
+                  <GitBranch className="h-3.5 w-3.5 text-sky-400" />
+                  <span>{t('panels.nextVariations')}</span>
+                </div>
+                <VariationChips
+                  variations={childVariations}
+                  currentNodeId={currentNodeId}
+                  getLabel={(v) => tree.getMoveLabel(v, notationFormat)}
+                  promoteTitle={t('actions.promoteVariation')}
+                  onSelect={goToNode}
+                  onPromote={promoteVariation}
+                />
+              </div>
+            </>
+          ) : (
+            <div>
+              <div className="mb-1.5 flex items-center gap-1.5 font-medium text-stone-300">
+                <GitBranch className="h-3.5 w-3.5 text-amber-400" />
+                <span>{t('panels.variations')}</span>
+              </div>
+              <VariationChips
+                variations={childVariations.length > 1 ? childVariations : siblingVariations}
+                currentNodeId={currentNodeId}
+                getLabel={(v) => tree.getMoveLabel(v, notationFormat)}
+                promoteTitle={t('actions.promoteVariation')}
+                onSelect={goToNode}
+                onPromote={promoteVariation}
+              />
+            </div>
+          )}
         </div>
       )}
 
@@ -295,6 +325,55 @@ export function MoveLogPanel() {
           <ChevronsRight className="h-4 w-4" />
         </button>
       </div>
+    </div>
+  );
+}
+
+function VariationChips({
+  variations,
+  currentNodeId,
+  getLabel,
+  promoteTitle,
+  onSelect,
+  onPromote,
+}: {
+  variations: MoveNode[];
+  currentNodeId: string;
+  getLabel: (node: MoveNode) => string;
+  promoteTitle: string;
+  onSelect: (nodeId: string) => void;
+  onPromote: (nodeId: string) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {variations.map((v, idx) => (
+        <div
+          key={v.id}
+          className={`inline-flex items-center overflow-hidden rounded border ${
+            v.id === currentNodeId
+              ? 'border-amber-500 bg-amber-600/25 text-amber-100'
+              : 'border-stone-700 bg-stone-800 text-stone-300'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => onSelect(v.id)}
+            className="px-2 py-1 hover:bg-stone-700/60"
+          >
+            {getLabel(v)}
+          </button>
+          {idx > 0 && (
+            <button
+              type="button"
+              onClick={() => onPromote(v.id)}
+              className="border-l border-stone-700 px-1.5 py-1 text-stone-400 hover:bg-stone-700 hover:text-amber-300"
+              title={promoteTitle}
+            >
+              <ArrowUpRight className="h-3 w-3" />
+            </button>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

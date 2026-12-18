@@ -132,4 +132,55 @@ describe('MoveTree & PGN Import/Export', () => {
     expect(rows[2]!.red?.iccs).toBe('d2d1');
     expect(rows[2]!.black).toBeUndefined();
   });
+
+  it('returns the full active line including continuation moves when revisiting a branch or sub-branch', () => {
+    const tree = new MoveTree();
+    const play = (iccs: string) => tree.addMove(parseIccsMove(tree.getCurrentBoard(), iccs)!);
+
+    // Main line: h2e2 -> h9g7 -> h0g2
+    const n1 = play('h2e2');
+    const n2Main = play('h9g7');
+    play('h0g2');
+
+    // Branch off n1: h7e7 -> h0g2 -> b9c7
+    tree.goTo(n1.id);
+    const n2Var = play('h7e7');
+    const n3Var = play('h0g2');
+    const n4Var = play('b9c7');
+
+    // Sub-branch off n2Var: b0c2 -> b9c7
+    tree.goTo(n2Var.id);
+    const n3Sub = play('b0c2');
+    const n4Sub = play('b9c7');
+
+    // Jump back to main line, then re-enter branch at its entry node (n2Var)
+    tree.goTo(n2Main.id);
+    expect(tree.getActiveLine().map((n) => n.iccs)).toEqual(['', 'h2e2', 'h9g7', 'h0g2']);
+
+    tree.goTo(n2Var.id);
+    expect(tree.getActiveLine().map((n) => n.iccs)).toEqual([
+      '',
+      'h2e2',
+      'h7e7',
+      'h0g2',
+      'b9c7',
+    ]);
+    expect(tree.getActiveLine().map((n) => n.id)).toEqual([
+      'root',
+      n1.id,
+      n2Var.id,
+      n3Var.id,
+      n4Var.id,
+    ]);
+
+    // Stepping into sub-branch entry (n3Sub) also includes its downstream continuation (n4Sub)
+    tree.goTo(n3Sub.id);
+    expect(tree.getActiveLine().map((n) => n.id)).toEqual([
+      'root',
+      n1.id,
+      n2Var.id,
+      n3Sub.id,
+      n4Sub.id,
+    ]);
+  });
 });

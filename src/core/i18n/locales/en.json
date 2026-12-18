@@ -124,6 +124,8 @@
     "controls": "Controls",
     "noMovesYet": "No moves yet. Red moves first.",
     "variations": "Variations",
+    "siblingVariations": "Alternatives at this move",
+    "nextVariations": "Next move branches",
     "variationHint": "When playing from an earlier move:"
   },
   "analysis": {
