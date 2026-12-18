@@ -10,7 +10,7 @@ import {
 import { runGameReview } from '@/analysis/gameReviewer';
 import { LiveAnalyzer } from '@/analysis/liveAnalyzer';
 import { INITIAL_FEN, MoveTree, fromIccsSquare, parseIccsMove, serializeFen } from '@/core/xiangqi';
-import { useAnalysisStore } from '@/store/analysisStore';
+import { ANALYSIS_PREFS_KEY, loadAnalysisPrefs, useAnalysisStore } from '@/store/analysisStore';
 import { useGameStore } from '@/store/gameStore';
 
 describe('Evaluation Math & Move Classification', () => {
@@ -247,5 +247,79 @@ describe('LiveAnalyzer & Batch Post-Game Blunder Reviewer', () => {
     expect(useAnalysisStore.getState().linesFen).toBeNull();
 
     useAnalysisStore.getState().setEnabled(false);
+  });
+
+  it('persists and validates live analysis & review preferences in localStorage', () => {
+    const storeMap = new Map<string, string>();
+    const fakeLocalStorage = {
+      getItem: (k: string) => storeMap.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        storeMap.set(k, v);
+      },
+      removeItem: (k: string) => {
+        storeMap.delete(k);
+      },
+    };
+    const originalWindow = globalThis.window;
+    Object.defineProperty(globalThis, 'window', {
+      value: { localStorage: fakeLocalStorage },
+      configurable: true,
+    });
+
+    try {
+      const store = useAnalysisStore.getState();
+      store.setEngineId('pikafish-wasm');
+      store.setAnalysisSpeed('deep');
+      store.setMultiPV(4);
+      store.setReviewSpeed('standard');
+      const prevShowArrows = useAnalysisStore.getState().showArrows;
+      store.toggleShowArrows();
+      const prevShowBest = useAnalysisStore.getState().showBestMoveArrow;
+      store.toggleShowBestMoveArrow();
+
+      const loaded = loadAnalysisPrefs();
+      expect(loaded).toEqual({
+        engineId: 'pikafish-wasm',
+        analysisSpeed: 'deep',
+        multiPV: 4,
+        showArrows: !prevShowArrows,
+        reviewSpeed: 'standard',
+        showBestMoveArrow: !prevShowBest,
+      });
+
+      // Invalid / unregistered / out-of-range values fall back safely
+      fakeLocalStorage.setItem(
+        ANALYSIS_PREFS_KEY,
+        JSON.stringify({
+          engineId: 'nonexistent-engine',
+          analysisSpeed: 'bogus',
+          multiPV: 99,
+          showArrows: 'yes',
+          reviewSpeed: 'infinite',
+          showBestMoveArrow: null,
+        }),
+      );
+      expect(loadAnalysisPrefs()).toEqual({
+        engineId: 'wukong-js',
+        analysisSpeed: 'standard',
+        multiPV: 5,
+        showArrows: true,
+        reviewSpeed: 'fast',
+        showBestMoveArrow: true,
+      });
+
+      // Reset store to defaults
+      store.setEngineId('wukong-js');
+      store.setAnalysisSpeed('standard');
+      store.setMultiPV(3);
+      store.setReviewSpeed('fast');
+      if (!useAnalysisStore.getState().showArrows) store.toggleShowArrows();
+      if (!useAnalysisStore.getState().showBestMoveArrow) store.toggleShowBestMoveArrow();
+    } finally {
+      Object.defineProperty(globalThis, 'window', {
+        value: originalWindow,
+        configurable: true,
+      });
+    }
   });
 });

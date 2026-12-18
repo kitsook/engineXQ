@@ -25,6 +25,83 @@ let reviewAbortController: AbortController | null = null;
 let liveAnalysisRunId = 0;
 let hintRunId = 0;
 
+export interface PersistedAnalysisPrefs {
+  engineId: string;
+  analysisSpeed: AnalysisSpeed;
+  multiPV: number;
+  showArrows: boolean;
+  reviewSpeed: ReviewSpeed;
+  showBestMoveArrow: boolean;
+}
+
+export const ANALYSIS_PREFS_KEY = 'enginexq.analysisPrefs.v1';
+
+const DEFAULT_ANALYSIS_PREFS: PersistedAnalysisPrefs = {
+  engineId: 'wukong-js',
+  analysisSpeed: 'standard',
+  multiPV: 3,
+  showArrows: true,
+  reviewSpeed: 'fast',
+  showBestMoveArrow: true,
+};
+
+function isAnalysisSpeed(value: unknown): value is AnalysisSpeed {
+  return value === 'fast' || value === 'standard' || value === 'deep' || value === 'infinite';
+}
+
+function isReviewSpeed(value: unknown): value is ReviewSpeed {
+  return value === 'fast' || value === 'standard' || value === 'deep';
+}
+
+function clampMultiPV(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return DEFAULT_ANALYSIS_PREFS.multiPV;
+  }
+  return Math.max(1, Math.min(5, Math.floor(value)));
+}
+
+export function loadAnalysisPrefs(): PersistedAnalysisPrefs {
+  if (typeof window === 'undefined') return { ...DEFAULT_ANALYSIS_PREFS };
+  try {
+    const raw = window.localStorage.getItem(ANALYSIS_PREFS_KEY);
+    if (!raw) return { ...DEFAULT_ANALYSIS_PREFS };
+    const parsed = JSON.parse(raw) as Partial<PersistedAnalysisPrefs>;
+    const engineId =
+      typeof parsed.engineId === 'string' && engineRegistry.has(parsed.engineId)
+        ? parsed.engineId
+        : DEFAULT_ANALYSIS_PREFS.engineId;
+    return {
+      engineId,
+      analysisSpeed: isAnalysisSpeed(parsed.analysisSpeed)
+        ? parsed.analysisSpeed
+        : DEFAULT_ANALYSIS_PREFS.analysisSpeed,
+      multiPV: clampMultiPV(parsed.multiPV),
+      showArrows:
+        typeof parsed.showArrows === 'boolean'
+          ? parsed.showArrows
+          : DEFAULT_ANALYSIS_PREFS.showArrows,
+      reviewSpeed: isReviewSpeed(parsed.reviewSpeed)
+        ? parsed.reviewSpeed
+        : DEFAULT_ANALYSIS_PREFS.reviewSpeed,
+      showBestMoveArrow:
+        typeof parsed.showBestMoveArrow === 'boolean'
+          ? parsed.showBestMoveArrow
+          : DEFAULT_ANALYSIS_PREFS.showBestMoveArrow,
+    };
+  } catch {
+    return { ...DEFAULT_ANALYSIS_PREFS };
+  }
+}
+
+function saveAnalysisPrefs(prefs: PersistedAnalysisPrefs): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(ANALYSIS_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore storage quota / private mode errors
+  }
+}
+
 export interface AnalysisStoreState {
   enabled: boolean;
   engineId: string;
@@ -69,12 +146,25 @@ export interface AnalysisStoreState {
   fallbackToWukong: () => void;
 }
 
+const initialPrefs = loadAnalysisPrefs();
+
+function extractPrefs(s: AnalysisStoreState): PersistedAnalysisPrefs {
+  return {
+    engineId: s.engineId,
+    analysisSpeed: s.analysisSpeed,
+    multiPV: s.multiPV,
+    showArrows: s.showArrows,
+    reviewSpeed: s.reviewSpeed,
+    showBestMoveArrow: s.showBestMoveArrow,
+  };
+}
+
 export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
   enabled: false,
-  engineId: 'wukong-js',
-  analysisSpeed: 'standard',
-  multiPV: 3,
-  showArrows: true,
+  engineId: initialPrefs.engineId,
+  analysisSpeed: initialPrefs.analysisSpeed,
+  multiPV: initialPrefs.multiPV,
+  showArrows: initialPrefs.showArrows,
   analyzing: false,
   lines: [],
   linesFen: null,
@@ -85,12 +175,12 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
   hintMove: null,
   hintLoading: false,
 
-  reviewSpeed: 'fast',
+  reviewSpeed: initialPrefs.reviewSpeed,
   reviewRunning: false,
   reviewTargetIsVariation: false,
   reviewProgress: null,
   reviewReport: null,
-  showBestMoveArrow: true,
+  showBestMoveArrow: initialPrefs.showBestMoveArrow,
 
   setEnabled: (enabled) => {
     hintRunId += 1;
@@ -135,20 +225,34 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
       hintMove: null,
       hintLoading: false,
     });
+    saveAnalysisPrefs(extractPrefs(get()));
   },
 
   setAnalysisSpeed: (analysisSpeed) => {
     set({ analysisSpeed });
+    saveAnalysisPrefs(extractPrefs(get()));
   },
 
   setMultiPV: (count) => {
     const clamped = Math.max(1, Math.min(5, Math.floor(count)));
     set({ multiPV: clamped });
+    saveAnalysisPrefs(extractPrefs(get()));
   },
 
-  toggleShowArrows: () => set((s) => ({ showArrows: !s.showArrows })),
-  toggleShowBestMoveArrow: () => set((s) => ({ showBestMoveArrow: !s.showBestMoveArrow })),
-  setReviewSpeed: (reviewSpeed) => set({ reviewSpeed }),
+  toggleShowArrows: () => {
+    set((s) => ({ showArrows: !s.showArrows }));
+    saveAnalysisPrefs(extractPrefs(get()));
+  },
+
+  toggleShowBestMoveArrow: () => {
+    set((s) => ({ showBestMoveArrow: !s.showBestMoveArrow }));
+    saveAnalysisPrefs(extractPrefs(get()));
+  },
+
+  setReviewSpeed: (reviewSpeed) => {
+    set({ reviewSpeed });
+    saveAnalysisPrefs(extractPrefs(get()));
+  },
 
   runLiveAnalysis: async (fen) => {
     const myRunId = ++liveAnalysisRunId;
@@ -379,6 +483,7 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
 
   fallbackToWukong: () => {
     set({ engineId: 'wukong-js', analysisError: null });
+    saveAnalysisPrefs(extractPrefs(get()));
   },
 }));
 

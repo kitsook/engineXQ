@@ -27,6 +27,7 @@ import { useAnalysisStore } from '@/store/analysisStore';
 import { useEngineStore } from '@/store/engineStore';
 import { useGameStore } from '@/store/gameStore';
 import { type NotationFormat, useUiStore } from '@/store/uiStore';
+import { formatGameResultBadge } from './resultBadge';
 
 type ModalTab = 'library' | 'export' | 'import';
 
@@ -374,61 +375,66 @@ export function SavedGamesModal({ open, onClose }: SavedGamesModalProps) {
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    {games.map((g) => (
-                      <div
-                        key={g.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-800 bg-stone-950/50 px-3 py-2.5"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-semibold text-stone-100">
-                            {g.title}
+                    {games.map((g) => {
+                      const resBadge = formatGameResultBadge(g.result, t);
+                      return (
+                        <div
+                          key={g.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-800 bg-stone-950/50 px-3 py-2.5"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-sm font-semibold text-stone-100">
+                              {g.title}
+                            </div>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-stone-400">
+                              <span>
+                                {g.red} vs {g.black}
+                              </span>
+                              <span>·</span>
+                              <span>{t('status.plyCount', { count: g.plyCount })}</span>
+                              <span>·</span>
+                              <span>{new Date(g.updatedAt).toLocaleString()}</span>
+                              <span
+                                className={`rounded border px-1.5 py-0.5 text-[11px] font-medium ${resBadge.className}`}
+                              >
+                                {resBadge.text}
+                              </span>
+                            </div>
                           </div>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-stone-400">
-                            <span>
-                              {g.red} vs {g.black}
-                            </span>
-                            <span>·</span>
-                            <span>{t('status.plyCount', { count: g.plyCount })}</span>
-                            <span>·</span>
-                            <span>{new Date(g.updatedAt).toLocaleString()}</span>
-                            <span className="rounded bg-stone-800 px-1.5 py-0.5 font-mono text-[11px] text-amber-300">
-                              {g.result}
-                            </span>
-                          </div>
-                        </div>
 
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleLoadGame(g)}
-                            className="rounded-lg bg-amber-600/90 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-500"
-                          >
-                            {t('storage.load')}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              downloadTextFile(
-                                `${g.title.replace(/[^a-zA-Z0-9\u4e00-\u9fff_-]+/g, '_')}.pgn`,
-                                g.pgn,
-                              )
-                            }
-                            title={t('storage.downloadPgn')}
-                            className="rounded-lg border border-stone-700 bg-stone-800 p-1.5 text-stone-300 transition hover:bg-stone-700 hover:text-white"
-                          >
-                            <Download className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleDeleteGame(g.id)}
-                            title={t('storage.delete')}
-                            className="rounded-lg border border-stone-700 bg-stone-800 p-1.5 text-red-400 transition hover:bg-red-950/60 hover:text-red-300"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleLoadGame(g)}
+                              className="rounded-lg bg-amber-600/90 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-500"
+                            >
+                              {t('storage.load')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                downloadTextFile(
+                                  `${g.title.replace(/[^a-zA-Z0-9\u4e00-\u9fff_-]+/g, '_')}.pgn`,
+                                  g.pgn,
+                                )
+                              }
+                              title={t('storage.downloadPgn')}
+                              className="rounded-lg border border-stone-700 bg-stone-800 p-1.5 text-stone-300 transition hover:bg-stone-700 hover:text-white"
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteGame(g.id)}
+                              title={t('storage.delete')}
+                              className="rounded-lg border border-stone-700 bg-stone-800 p-1.5 text-red-400 transition hover:bg-red-950/60 hover:text-red-300"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>

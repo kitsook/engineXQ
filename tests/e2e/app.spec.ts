@@ -54,11 +54,11 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
     await page.getByRole('button', { name: 'Traditional', exact: true }).click();
     await expect(page.getByText('炮二平五')).toBeVisible();
 
-    // Wait for debounced IndexedDB auto-save, then reload and verify mid-game resume
+    // Wait for debounced IndexedDB auto-save, then reload and verify silent mid-game resume
     await page.waitForTimeout(450);
     await page.reload();
-    await expect(page.getByText('Resumed your previous unfinished game.')).toBeVisible();
     await expect(page.getByText('炮二平五')).toBeVisible();
+    await expect(page.getByText('Black to move')).toBeVisible();
 
     // Undo and Redo
     await page.getByRole('button', { name: 'Undo' }).click();
@@ -276,6 +276,7 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
     await page.getByPlaceholder('Game title (optional)').fill('Black Turn Midgame');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Game saved to library.')).toBeVisible();
+    await expect(page.getByText('Unfinished', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Close' }).click();
 
     // Switch to vs AI (Human = Red, AI = Black, Beginner) and load the saved game
@@ -385,6 +386,23 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
     await expect(page.getByText('1... 砲8平5').last()).toBeVisible();
     await expect(page.getByTestId('eval-graph-branch-marker')).toBeVisible();
     await expect(page.getByTestId('review-off-line-notice')).toBeHidden();
+
+    // Verify analysis & review options persist across reload
+    await page.getByRole('button', { name: 'Deep', exact: true }).click();
+    await page.getByRole('button', { name: 'Analysis' }).last().click();
+    await page.getByLabel('Engine').last().selectOption('pikafish-wasm');
+    await page.getByLabel('Candidate lines').selectOption('4');
+    await page.getByRole('button', { name: 'Deep', exact: true }).click();
+
+    await page.reload();
+    await page.getByRole('button', { name: 'Analysis' }).last().click();
+    await expect(page.getByLabel('Engine').last()).toHaveValue('pikafish-wasm');
+    await expect(page.getByLabel('Candidate lines')).toHaveValue('4');
+    await expect(page.getByRole('button', { name: 'Deep', exact: true })).toHaveClass(/text-amber-200/);
+
+    await page.getByRole('button', { name: 'Review' }).click();
+    await expect(page.getByLabel('Engine').last()).toHaveValue('pikafish-wasm');
+    await expect(page.getByRole('button', { name: 'Deep', exact: true })).toHaveClass(/text-amber-200/);
   });
 
   test('PWA manifest and icons are served cleanly', async ({ request }) => {

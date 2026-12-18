@@ -111,9 +111,6 @@
     "engineSettings": "Engines",
     "dismiss": "Dismiss"
   },
-  "resume": {
-    "banner": "Resumed your previous unfinished game."
-  },
   "pwa": {
     "installApp": "Install App"
   },

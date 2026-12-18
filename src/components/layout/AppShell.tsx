@@ -90,7 +90,6 @@ export function AppShell() {
   const lastMove = useGameStore((s) => s.lastMove);
   const selectedSquare = useGameStore((s) => s.selectedSquare);
   const legalMovesForSelected = useGameStore((s) => s.legalMovesForSelected);
-  const resumedNoticeVisible = useGameStore((s) => s.resumedNoticeVisible);
   const selectSquare = useGameStore((s) => s.selectSquare);
   const makeMove = useGameStore((s) => s.makeMove);
   const goToStart = useGameStore((s) => s.goToStart);
@@ -99,7 +98,6 @@ export function AppShell() {
   const goToEnd = useGameStore((s) => s.goToEnd);
   const newGame = useGameStore((s) => s.newGame);
   const loadTree = useGameStore((s) => s.loadTree);
-  const dismissResumedNotice = useGameStore((s) => s.dismissResumedNotice);
 
   const gameMode = useEngineStore((s) => s.gameMode);
   const humanSide = useEngineStore((s) => s.humanSide);
@@ -535,37 +533,6 @@ export function AppShell() {
           </button>
         </div>
       </header>
-
-      {/* Mid-Game Resume Toast Banner */}
-      {resumedNoticeVisible && (
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-amber-700/50 bg-amber-950/60 px-3 py-1.5 text-xs text-amber-100 sm:px-4">
-          <span>{t('resume.banner')}</span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setMvmPlaying(false);
-                void cancelSearch();
-                clearEngineError();
-                clearReview();
-                setPracticeItem(null);
-                newGame();
-              }}
-              className="rounded border border-amber-500/60 bg-amber-700/50 px-2 py-0.5 font-semibold hover:bg-amber-600/60"
-            >
-              {t('actions.newGame')}
-            </button>
-            <button
-              type="button"
-              onClick={dismissResumedNotice}
-              aria-label={t('actions.dismiss')}
-              className="rounded p-0.5 text-amber-200/80 hover:bg-amber-900/60 hover:text-white"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Library Practice Banner (when playing a Library position vs AI without spoilers) */}
       {practiceItem && (

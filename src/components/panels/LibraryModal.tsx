@@ -23,6 +23,7 @@ import {
   loadLibraryCatalog,
   loadLibraryPack,
 } from '@/library/libraryLoader';
+import { formatGameResultBadge } from './resultBadge';
 
 interface LibraryModalProps {
   open: boolean;
@@ -47,34 +48,6 @@ const QUICK_MATCH_FILTERS = [
 
 function isDesktopViewport(): boolean {
   return typeof window === 'undefined' ? true : window.innerWidth >= 640;
-}
-
-function formatResultLabel(
-  result: string,
-  t: (key: string) => string,
-): { text: string; className: string } {
-  if (result === '1-0') {
-    return {
-      text: `1-0 · ${t('library.resultRedWin')}`,
-      className: 'border-red-700/60 bg-red-950/60 text-red-200',
-    };
-  }
-  if (result === '0-1') {
-    return {
-      text: `0-1 · ${t('library.resultBlackWin')}`,
-      className: 'border-sky-700/60 bg-sky-950/60 text-sky-200',
-    };
-  }
-  if (result === '1/2-1/2') {
-    return {
-      text: `½-½ · ${t('library.resultDraw')}`,
-      className: 'border-stone-600 bg-stone-800 text-stone-200',
-    };
-  }
-  return {
-    text: t('library.resultUnknown'),
-    className: 'border-stone-700 bg-stone-900 text-stone-400',
-  };
 }
 
 function getItemDisplayTitle(item: LibraryItem): string {
@@ -734,7 +707,7 @@ export function LibraryModal({
               ) : (
                 <div className="flex flex-col gap-2">
                   {displayedItems.map((item) => {
-                    const resBadge = formatResultLabel(item.result, t);
+                    const resBadge = formatGameResultBadge(item.result, t);
                     const isRandomHighlight = pickedRandomId === item.id;
                     const displayTitle = getItemDisplayTitle(item);
                     const hasPlayers = Boolean(item.red || item.black);

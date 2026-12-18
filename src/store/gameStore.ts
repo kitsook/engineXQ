@@ -42,7 +42,6 @@ export interface GameStoreState {
   variationMode: VariationMode;
   metadata: GameMetadata;
   hydrated: boolean;
-  resumedNoticeVisible: boolean;
 
   selectSquare: (sq: Square) => void;
   clearSelection: () => void;
@@ -60,7 +59,6 @@ export interface GameStoreState {
   newGame: (initialFen?: string, metadata?: Partial<GameMetadata>) => void;
   loadTree: (tree: MoveTree, metadata?: Partial<GameMetadata>) => void;
   hydrateFromSession: (snapshot: ActiveSessionSnapshot | null) => void;
-  dismissResumedNotice: () => void;
   markIdle: () => void;
   toSessionSnapshot: () => ActiveSessionSnapshot;
   getMainLine: () => MoveNode[];
@@ -99,7 +97,6 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   variationMode: 'branch',
   metadata: { ...DEFAULT_GAME_METADATA },
   hydrated: false,
-  resumedNoticeVisible: false,
 
   clearSelection: () => set({ selectedSquare: null, legalMovesForSelected: [] }),
 
@@ -151,7 +148,6 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       ...derived,
       selectedSquare: null,
       legalMovesForSelected: [],
-      resumedNoticeVisible: false,
     });
 
     const soundEnabled = useUiStore.getState().soundEnabled;
@@ -269,7 +265,6 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     set((s) => ({
       ...fresh,
       metadata: { ...DEFAULT_GAME_METADATA, ...metadata },
-      resumedNoticeVisible: false,
       version: s.version + 1,
     }));
   },
@@ -282,20 +277,17 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       selectedSquare: null,
       legalMovesForSelected: [],
       metadata: metadata ? { ...DEFAULT_GAME_METADATA, ...metadata } : s.metadata,
-      resumedNoticeVisible: false,
       version: s.version + 1,
     }));
   },
 
   hydrateFromSession: (snapshot) => {
     if (!snapshot) {
-      set({ hydrated: true, resumedNoticeVisible: false });
+      set({ hydrated: true });
       return;
     }
     try {
       const restored = MoveTree.deserialize(snapshot.tree);
-      const hasProgress =
-        restored.getRoot().children.length > 0 || restored.getRoot().fen !== INITIAL_FEN;
       set((s) => ({
         tree: restored,
         lastAction: 'init',
@@ -305,15 +297,12 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         variationMode: snapshot.variationMode ?? 'branch',
         metadata: { ...DEFAULT_GAME_METADATA, ...snapshot.metadata },
         hydrated: true,
-        resumedNoticeVisible: hasProgress,
         version: s.version + 1,
       }));
     } catch {
-      set({ hydrated: true, resumedNoticeVisible: false });
+      set({ hydrated: true });
     }
   },
-
-  dismissResumedNotice: () => set({ resumedNoticeVisible: false }),
 
   markIdle: () => set({ lastAction: 'idle' }),
 

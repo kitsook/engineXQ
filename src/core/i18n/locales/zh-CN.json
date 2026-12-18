@@ -111,9 +111,6 @@
     "engineSettings": "引擎",
     "dismiss": "知道了"
   },
-  "resume": {
-    "banner": "已恢复上次未完成的对局。"
-  },
   "pwa": {
     "installApp": "安装应用"
   },

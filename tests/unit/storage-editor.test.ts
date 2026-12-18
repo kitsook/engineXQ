@@ -51,7 +51,6 @@ describe('IndexedDB Persistence & Mid-Game Resume', () => {
 
     const state = useGameStore.getState();
     expect(state.hydrated).toBe(true);
-    expect(state.resumedNoticeVisible).toBe(true);
     expect(state.tree.getCurrentNode().iccs).toBe('h7e7');
     expect(state.tree.getCurrentNode().ply).toBe(2);
     expect(state.tree.getMainLine()[1]?.children).toHaveLength(2);
@@ -59,7 +58,7 @@ describe('IndexedDB Persistence & Mid-Game Resume', () => {
     expect(state.metadata.black).toBe('Bob');
   });
 
-  it('does not show resume notice when restoring an untouched initial board', async () => {
+  it('hydrates cleanly when restoring an untouched initial board', async () => {
     const snapshot = useGameStore.getState().toSessionSnapshot();
     await saveActiveSession(snapshot);
 
@@ -68,7 +67,7 @@ describe('IndexedDB Persistence & Mid-Game Resume', () => {
     useGameStore.getState().hydrateFromSession(loaded);
 
     expect(useGameStore.getState().hydrated).toBe(true);
-    expect(useGameStore.getState().resumedNoticeVisible).toBe(false);
+    expect(useGameStore.getState().tree.getCurrentNode().ply).toBe(0);
   });
 
   it('saves, lists (newest first), loads, and deletes saved game records', async () => {
@@ -121,7 +120,7 @@ describe('IndexedDB Persistence & Mid-Game Resume', () => {
     useGameStore.getState().newGame();
     useGameStore.getState().hydrateFromSession(await loadActiveSession());
 
-    expect(useGameStore.getState().resumedNoticeVisible).toBe(true);
+    expect(useGameStore.getState().hydrated).toBe(true);
     expect(useGameStore.getState().tree.getRoot().fen).toBe(customFen);
   });
 });
