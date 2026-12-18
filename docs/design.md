@@ -1,0 +1,177 @@
+# EngineXQ — Architecture & Design Reference
+
+> **Purpose:** Concise technical reference for contributors and future LLM sessions. Read this before making architectural, engine, UI, or deployment changes.
+
+## 1. System Overview
+
+**EngineXQ** is an offline-capable Progressive Web App (PWA) for playing and analyzing Chinese Chess (Xiangqi) on desktop and mobile browsers, with optional local native UCI/UCCI engine integration.
+
+- **Stack:** React 19 · TypeScript (strict) · Vite 6 · Tailwind CSS v4 · Zustand 5 · IndexedDB (`idb`) · `i18next` · `vite-plugin-pwa` (`injectManifest`) · Vitest · Playwright.
+- **License:** EngineXQ source is **MIT** (`LICENSE`). Third-party Pikafish WASM (GPL-3.0) and NNUE weights (non-commercial `NNUE-License`) are **never committed to Git**; they are fetched at build/deploy time. See [`THIRD_PARTY_LICENSES.md`](../THIRD_PARTY_LICENSES.md).
+
+```mermaid
+flowchart TB
+  subgraph UI["React UI & Zustand Stores"]
+    AppShell["AppShell (Portrait / Landscape)"]
+    Board["XiangqiBoard + BoardEditor"]
+    Panels["EngineMode / GameControls / MoveLog / Analysis / Review / Themes"]
+    Stores["gameStore · engineStore · analysisStore · uiStore"]
+  end
+
+  subgraph Core["Pure TypeScript Domain (src/core/xiangqi/)"]
+    Rules["Board · MoveGen · Rules · FEN · Notation · PGN · MoveTree"]
+  end
+
+  subgraph Engines["Pluggable Engine Layer (src/engines/)"]
+    Reg["EngineRegistry + resolveDifficulty()"]
+    Wukong["WukongEngineAdapter -> wukong.worker.ts (JS)"]
+    Pika["PikafishWasmAdapter -> pikafish.worker.ts (WASM + Pthreads)"]
+    WS["WsEngineAdapter -> NativeBridgeClient (WebSocket)"]
+  end
+
+  subgraph Infra["Persistence, PWA & Native Bridge"]
+    IDB["IndexedDB (enginexq-db: activeSession, savedGames, weights)"]
+    SW["Custom Service Worker (src/sw.ts: Workbox + COOP/COEP headers)"]
+    Bridge["Optional Node WS Bridge (server/) -> Native UCI/UCCI Binaries"]
+  end
+
+  AppShell --> Board & Panels
+  Board & Panels --> Stores
+  Stores --> Rules
+  Stores --> Reg
+  Reg --> Wukong & Pika & WS
+  Stores --> IDB
+  Pika --> IDB
+  WS --> Bridge
+  SW -. "Offline cache + SharedArrayBuffer isolation" .-> AppShell
+```
+
+---
+
+## 2. Repository Structure
+
+| Path | Responsibility |
+| --- | --- |
+| `src/core/xiangqi/` | Pure TS, zero-DOM Xiangqi rules engine: `types.ts`, `board.ts`, `movegen.ts`, `fen.ts`, `rules.ts`, `notation.ts`, `moveTree.ts`, `pgn.ts`. |
+| `src/core/i18n/` | `i18next` setup + `locales/{en,zh-TW,zh-CN}.json` (UI chrome only). |
+| `src/core/audio/` | Procedural Web Audio wood-piece sounds (`soundEffects.ts`). |
+| `src/engines/` | Pluggable engine interface (`types.ts`), UCI/UCCI parser/formatter (`protocol.ts`), `registry.ts`, `difficulty.ts`, IndexedDB NNUE cache (`weightsCache.ts`), adapters (`wukongAdapter.ts`, `pikafishAdapter.ts`, `wsEngineAdapter.ts`), Web Workers (`workers/`), and built-in JS engine (`wukong/searchEngine.ts`). |
+| `src/analysis/` | Eval normalization & ΔWP move classification (`evalUtils.ts`), dedicated Live Analysis/Hint runner (`liveAnalyzer.ts`, `useLiveAnalysisController.ts`), and batch Post-Game Blunder Reviewer (`gameReviewer.ts`). |
+| `src/store/` | Zustand state: `gameStore.ts`, `engineStore.ts`, `analysisStore.ts`, `uiStore.ts`, plus `useGameEngineController.ts` (HvM / MvM turn loop). |
+| `src/storage/` | IndexedDB schema (`db.ts`), CRUD + `localStorage` fallback (`sessionPersistence.ts`), debounced auto-save hook (`useSessionAutoSave.ts`). |
+| `src/components/` | `board/` (SVG board, pieces, overlays, EvalBar), `editor/` (BoardEditor), `layout/` (AppShell, PlayerBar), `panels/` (EngineModePanel, GameControls, MoveLogPanel, AnalysisPanel, ReviewPanel, SavedGamesModal), `settings/` (EngineSettingsModal, ThemePicker), `pwa/` (install hook). |
+| `src/themes/` | 4 board themes (`boardThemes.ts`) and 4 piece sets (`pieceThemes.ts`). |
+| `src/assets/fonts/` | Subsetted 13.8 KB `shuowen-small-seal.woff2` (12 Small Seal glyphs for the `Ink Seal` piece set). |
+| `src/sw.ts` | Unified Workbox precache + runtime Pikafish JS/WASM cache + COOP/COEP header injector. |
+| `server/` | Optional local Node.js WebSocket bridge (`bridgeServer.ts`, `engineProcess.ts`, `protocol.ts`) wrapping native UCI/UCCI executables. |
+| `scripts/` | `fetch-pikafish-wasm.mjs` (downloads Pikafish WASM + verified pinned NNUE into gitignored `public/engines/pikafish/`) and `generate-icons.mjs` (Playwright-rendered PWA PNGs). |
+| `tests/` | `tests/unit/` (Vitest, 10 suites) and `tests/e2e/app.spec.ts` (Playwright Chromium E2E across desktop landscape & mobile portrait). |
+
+---
+
+## 3. Core Xiangqi Domain (`src/core/xiangqi/`)
+
+- **Board Coordinates:** Flat 90-element array (`sq = rank * 9 + file`, `file ∈ [0..8]` = `a..i`, `rank ∈ [0..9]`). Red starts at ranks `0..3` (bottom), Black at `6..9` (top).
+- **Rules & Legality:** Full Xiangqi rules including palace bounds, elephant eye & horse leg blocking, flying general (facing kings), cannon screen capture, check evasion, checkmate/stalemate (both are losses in Xiangqi), insufficient material, 60-move draw (`120` half-plies), and threefold repetition / perpetual check (`analyzeRepetition`).
+- **Perft Invariants (tested in `tests/unit/perft.test.ts`):** Initial position depth 1 = `44`, depth 2 = `1,920`, depth 3 = `79,666`.
+- **MoveTree & Row Pairing (`moveTree.ts`):**
+  - Branching tree of `MoveNode`s storing canonical FEN, Zobrist `bigint` hash, ICCS, and Traditional/Simplified Chinese notation.
+  - `buildMoveRows(mainLine)` pairs moves into Red/Black rows using the root FEN's starting `turn` and `fullMoveNumber`, so custom Black-to-move setups and mid-game FENs render properly (`10. ... | B`, `11. R | B`).
+
+---
+
+## 4. State Management (`src/store/`)
+
+| Store | Responsibility | Key Concurrency / UX Invariants |
+| --- | --- | --- |
+| `gameStore` | Active `BoardState`, `MoveTree`, `currentNodeId`, game `status`, `variationMode`, selection/legal moves, mid-game resume banner. | Single `activeSession` snapshot (`id: 'current'`) auto-saved to IndexedDB (200ms debounce). |
+| `engineStore` | `gameMode` (`hvh` / `hvm` / `mvm`), `humanSide`, independent Red/Black engines, difficulty presets, independent `redCustomDifficulty` / `blackCustomDifficulty`, MvM playback & delay, native WS bridge state. | Monotonic `searchGeneration` cancels/ignores stale async search replies. `setGlobalPerformance()` updates both sides' `threads` & `hashMb`. Gameplay engines are cached in a module-level pool. |
+| `analysisStore` | Live Analysis (`enabled`, `engineId`, `analysisSpeed`, `multiPV`, `lines`, `currentRedScore`), Hint (`hintMove`, `hintLoading`), and Post-Game Review (`reviewSpeed`, `reviewRunning`, `reviewProgress`, `reviewReport`). | Separate `liveAnalysisRunId` and `hintRunId` prevent stale async completions from clobbering newer runs. Turning Live Analysis on/off clears `hintMove`; requesting a Hint cancels overlapping Live Analysis. |
+| `uiStore` | `boardThemeId`, `pieceThemeId`, `flipped`, `showCoordinates`, `notationFormat` (`traditional` \| `iccs`), `soundEnabled`, `language` (`zh-TW` \| `zh-CN` \| `en`), `activeTab`. | Persisted in `localStorage`. |
+
+---
+
+## 5. Pluggable Engine Layer (`src/engines/` & `server/`)
+
+All engines implement the `XiangqiEngine` interface (`init`, `setOptions`, `newGame`, `search`, `stop`, `dispose`) and register an `EngineDescriptor` with explicit `capabilities` (`multiPV`, `skillLevel`, `eloLimit`, `threads`, `hash`, `nodesLimit`, `noiseCp`, `maxDepth`).
+
+### Built-in & External Engines
+1. **Wukong JS (`wukong-js`)** — Pure TS engine (`src/engines/wukong/searchEngine.ts`) running inside `wukong.worker.ts` (with direct synchronous fallback in Node unit tests):
+   - Negamax + PVS + Quiescence + Transposition Table + killer moves + Multi-PV + `noiseCp` evaluation noise for lower difficulties.
+   - Tracks `historyHashes: bigint[]` seeded from `fen` + `moves` to score repeated positions and 60-move draws as `0`.
+   - Supports `infinite: true` in `wukong.worker.ts` via stepped async iterative deepening (`d1 → d10`, yielding with `setTimeout(0)` between depths so `stop` cancels immediately).
+2. **Pikafish WASM (`pikafish-wasm`)** — Runs inside `pikafish.worker.ts`:
+   - Loads classic Emscripten `Pikafish` glue (`pikafish.js`, `PTHREAD_POOL_SIZE = 8`) with `mainScriptUrlOrBlob` pointing to the absolute script URL.
+   - Fetches and caches the pinned ~48.4 MB `pikafish.nnue` (`Pikafish.2026-09-06.7z`, key `pikafish-nnue-2026-09-06`) in IndexedDB (`weightsCache.ts`), writes it to `/pikafish.nnue` in Emscripten FS **before** calling `pikafish_initialize()`, then sends `EvalFile` via `pikafish_command()`.
+   - Requires `crossOriginIsolated && SharedArrayBuffer` for pthreads; falls back cleanly to single-thread builds (`pikafish-st.js`) if present or reports a clear error.
+   - Tracks `appliedThreads`, `appliedHash`, and `appliedMultiPV` so `setoption` is only sent when values actually change (preventing pthread pool teardown and hash wipes on every move).
+3. **Native UCI/UCCI Bridge (`server/`)** — Local WebSocket server (`ws://127.0.0.1:8787`) spawning configured binaries from `server/engines.json` via `NativeEngineProcess` (`server/src/engineProcess.ts`) and registering them dynamically into `engineRegistry`.
+
+### Critical Engine Protocol Invariants
+- **Always forward move history:** Gameplay (`engineStore.ts`), Live Analysis, Hint, and Post-Game Review send `position fen <rootFen> moves <m1 m2 ...>` rather than only the current FEN, enabling built-in Xiangqi repetition and perpetual-check/chase detection.
+- **Preserve scored PV lines against `currmove`:** Both `pikafish.worker.ts` and `server/src/engineProcess.ts` ignore scoreless UCI `info` progress lines (e.g., `info depth 22 currmove h2e2 currmovenumber 1`) and avoid letting aspiration `lowerbound`/`upperbound` lines clobber an exact score at the same depth.
+- **Clean `stop` handshake:** Both `pikafish.worker.ts` and `server/src/engineProcess.ts` await `bestmove` (with a 1.5s timeout) when stopping an active search before starting the next `position` + `go`, preventing stale `bestmove` responses from terminating a new search (essential for `go infinite`).
+- **Always forward `threads` & `hash`:** `resolveDifficulty()` in `src/engines/difficulty.ts` applies configured `threads` and `hashMb` on **all** difficulty presets (`Beginner` → `Grandmaster` as well as `Custom`) whenever the engine declares those capabilities.
+
+---
+
+## 6. Analysis, Hints & Post-Game Review (`src/analysis/`)
+
+- **Isolated Worker (`LiveAnalyzer`):** Live Analysis & Hints use their own dedicated engine instance so they never collide with the gameplay worker pool. `useLiveAnalysisController` automatically pauses Live Analysis while a gameplay AI is thinking or a batch review is running.
+- **4-Tier Live Analysis / Hint Speed (`AnalysisPanel.tsx`):** `Fast`, `Standard` (default), `Deep`, and `∞` (Continuous — sends `go infinite` on Pikafish/Native or stepped deepening on Wukong until a move is made or stopped; Hint uses `Deep` when `∞` is selected).
+- **3-Tier Post-Game Review (`ReviewPanel.tsx` & `gameReviewer.ts`):**
+  - `Fast`: Wukong `d2/0.22s` · Pikafish/Native `d8/0.3s`
+  - `Standard`: Wukong `d3/0.55s` · Pikafish/Native `d11/0.8s`
+  - `Deep`: Wukong `d7/2.0s` · Pikafish/Native `d22/2.5s`
+  - Shares the Analysis/Review engine selector (visible in both tabs) and configured `threads`/`hash`.
+  - Evaluates terminal checkmate/stalemate (`generateLegalMoves(board).length === 0`) and insufficient-material positions directly without calling the engine (which would otherwise return `bestmove (none)` with no score).
+- **Board Arrow Precedence (`AppShell.tsx`):** `Hint` > `Live Analysis Multi-PV` (when `analysisEnabled && showArrows`) > `Review Best Move` (strictly scoped to `activeTab === 'review' && reviewReport && showBestMoveArrow`).
+
+---
+
+## 7. UI, Typography, Layout & i18n Invariants
+
+Future changes **must preserve** these product decisions:
+
+1. **UI-Only Trilingual i18n (`zh-TW`, `zh-CN`, `en`):**
+   - Language switching translates **UI chrome only** via a compact header `<select>` displaying `EN` / `繁` / `简` (`appearance-none`, no icon/arrow).
+   - Board piece glyphs, river calligraphy (`楚河 漢界`), board coordinates, player badges, and editor palette pins MUST keep `lang="en"` so browser CJK font fallback / OpenType `locl` shaping never alters piece characters when switching UI language.
+2. **Notation Toggle:** Only **Traditional / ICCS** in the UI (`MoveLogPanel.tsx`), while PGN import still accepts Simplified Chinese files.
+3. **Piece Themes (`pieceThemes.ts` & `Piece.tsx`):**
+   - `Traditional Carved` and `Modern Flat` share the same serif/calligraphy fallback stack (`"Kaiti TC", "STKaiti", "DFKai-SB", "KaiTi", "Noto Serif TC", Georgia, serif`) so `dominant-baseline="central"` aligns identically (do not put `system-ui` ahead of `serif`).
+   - SVG piece text vertical offset scales with `radius` (`y = -1 + radius * (theme.textYScale ?? 0.055)`).
+   - `Ink Seal` uses bundled `src/assets/fonts/shuowen-small-seal.woff2` (`@font-face 'Shuowen Small Seal'` in `src/index.css`, precached by Workbox), with `fontWeight: 400`, subtle rounded SVG stroke (`textStrokeScale: 0.024`), `textYScale: 0`, and authentic historical `SEAL_LABELS` (`帥仕相馬車炮兵` / `將士象馬車包卒`).
+4. **Zero-Jitter & Responsive Layout Rules:**
+   - **Status bar (`GameControls.tsx`):** Engine loading/NNUE download progress and live `Engine thinking...` telemetry render **in-place** inside the fixed-height (`h-9`) status bar—never mount/unmount a separate banner above it.
+   - **Move Log scrolling (`MoveLogPanel.tsx`):** Scroll the active move using container-local `listContainerRef.scrollTop` math—**never** `scrollIntoView()` (which scrolls the outer `window` on mobile portrait when Move Log is below the fold).
+   - **Board Editor (`BoardEditor.tsx`):** In landscape (`lg:flex-row`), the board wrapper MUST use `lg:flex-1 lg:min-w-0 lg:min-h-0` with explicit `width: min(100%, calc((100dvh - 104px) * 0.8968))` (never `lg:w-auto`).
+
+---
+
+## 8. Storage, PWA & Deployment
+
+- **IndexedDB (`enginexq-db`, v1):** Three object stores: `activeSession` (single key `'current'`), `savedGames` (indexed by `updatedAt`), and `weights` (NNUE `ArrayBuffer` keyed by versioned ID e.g. `pikafish-nnue-2026-09-06`).
+- **Unified Service Worker (`src/sw.ts`):**
+  - Built via `vite-plugin-pwa` `injectManifest` (MUST keep literal `self.__WB_MANIFEST` token for Workbox manifest injection).
+  - Precaches app shell + `woff2` + icons (`globPatterns` in `vite.config.ts`).
+  - Runtime CacheFirst for `/engines/pikafish/` JS/WASM assets (explicitly skips `.nnue`, which lives in IndexedDB).
+  - Injects `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: credentialless`, and `Cross-Origin-Resource-Policy: cross-origin` onto all same-origin responses so `SharedArrayBuffer` / Pikafish pthreads work on static hosts like GitHub Pages (which cannot set custom HTTP headers). `src/main.tsx` reloads once on first visit if `crossOriginIsolated` is false after SW activation.
+- **GitHub Pages Deployment (`.github/workflows/deploy-pages.yml`):**
+  - Downloads Pikafish WASM + verified pinned NNUE during CI (`node scripts/fetch-pikafish-wasm.mjs`), builds with `VITE_BASE_PATH="/<repo>/"`, and deploys via `actions/deploy-pages`.
+
+---
+
+## 9. Verification Workflow & Common Pitfalls
+
+```bash
+npm run typecheck   # Strict TypeScript check
+npm run lint        # ESLint (0 errors, 0 warnings expected)
+npm test            # Vitest unit & integration suite (57 tests across 10 files)
+npm run build       # TypeScript + Vite bundle + Workbox SW (dist/)
+npm run test:e2e    # Playwright E2E suite (8 tests; runs against dist/ via vite preview)
+```
+
+### Pitfalls to Remember
+1. **Always `npm run build` before `npm run test:e2e`:** `playwright.config.ts` serves `dist/` via `npm run preview`, not the Vite dev server.
+2. **Pikafish assets are gitignored:** `public/engines/pikafish/` is excluded from Git by design. If missing locally, run `node scripts/fetch-pikafish-wasm.mjs`. The Pikafish E2E test auto-skips if assets are absent and runs live when present.
+3. **Never commit engine binaries or weights:** Keep `public/engines/pikafish/*` (except `README.md`) out of Git to preserve the clean MIT source tree.

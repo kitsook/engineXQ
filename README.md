@@ -70,6 +70,7 @@ EngineXQ includes a ready-to-use workflow at [`.github/workflows/deploy-pages.ym
 
 ## Documentation
 
+- [Architecture & Design Reference](./docs/design.md)
 - [Requirements](./docs/requirements.md)
 - [Implementation Plan](./docs/implementation-plan.md)
 - [Native Engine Bridge Setup](./docs/native-engines.md)
