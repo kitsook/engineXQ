@@ -287,7 +287,7 @@ export function LibraryModal({
     >
       <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-stone-700 bg-stone-900 text-stone-100 shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between gap-2 border-b border-stone-800 px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-stone-800 px-4 py-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <BookOpen className="h-5 w-5 shrink-0 text-amber-400" />
             <div className="min-w-0">
@@ -306,7 +306,7 @@ export function LibraryModal({
         </div>
 
         {/* Category Tabs */}
-        <div className="flex gap-1 overflow-x-auto border-b border-stone-800 bg-stone-950/60 px-3 py-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-stone-800 bg-stone-950/60 px-3 py-2.5 sm:px-4">
           {LIBRARY_CATEGORY_ORDER.map((cat) => {
             const count = categoryTotals[cat];
             const active = activeCategory === cat;
@@ -338,7 +338,7 @@ export function LibraryModal({
 
         {/* Sub-pack selector (when a category is sharded into multiple packs, e.g. Master Games) */}
         {packsInCategory.length > 1 && (
-          <div className="flex flex-wrap items-center gap-1.5 border-b border-stone-800/80 bg-stone-900/90 px-3 py-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-stone-800/80 bg-stone-900/90 px-3 py-2 sm:px-4">
             <span className="text-[11px] font-medium text-stone-400">
               {t('library.packSelector')}:
             </span>
@@ -367,7 +367,7 @@ export function LibraryModal({
         )}
 
         {/* Search & Filter Controls */}
-        <div className="flex flex-col gap-2 border-b border-stone-800 bg-stone-900/70 px-3 py-2.5 sm:px-4">
+        <div className="flex shrink-0 flex-col gap-2 border-b border-stone-800 bg-stone-900/70 px-3 py-2.5 sm:px-4">
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-stone-400" />
@@ -739,7 +739,7 @@ export function LibraryModal({
 
         {/* Attribution Footer (CC BY 4.0 compliance) */}
         {catalog && catalog.sources.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-800 bg-stone-950/80 px-4 py-2 text-[11px] text-stone-400">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-stone-800 bg-stone-950/80 px-4 py-2 text-[11px] text-stone-400">
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
               <span>{t('library.attributionPrefix')}</span>
               {catalog.sources.map((src) => (
