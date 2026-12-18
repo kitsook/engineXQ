@@ -11,7 +11,7 @@ import { formatPvMoves, formatRedScore } from '@/analysis/evalUtils';
 import type { AnalysisSpeed } from '@/analysis/liveAnalyzer';
 import { parseIccsMove, serializeFen } from '@/core/xiangqi';
 import { useAnalysisStore } from '@/store/analysisStore';
-import { useEngineStore } from '@/store/engineStore';
+import { isSideAi, useEngineStore } from '@/store/engineStore';
 import { useGameStore } from '@/store/gameStore';
 import { useUiStore } from '@/store/uiStore';
 
@@ -25,6 +25,9 @@ export function AnalysisPanel() {
   const makeMove = useGameStore((s) => s.makeMove);
 
   const availableEngines = useEngineStore((s) => s.availableEngines);
+  const gameMode = useEngineStore((s) => s.gameMode);
+  const humanSide = useEngineStore((s) => s.humanSide);
+  const isThinking = useEngineStore((s) => s.isThinking);
   const notationFormat = useUiStore((s) => s.notationFormat);
 
   const enabled = useAnalysisStore((s) => s.enabled);
@@ -34,6 +37,7 @@ export function AnalysisPanel() {
   const showArrows = useAnalysisStore((s) => s.showArrows);
   const analyzing = useAnalysisStore((s) => s.analyzing);
   const lines = useAnalysisStore((s) => s.lines);
+  const linesFen = useAnalysisStore((s) => s.linesFen);
   const currentRedScore = useAnalysisStore((s) => s.currentRedScore);
   const hintLoading = useAnalysisStore((s) => s.hintLoading);
   const analysisError = useAnalysisStore((s) => s.analysisError);
@@ -47,10 +51,13 @@ export function AnalysisPanel() {
   const fallbackToWukong = useAnalysisStore((s) => s.fallbackToWukong);
 
   const currentFen = serializeFen(board);
-  const topLine = lines[0];
+  const visibleLines = linesFen === currentFen ? lines : [];
+  const topLine = visibleLines[0];
+  const canPlayMove =
+    statusState === 'ongoing' && !isThinking && !isSideAi(gameMode, humanSide, board.turn);
 
   const handlePlayLineMove = (iccs: string) => {
-    if (statusState !== 'ongoing') return;
+    if (!canPlayMove) return;
     const move = parseIccsMove(board, iccs);
     if (move) {
       makeMove(move.from, move.to);
@@ -76,7 +83,7 @@ export function AnalysisPanel() {
 
         <button
           type="button"
-          disabled={hintLoading || statusState !== 'ongoing'}
+          disabled={hintLoading || statusState !== 'ongoing' || isThinking}
           onClick={() => void requestHint()}
           className="flex items-center justify-center gap-1.5 rounded-lg border border-amber-600/70 bg-amber-900/40 py-2 text-xs font-semibold text-amber-100 transition hover:bg-amber-800/60 disabled:opacity-40"
         >
@@ -196,12 +203,12 @@ export function AnalysisPanel() {
 
       {/* Multi-PV Candidate Lines */}
       <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto rounded-lg border border-stone-800 bg-stone-950/50 p-2">
-        {lines.length === 0 ? (
+        {visibleLines.length === 0 ? (
           <div className="flex h-24 items-center justify-center text-center text-xs text-stone-500">
             {t('analysis.emptyPrompt')}
           </div>
         ) : (
-          lines.map((line) => {
+          visibleLines.map((line) => {
             const formattedMoves = formatPvMoves(currentFen, line.pv, notationFormat, 6);
             const firstMoveIccs = line.pv[0];
             const scoreStr = formatRedScore(line.redScore);

@@ -84,9 +84,9 @@ flowchart TB
 
 | Store | Responsibility | Key Concurrency / UX Invariants |
 | --- | --- | --- |
-| `gameStore` | Active `BoardState`, `MoveTree`, `currentNodeId`, game `status`, `variationMode`, selection/legal moves, mid-game resume banner. | Single `activeSession` snapshot (`id: 'current'`) auto-saved to IndexedDB (200ms debounce). |
-| `engineStore` | `gameMode` (`hvh` / `hvm` / `mvm`), `humanSide`, independent Red/Black engines, difficulty presets, independent `redCustomDifficulty` / `blackCustomDifficulty`, MvM playback & delay, native WS bridge state. | Monotonic `searchGeneration` cancels/ignores stale async search replies. `setGlobalPerformance()` updates both sides' `threads` & `hashMb`. Gameplay engines are cached in a module-level pool. |
-| `analysisStore` | Live Analysis (`enabled`, `engineId`, `analysisSpeed`, `multiPV`, `lines`, `currentRedScore`), Hint (`hintMove`, `hintLoading`), and Post-Game Review (`reviewSpeed`, `reviewRunning`, `reviewProgress`, `reviewReport`). | Separate `liveAnalysisRunId` and `hintRunId` prevent stale async completions from clobbering newer runs. Turning Live Analysis on/off clears `hintMove`; requesting a Hint cancels overlapping Live Analysis. |
+| `gameStore` | Active `BoardState`, `MoveTree`, `currentNodeId`, `lastAction` (`init` \| `move` \| `navigate` \| `reset`), game `status`, `variationMode`, selection/legal moves, mid-game resume banner. | Single `activeSession` snapshot (`id: 'current'`) auto-saved to IndexedDB (200ms debounce). |
+| `engineStore` | `gameMode` (`hvh` / `hvm` / `mvm`), `humanSide`, independent Red/Black engines, difficulty presets, independent `redCustomDifficulty` / `blackCustomDifficulty`, MvM playback & delay, native WS bridge state. | Monotonic `searchGeneration` + target-node check cancel/ignore stale async search replies. `shouldAutoTriggerAi()` triggers HvM AI replies after any active `move` (even when replaying an existing branch after undo) while avoiding auto-play during history navigation. `setGlobalPerformance()` updates both sides' `threads` & `hashMb`. Gameplay engines are cached in a module-level pool. |
+| `analysisStore` | Live Analysis (`enabled`, `engineId`, `analysisSpeed`, `multiPV`, `lines`, `linesFen`, `currentRedScore`), Hint (`hintMove`, `hintLoading`), and Post-Game Review (`reviewSpeed`, `reviewRunning`, `reviewProgress`, `reviewReport`). | Separate `liveAnalysisRunId` and `hintRunId` prevent stale async completions from clobbering newer runs; `linesFen` binds Multi-PV lines and arrows strictly to the FEN they were computed for. Turning Live Analysis on/off clears `hintMove`; requesting a Hint cancels overlapping Live Analysis. |
 | `uiStore` | `boardThemeId`, `pieceThemeId`, `flipped`, `showCoordinates`, `notationFormat` (`traditional` \| `iccs`), `soundEnabled`, `language` (`zh-TW` \| `zh-CN` \| `en`), `activeTab`. | Persisted in `localStorage`. |
 
 ---
@@ -117,7 +117,7 @@ All engines implement the `XiangqiEngine` interface (`init`, `setOptions`, `newG
 
 ## 6. Analysis, Hints & Post-Game Review (`src/analysis/`)
 
-- **Isolated Worker (`LiveAnalyzer`):** Live Analysis & Hints use their own dedicated engine instance so they never collide with the gameplay worker pool. `useLiveAnalysisController` automatically pauses Live Analysis while a gameplay AI is thinking or a batch review is running.
+- **Isolated Worker (`LiveAnalyzer`):** Live Analysis & Hints use their own dedicated engine instance so they never collide with the gameplay worker pool. `useLiveAnalysisController` automatically pauses and clears Live Analysis whenever a gameplay AI move is pending (`shouldAutoTriggerAi`) or thinking, or while a batch review is running.
 - **4-Tier Live Analysis / Hint Speed (`AnalysisPanel.tsx`):** `Fast`, `Standard` (default), `Deep`, and `∞` (Continuous — sends `go infinite` on Pikafish/Native or stepped deepening on Wukong until a move is made or stopped; Hint uses `Deep` when `∞` is selected).
 - **3-Tier Post-Game Review (`ReviewPanel.tsx` & `gameReviewer.ts`):**
   - `Fast`: Wukong `d2/0.22s` · Pikafish/Native `d8/0.3s`

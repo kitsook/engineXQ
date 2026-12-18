@@ -55,6 +55,7 @@ export class PikafishWasmAdapter implements XiangqiEngine {
   private readonly nnueUrl: string;
   private worker: Worker | null = null;
   private initialized = false;
+  private initPromise: Promise<void> | null = null;
   private nextReqId = 1;
   private pending = new Map<
     number,
@@ -77,60 +78,73 @@ export class PikafishWasmAdapter implements XiangqiEngine {
 
   async init(onProgress?: (progress: EngineInitProgress) => void): Promise<void> {
     if (this.initialized) return;
+    if (this.initPromise) {
+      await this.initPromise;
+      return;
+    }
 
     if (typeof Worker === 'undefined') {
       throw new PikafishAssetsMissingError('Web Workers are unavailable in this environment');
     }
 
-    const worker = new Worker(new URL('../workers/pikafish.worker.ts', import.meta.url), {
-      type: 'module',
+    const promise = (async () => {
+      const worker = new Worker(new URL('../workers/pikafish.worker.ts', import.meta.url), {
+        type: 'module',
+      });
+
+      worker.onmessage = (event: MessageEvent<WorkerOutMessage>) => {
+        const msg = event.data;
+        const entry = this.pending.get(msg.id);
+        if (!entry) return;
+
+        if (msg.type === 'progress') {
+          entry.onProgress?.(msg.progress);
+        } else if (msg.type === 'info') {
+          entry.onInfo?.(msg.info);
+        } else if (msg.type === 'ok') {
+          this.pending.delete(msg.id);
+          entry.resolve(undefined);
+        } else if (msg.type === 'result') {
+          this.pending.delete(msg.id);
+          entry.resolve(msg.result);
+        } else if (msg.type === 'error') {
+          this.pending.delete(msg.id);
+          const err =
+            msg.code === 'ASSETS_MISSING'
+              ? new PikafishAssetsMissingError(msg.message)
+              : new Error(msg.message);
+          entry.reject(err);
+        }
+      };
+
+      worker.onerror = (err) => {
+        const error = new Error(err.message || 'Pikafish WASM worker error');
+        for (const entry of this.pending.values()) {
+          entry.reject(error);
+        }
+        this.pending.clear();
+      };
+
+      this.worker = worker;
+      try {
+        await this.sendRequest(
+          { type: 'init', baseUrl: this.baseUrl, nnueUrl: this.nnueUrl },
+          undefined,
+          onProgress,
+        );
+        this.initialized = true;
+      } catch (err) {
+        await this.dispose();
+        throw err;
+      }
+    })().finally(() => {
+      if (this.initPromise === promise) {
+        this.initPromise = null;
+      }
     });
 
-    worker.onmessage = (event: MessageEvent<WorkerOutMessage>) => {
-      const msg = event.data;
-      const entry = this.pending.get(msg.id);
-      if (!entry) return;
-
-      if (msg.type === 'progress') {
-        entry.onProgress?.(msg.progress);
-      } else if (msg.type === 'info') {
-        entry.onInfo?.(msg.info);
-      } else if (msg.type === 'ok') {
-        this.pending.delete(msg.id);
-        entry.resolve(undefined);
-      } else if (msg.type === 'result') {
-        this.pending.delete(msg.id);
-        entry.resolve(msg.result);
-      } else if (msg.type === 'error') {
-        this.pending.delete(msg.id);
-        const err =
-          msg.code === 'ASSETS_MISSING'
-            ? new PikafishAssetsMissingError(msg.message)
-            : new Error(msg.message);
-        entry.reject(err);
-      }
-    };
-
-    worker.onerror = (err) => {
-      const error = new Error(err.message || 'Pikafish WASM worker error');
-      for (const entry of this.pending.values()) {
-        entry.reject(error);
-      }
-      this.pending.clear();
-    };
-
-    this.worker = worker;
-    try {
-      await this.sendRequest(
-        { type: 'init', baseUrl: this.baseUrl, nnueUrl: this.nnueUrl },
-        undefined,
-        onProgress,
-      );
-      this.initialized = true;
-    } catch (err) {
-      await this.dispose();
-      throw err;
-    }
+    this.initPromise = promise;
+    await promise;
   }
 
   private sendRequest<T>(
@@ -179,6 +193,7 @@ export class PikafishWasmAdapter implements XiangqiEngine {
   }
 
   async dispose(): Promise<void> {
+    this.initPromise = null;
     if (this.worker) {
       this.worker.terminate();
       this.worker = null;

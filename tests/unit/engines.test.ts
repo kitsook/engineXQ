@@ -18,7 +18,7 @@ import {
   resolveDifficulty,
 } from '@/engines';
 import { WukongSearchEngine } from '@/engines/wukong/searchEngine';
-import { disposeAllEngines, isSideAi, useEngineStore } from '@/store/engineStore';
+import { disposeAllEngines, isSideAi, shouldAutoTriggerAi, useEngineStore } from '@/store/engineStore';
 import { useGameStore } from '@/store/gameStore';
 
 describe('UCI & UCCI Protocol Formatting and Parsing', () => {
@@ -269,5 +269,82 @@ describe('Game Modes (HvM / MvM) & Smart Undo', () => {
     expect(useEngineStore.getState().redCustomDifficulty.movetimeMs).toBe(400);
     expect(useEngineStore.getState().blackCustomDifficulty.depth).toBe(9);
     expect(useEngineStore.getState().blackCustomDifficulty.movetimeMs).toBe(2500);
+  });
+
+  it('triggers AI reply when human replays a previously played move after undo in branch mode', async () => {
+    useEngineStore.getState().setGameMode('hvm');
+    useEngineStore.getState().setHumanSide('red');
+    useGameStore.getState().setVariationMode('branch');
+
+    // Move 1: Human plays h2e2 -> AI replies
+    expect(useGameStore.getState().makeMove(fromIccsSquare('h2')!, fromIccsSquare('e2')!)).toBe(
+      true,
+    );
+    expect(await useEngineStore.getState().requestMachineMove()).toBe(true);
+    expect(useGameStore.getState().tree.getCurrentNode().ply).toBe(2);
+
+    // Roll back 2 plies via smartUndo (tree retains n1 -> n2)
+    await useEngineStore.getState().smartUndo();
+    expect(useGameStore.getState().tree.getCurrentNode().ply).toBe(0);
+    expect(useGameStore.getState().lastAction).toBe('navigate');
+
+    // Step forward via redo onto AI's turn (history browsing) -> must NOT auto-trigger AI
+    expect(useGameStore.getState().redo()).toBe(true);
+    expect(useGameStore.getState().board.turn).toBe('black');
+    expect(useGameStore.getState().tree.getCurrentNode().children.length).toBeGreaterThan(0);
+    expect(
+      shouldAutoTriggerAi({
+        hydrated: true,
+        statusState: useGameStore.getState().status.state,
+        engineError: null,
+        gameMode: 'hvm',
+        humanSide: 'red',
+        boardTurn: useGameStore.getState().board.turn,
+        mvmPlaying: false,
+        hasChildren: true,
+        lastAction: useGameStore.getState().lastAction,
+      }),
+    ).toBe(false);
+
+    // Go back to root and actively replay the SAME move h2e2 -> MUST trigger AI reply!
+    useGameStore.getState().goToStart();
+    expect(useGameStore.getState().makeMove(fromIccsSquare('h2')!, fromIccsSquare('e2')!)).toBe(
+      true,
+    );
+    expect(useGameStore.getState().lastAction).toBe('move');
+    expect(useGameStore.getState().tree.getCurrentNode().children.length).toBeGreaterThan(0);
+    expect(
+      shouldAutoTriggerAi({
+        hydrated: true,
+        statusState: useGameStore.getState().status.state,
+        engineError: null,
+        gameMode: 'hvm',
+        humanSide: 'red',
+        boardTurn: useGameStore.getState().board.turn,
+        mvmPlaying: false,
+        hasChildren: true,
+        lastAction: useGameStore.getState().lastAction,
+      }),
+    ).toBe(true);
+
+    // AI executes its reply and returns turn to Red
+    expect(await useEngineStore.getState().requestMachineMove()).toBe(true);
+    expect(useGameStore.getState().board.turn).toBe('red');
+    expect(useGameStore.getState().tree.getCurrentNode().ply).toBe(2);
+  });
+
+  it('synchronously clears thinking state on cancelSearch', async () => {
+    useEngineStore.setState({
+      isThinking: true,
+      thinkingSide: 'black',
+      initProgress: { stage: 'initializing' },
+    });
+
+    const promise = useEngineStore.getState().cancelSearch();
+    // Synchronously cleared before stop promise resolves
+    expect(useEngineStore.getState().isThinking).toBe(false);
+    expect(useEngineStore.getState().thinkingSide).toBeNull();
+    expect(useEngineStore.getState().initProgress).toBeNull();
+    await promise;
   });
 });

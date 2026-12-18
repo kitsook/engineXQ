@@ -146,6 +146,49 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
     await expect(page.getByText('Ply 0')).toBeVisible();
   });
 
+  test('Live Analysis clears stale arrows on move and AI still replies after undo + replaying same move', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await page.getByLabel('Language').selectOption('en');
+
+    // Switch to Human vs AI (Wukong JS, Beginner) and enable Live Analysis
+    await page.getByRole('button', { name: 'vs AI', exact: true }).click();
+    await page.locator('select[aria-label="Difficulty"]').selectOption('beginner');
+    await page.getByRole('button', { name: 'Analysis' }).first().click();
+
+    // Wait for Live Analysis arrows to render for the initial Red position
+    const arrows = page.locator('svg[aria-label="Chinese Chess Board"] g[data-board-arrow="true"]');
+    await expect(arrows.first()).toBeVisible({ timeout: 10_000 });
+
+    // Human plays 炮二平五 (h2 -> e2)
+    await clickSquare(page, 7, 2);
+    await clickSquare(page, 4, 2);
+
+    // Stale Red suggested-move arrows must clear immediately after moving
+    await expect(arrows).toHaveCount(0);
+
+    // Wait for AI reply (Ply 2, back to Red to move) and new Live Analysis arrows for Red
+    await expect(page.getByText('Ply 2')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText('Red to move')).toBeVisible();
+    await expect(arrows.first()).toBeVisible({ timeout: 10_000 });
+
+    // Roll back via Undo (2 plies back to Ply 0)
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByText('Ply 0')).toBeVisible();
+    await expect(page.getByText('Red to move')).toBeVisible();
+
+    // Replay the EXACT SAME move 炮二平五 (h2 -> e2) in default branch mode
+    await clickSquare(page, 7, 2);
+    await clickSquare(page, 4, 2);
+
+    // Stale arrows clear and AI opponent MUST reply again instead of stalling
+    await expect(arrows).toHaveCount(0);
+    await expect(page.getByText('Ply 2')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText('Red to move')).toBeVisible();
+  });
+
   test('Board Editor validates positions and launches custom games', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 860 });
     await page.goto('/');

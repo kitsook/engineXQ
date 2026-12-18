@@ -1,14 +1,18 @@
 import { useEffect } from 'react';
-import { isSideAi, useEngineStore } from './engineStore';
+import { shouldAutoTriggerAi, useEngineStore } from './engineStore';
 import { useGameStore } from './gameStore';
 
 /**
  * Orchestrates automatic AI turns for Human vs Machine (HvM) and Machine vs Machine (MvM).
- * Only triggers when the cursor sits at a leaf node (children.length === 0) so users can
- * freely scrub back through history without triggering unwanted AI moves.
+ * - Cancels any in-flight AI search if the user navigates away from the searched position.
+ * - Triggers AI replies after any active human move in HvM (even when replaying an existing
+ *   branch node after rolling back / undoing), while avoiding unwanted auto-play during
+ *   history scrubbing.
  */
 export function useGameEngineController(): void {
-  const version = useGameStore((s) => s.version);
+  const tree = useGameStore((s) => s.tree);
+  const currentNodeId = useGameStore((s) => s.currentNodeId);
+  const lastAction = useGameStore((s) => s.lastAction);
   const boardTurn = useGameStore((s) => s.board.turn);
   const statusState = useGameStore((s) => s.status.state);
   const hydrated = useGameStore((s) => s.hydrated);
@@ -21,6 +25,13 @@ export function useGameEngineController(): void {
   const blackEngineId = useEngineStore((s) => s.blackEngineId);
   const engineError = useEngineStore((s) => s.engineError);
 
+  // Cancel any in-flight search if the position changes externally (e.g. MoveLog click or ArrowLeft)
+  useEffect(() => {
+    if (useEngineStore.getState().isThinking) {
+      void useEngineStore.getState().cancelSearch();
+    }
+  }, [tree, currentNodeId]);
+
   useEffect(() => {
     if (!hydrated) return;
     if (statusState !== 'ongoing') {
@@ -29,20 +40,46 @@ export function useGameEngineController(): void {
       }
       return;
     }
-    if (engineError) return;
 
-    const currentNode = useGameStore.getState().tree.getCurrentNode();
-    // Do not auto-play while browsing past history nodes that already have continuations
-    if (currentNode.children.length > 0) return;
-
-    const aiTurn = isSideAi(gameMode, humanSide, boardTurn);
-    if (!aiTurn) return;
-
-    if (gameMode === 'mvm' && !mvmPlaying) return;
+    const hasChildren = (tree.getNode(currentNodeId)?.children.length ?? 0) > 0;
+    const shouldTrigger = shouldAutoTriggerAi({
+      hydrated,
+      statusState,
+      engineError,
+      gameMode,
+      humanSide,
+      boardTurn,
+      mvmPlaying,
+      hasChildren,
+      lastAction,
+    });
+    if (!shouldTrigger) return;
 
     const delay = gameMode === 'mvm' ? mvmDelayMs : 120;
     const timer = window.setTimeout(() => {
-      void useEngineStore.getState().requestMachineMove();
+      const latestGame = useGameStore.getState();
+      const latestEngine = useEngineStore.getState();
+      if (latestEngine.isThinking) return;
+
+      const latestHasChildren =
+        (latestGame.tree.getNode(latestGame.currentNodeId)?.children.length ?? 0) > 0;
+      if (
+        !shouldAutoTriggerAi({
+          hydrated: latestGame.hydrated,
+          statusState: latestGame.status.state,
+          engineError: latestEngine.engineError,
+          gameMode: latestEngine.gameMode,
+          humanSide: latestEngine.humanSide,
+          boardTurn: latestGame.board.turn,
+          mvmPlaying: latestEngine.mvmPlaying,
+          hasChildren: latestHasChildren,
+          lastAction: latestGame.lastAction,
+        })
+      ) {
+        return;
+      }
+
+      void latestEngine.requestMachineMove();
     }, delay);
 
     return () => {
@@ -50,7 +87,9 @@ export function useGameEngineController(): void {
     };
   }, [
     hydrated,
-    version,
+    tree,
+    currentNodeId,
+    lastAction,
     boardTurn,
     statusState,
     gameMode,

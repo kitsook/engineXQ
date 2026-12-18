@@ -17,6 +17,7 @@ import type { ActiveSessionSnapshot, GameMetadata } from '@/storage/db';
 import { useUiStore } from './uiStore';
 
 export type VariationMode = 'branch' | 'overwrite';
+export type GameActionKind = 'init' | 'move' | 'navigate' | 'reset';
 
 export const DEFAULT_GAME_METADATA: GameMetadata = {
   title: '',
@@ -29,6 +30,8 @@ export interface GameStoreState {
   tree: MoveTree;
   /** Incremented whenever tree structure or cursor changes so subscribers update cleanly */
   version: number;
+  /** Origin of the latest position change so controllers can distinguish active play from history scrubbing */
+  lastAction: GameActionKind;
   board: BoardState;
   currentNodeId: string;
   status: GameStatus;
@@ -78,11 +81,12 @@ function computeDerived(tree: MoveTree) {
   };
 }
 
-function createInitialState(fen: string = INITIAL_FEN) {
+function createInitialState(fen: string = INITIAL_FEN, lastAction: GameActionKind = 'init') {
   const tree = new MoveTree(fen);
   return {
     tree,
     version: 0,
+    lastAction,
     ...computeDerived(tree),
     selectedSquare: null as Square | null,
     legalMovesForSelected: [] as Move[],
@@ -142,6 +146,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
     set({
       version: version + 1,
+      lastAction: 'move',
       ...derived,
       selectedSquare: null,
       legalMovesForSelected: [],
@@ -168,6 +173,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     if (!prev) return false;
     set({
       version: version + 1,
+      lastAction: 'navigate',
       ...computeDerived(tree),
       selectedSquare: null,
       legalMovesForSelected: [],
@@ -181,6 +187,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     if (!next) return false;
     set({
       version: version + 1,
+      lastAction: 'navigate',
       ...computeDerived(tree),
       selectedSquare: null,
       legalMovesForSelected: [],
@@ -194,6 +201,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     tree.goTo(nodeId);
     set({
       version: version + 1,
+      lastAction: 'navigate',
       ...computeDerived(tree),
       selectedSquare: null,
       legalMovesForSelected: [],
@@ -205,6 +213,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     tree.goToStart();
     set({
       version: version + 1,
+      lastAction: 'navigate',
       ...computeDerived(tree),
       selectedSquare: null,
       legalMovesForSelected: [],
@@ -221,6 +230,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     if (!next) return;
     set({
       version: version + 1,
+      lastAction: 'navigate',
       ...computeDerived(tree),
       selectedSquare: null,
       legalMovesForSelected: [],
@@ -232,6 +242,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     tree.goToMainLineEnd();
     set({
       version: version + 1,
+      lastAction: 'navigate',
       ...computeDerived(tree),
       selectedSquare: null,
       legalMovesForSelected: [],
@@ -253,7 +264,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     })),
 
   newGame: (initialFen = INITIAL_FEN, metadata) => {
-    const fresh = createInitialState(initialFen);
+    const fresh = createInitialState(initialFen, 'reset');
     set((s) => ({
       ...fresh,
       metadata: { ...DEFAULT_GAME_METADATA, ...metadata },
@@ -265,6 +276,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   loadTree: (tree, metadata) => {
     set((s) => ({
       tree,
+      lastAction: 'reset',
       ...computeDerived(tree),
       selectedSquare: null,
       legalMovesForSelected: [],
@@ -285,6 +297,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         restored.getRoot().children.length > 0 || restored.getRoot().fen !== INITIAL_FEN;
       set((s) => ({
         tree: restored,
+        lastAction: 'init',
         ...computeDerived(restored),
         selectedSquare: null,
         legalMovesForSelected: [],

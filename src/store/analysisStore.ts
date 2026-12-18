@@ -33,6 +33,8 @@ export interface AnalysisStoreState {
   showArrows: boolean;
   analyzing: boolean;
   lines: AnalysisLine[];
+  /** Canonical FEN that `lines` were computed for; prevents stale arrows/PVs after moves */
+  linesFen: string | null;
   currentRedScore: NormalizedScore | null;
   initProgress: EngineInitProgress | null;
   analysisError: { code?: string; message: string; engineId: string } | null;
@@ -74,6 +76,7 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
   showArrows: true,
   analyzing: false,
   lines: [],
+  linesFen: null,
   currentRedScore: null,
   initProgress: null,
   analysisError: null,
@@ -97,6 +100,7 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
         analyzing: false,
         initProgress: null,
         lines: [],
+        linesFen: null,
         hintMove: null,
         hintLoading: false,
       });
@@ -115,8 +119,20 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
   },
 
   setEngineId: (engineId) => {
+    liveAnalysisRunId += 1;
+    hintRunId += 1;
     void liveAnalyzer.stop();
-    set({ engineId, analysisError: null, lines: [], currentRedScore: null });
+    set({
+      engineId,
+      analysisError: null,
+      analyzing: false,
+      initProgress: null,
+      lines: [],
+      linesFen: null,
+      currentRedScore: null,
+      hintMove: null,
+      hintLoading: false,
+    });
   },
 
   setAnalysisSpeed: (analysisSpeed) => {
@@ -143,7 +159,12 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
       .slice(1)
       .map((n) => n.iccs)
       .filter(Boolean);
-    set({ analyzing: true, analysisError: null });
+    set({
+      analyzing: true,
+      analysisError: null,
+      lines: [],
+      linesFen: null,
+    });
 
     try {
       const lines = await liveAnalyzer.analyze(
@@ -159,8 +180,10 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
         {
           onLines: (updated) => {
             if (myRunId !== liveAnalysisRunId) return;
+            if (serializeFen(useGameStore.getState().board) !== fen) return;
             set({
               lines: updated,
+              linesFen: fen,
               currentRedScore: updated[0]?.redScore ?? get().currentRedScore,
             });
           },
@@ -171,10 +194,17 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
         },
       );
       if (myRunId !== liveAnalysisRunId) return;
+      if (serializeFen(useGameStore.getState().board) !== fen) {
+        set({ analyzing: false, initProgress: null, lines: [], linesFen: null });
+        return;
+      }
+      const keepExisting = get().linesFen === fen;
+      const finalLines = lines.length > 0 ? lines : keepExisting ? get().lines : [];
       set({
         analyzing: false,
         initProgress: null,
-        lines: lines.length > 0 ? lines : get().lines,
+        lines: finalLines,
+        linesFen: finalLines.length > 0 ? fen : null,
         currentRedScore: lines[0]?.redScore ?? get().currentRedScore,
       });
     } catch (err) {
@@ -186,6 +216,8 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
       set({
         analyzing: false,
         initProgress: null,
+        lines: [],
+        linesFen: null,
         enabled: false,
         analysisError: {
           engineId,
@@ -198,8 +230,10 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
 
   stopLiveAnalysis: async () => {
     liveAnalysisRunId += 1;
+    // Clear state synchronously BEFORE awaiting stop so a subsequent runLiveAnalysis
+    // started while stop resolves can never be clobbered.
+    set({ analyzing: false, initProgress: null, lines: [], linesFen: null });
     await liveAnalyzer.stop();
-    set({ analyzing: false, initProgress: null });
   },
 
   requestHint: async () => {
@@ -229,6 +263,10 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
         { rootFen, moves: moves.length > 0 ? moves : undefined },
       );
       if (myHintId !== hintRunId) return null;
+      if (serializeFen(useGameStore.getState().board) !== fen) {
+        set({ hintLoading: false, hintMove: null });
+        return null;
+      }
       set({
         hintLoading: false,
         hintMove: hint,
@@ -253,7 +291,14 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
     }
   },
 
-  clearHint: () => set({ hintMove: null }),
+  clearHint: () => {
+    hintRunId += 1;
+    const wasLoading = get().hintLoading;
+    set({ hintMove: null, hintLoading: false });
+    if (wasLoading) {
+      void liveAnalyzer.stop();
+    }
+  },
 
   startGameReview: async () => {
     if (get().reviewRunning) return null;

@@ -9,7 +9,9 @@ import {
 } from '@/analysis/evalUtils';
 import { runGameReview } from '@/analysis/gameReviewer';
 import { LiveAnalyzer } from '@/analysis/liveAnalyzer';
-import { INITIAL_FEN, MoveTree, parseIccsMove } from '@/core/xiangqi';
+import { INITIAL_FEN, MoveTree, fromIccsSquare, parseIccsMove, serializeFen } from '@/core/xiangqi';
+import { useAnalysisStore } from '@/store/analysisStore';
+import { useGameStore } from '@/store/gameStore';
 
 describe('Evaluation Math & Move Classification', () => {
   it('normalizes side-to-move engine scores to Red perspective', () => {
@@ -144,5 +146,33 @@ describe('LiveAnalyzer & Batch Post-Game Blunder Reviewer', () => {
       signal: controller.signal,
     });
     expect(report).toBeNull();
+  });
+
+  it('binds live analysis lines to their FEN and clears them synchronously on stop', async () => {
+    useGameStore.getState().newGame();
+    useAnalysisStore.getState().setEnabled(true);
+    useAnalysisStore.getState().setAnalysisSpeed('fast');
+    useAnalysisStore.getState().setEngineId('wukong-js');
+
+    const startFen = serializeFen(useGameStore.getState().board);
+    await useAnalysisStore.getState().runLiveAnalysis(startFen);
+
+    expect(useAnalysisStore.getState().lines.length).toBeGreaterThan(0);
+    expect(useAnalysisStore.getState().linesFen).toBe(startFen);
+
+    // Stopping live analysis clears lines and linesFen synchronously before awaiting stop
+    const stopPromise = useAnalysisStore.getState().stopLiveAnalysis();
+    expect(useAnalysisStore.getState().analyzing).toBe(false);
+    expect(useAnalysisStore.getState().lines).toEqual([]);
+    expect(useAnalysisStore.getState().linesFen).toBeNull();
+    await stopPromise;
+
+    // Running analysis for a stale FEN after board has moved must not populate lines
+    useGameStore.getState().makeMove(fromIccsSquare('h2')!, fromIccsSquare('e2')!);
+    await useAnalysisStore.getState().runLiveAnalysis(startFen);
+    expect(useAnalysisStore.getState().lines).toEqual([]);
+    expect(useAnalysisStore.getState().linesFen).toBeNull();
+
+    useAnalysisStore.getState().setEnabled(false);
   });
 });

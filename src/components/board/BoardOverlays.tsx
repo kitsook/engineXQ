@@ -168,7 +168,7 @@ export function BoardOverlays({
         const p2y = baseY - perpY * headWidth;
 
         return (
-          <g key={`arrow-${idx}`} opacity={opacity}>
+          <g key={`arrow-${idx}`} data-board-arrow="true" opacity={opacity}>
             <line
               x1={sx}
               y1={sy}

@@ -52,6 +52,8 @@ export interface HintResult {
 export class LiveAnalyzer {
   private engine: XiangqiEngine | null = null;
   private engineId: string | null = null;
+  private initPromise: Promise<XiangqiEngine> | null = null;
+  private initializingEngineId: string | null = null;
   private generation = 0;
 
   private async ensureEngine(
@@ -61,6 +63,15 @@ export class LiveAnalyzer {
     if (this.engine && this.engineId === engineId) {
       return this.engine;
     }
+    if (this.initPromise && this.initializingEngineId === engineId) {
+      return this.initPromise;
+    }
+    if (this.initPromise) {
+      await this.initPromise.catch(() => undefined);
+      if (this.engine && this.engineId === engineId) {
+        return this.engine;
+      }
+    }
     if (this.engine) {
       const old = this.engine;
       this.engine = null;
@@ -68,10 +79,22 @@ export class LiveAnalyzer {
       await old.dispose().catch(() => undefined);
     }
     const instance = engineRegistry.create(engineId);
-    await instance.init(onProgress);
-    this.engine = instance;
-    this.engineId = engineId;
-    return instance;
+    this.initializingEngineId = engineId;
+    const promise = instance
+      .init(onProgress)
+      .then(() => {
+        this.engine = instance;
+        this.engineId = engineId;
+        return instance;
+      })
+      .finally(() => {
+        if (this.initPromise === promise) {
+          this.initPromise = null;
+          this.initializingEngineId = null;
+        }
+      });
+    this.initPromise = promise;
+    return promise;
   }
 
   async stop(): Promise<void> {
@@ -83,6 +106,8 @@ export class LiveAnalyzer {
 
   async dispose(): Promise<void> {
     this.generation += 1;
+    this.initPromise = null;
+    this.initializingEngineId = null;
     if (this.engine) {
       const old = this.engine;
       this.engine = null;

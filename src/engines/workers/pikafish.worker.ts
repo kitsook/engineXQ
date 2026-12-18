@@ -345,8 +345,10 @@ async function initializePikafish(id: number, baseUrl: string, nnueUrl: string):
   postOut({ id, type: 'ok' });
 }
 
-self.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
-  const msg = event.data;
+let commandQueue: Promise<void> = Promise.resolve();
+let latestSearchControlId = 0;
+
+async function handleMessage(msg: WorkerInMessage): Promise<void> {
   try {
     switch (msg.type) {
       case 'init':
@@ -354,31 +356,40 @@ self.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
         break;
       case 'setOptions': {
         const opts = msg.options;
+        const nextThreads =
+          opts.threads !== undefined
+            ? multiThreaded
+              ? Math.max(1, Math.min(8, opts.threads))
+              : 1
+            : null;
+        const nextHash = opts.hash !== undefined ? Math.max(8, opts.hash) : null;
+        const nextMultiPV = opts.multiPV !== undefined ? Math.max(1, opts.multiPV) : null;
+
+        const willChange =
+          (nextThreads !== null && nextThreads !== appliedThreads) ||
+          (nextHash !== null && nextHash !== appliedHash) ||
+          (nextMultiPV !== null && nextMultiPV !== appliedMultiPV);
+
+        if (willChange && activeSearch) {
+          await stopActiveSearch();
+        }
+
         let dirty = false;
-        if (opts.threads !== undefined) {
+        if (nextThreads !== null && nextThreads !== appliedThreads) {
           // Cap at 8 threads to match PTHREAD_POOL_SIZE=8 in pikafish-wasm
-          const threads = multiThreaded ? Math.max(1, Math.min(8, opts.threads)) : 1;
-          if (threads !== appliedThreads) {
-            sendUci(formatSetOptionCommand('Threads', threads, 'uci'));
-            appliedThreads = threads;
-            dirty = true;
-          }
+          sendUci(formatSetOptionCommand('Threads', nextThreads, 'uci'));
+          appliedThreads = nextThreads;
+          dirty = true;
         }
-        if (opts.hash !== undefined) {
-          const hash = Math.max(8, opts.hash);
-          if (hash !== appliedHash) {
-            sendUci(formatSetOptionCommand('Hash', hash, 'uci'));
-            appliedHash = hash;
-            dirty = true;
-          }
+        if (nextHash !== null && nextHash !== appliedHash) {
+          sendUci(formatSetOptionCommand('Hash', nextHash, 'uci'));
+          appliedHash = nextHash;
+          dirty = true;
         }
-        if (opts.multiPV !== undefined) {
-          const multiPV = Math.max(1, opts.multiPV);
-          if (multiPV !== appliedMultiPV) {
-            sendUci(formatSetOptionCommand('MultiPV', multiPV, 'uci'));
-            appliedMultiPV = multiPV;
-            dirty = true;
-          }
+        if (nextMultiPV !== null && nextMultiPV !== appliedMultiPV) {
+          sendUci(formatSetOptionCommand('MultiPV', nextMultiPV, 'uci'));
+          appliedMultiPV = nextMultiPV;
+          dirty = true;
         }
         if (dirty) {
           await waitForToken('isready');
@@ -387,6 +398,9 @@ self.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
         break;
       }
       case 'newGame':
+        if (activeSearch) {
+          await stopActiveSearch();
+        }
         sendUci('ucinewgame');
         await waitForToken('isready');
         postOut({ id: msg.id, type: 'ok' });
@@ -396,8 +410,16 @@ self.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
         postOut({ id: msg.id, type: 'ok' });
         break;
       case 'search': {
+        if (msg.id < latestSearchControlId) {
+          postOut({ id: msg.id, type: 'result', result: { bestMove: '' } });
+          break;
+        }
         if (activeSearch) {
           await stopActiveSearch();
+        }
+        if (msg.id < latestSearchControlId) {
+          postOut({ id: msg.id, type: 'result', result: { bestMove: '' } });
+          break;
         }
         if (msg.request.multiPV !== undefined) {
           const multiPV = Math.max(1, msg.request.multiPV);
@@ -429,4 +451,12 @@ self.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
       message,
     });
   }
+}
+
+self.onmessage = (event: MessageEvent<WorkerInMessage>) => {
+  const msg = event.data;
+  if (msg.type === 'search' || msg.type === 'stop' || msg.type === 'newGame') {
+    latestSearchControlId = Math.max(latestSearchControlId, msg.id);
+  }
+  commandQueue = commandQueue.then(() => handleMessage(msg));
 };

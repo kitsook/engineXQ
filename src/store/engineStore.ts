@@ -12,8 +12,8 @@ import {
   type EngineInitProgress,
   type XiangqiEngine,
 } from '@/engines';
-import { parseIccsMove, serializeFen, type Side } from '@/core/xiangqi';
-import { useGameStore } from './gameStore';
+import { parseIccsMove, serializeFen, type GameStatus, type Side } from '@/core/xiangqi';
+import { type GameActionKind, useGameStore } from './gameStore';
 
 export type GameMode = 'hvh' | 'hvm' | 'mvm';
 
@@ -96,6 +96,40 @@ export function isSideAi(gameMode: GameMode, humanSide: Side, side: Side): boole
   if (gameMode === 'hvh') return false;
   if (gameMode === 'mvm') return true;
   return side !== humanSide;
+}
+
+export interface AutoTriggerAiParams {
+  hydrated: boolean;
+  statusState: GameStatus['state'];
+  engineError: EngineErrorState | null;
+  gameMode: GameMode;
+  humanSide: Side;
+  boardTurn: Side;
+  mvmPlaying: boolean;
+  hasChildren: boolean;
+  lastAction: GameActionKind;
+}
+
+/**
+ * Determines whether the gameplay AI controller should automatically request a move
+ * for the current position. Shared with Live Analysis so analysis never races ahead
+ * of a pending AI turn.
+ */
+export function shouldAutoTriggerAi(params: AutoTriggerAiParams): boolean {
+  if (!params.hydrated) return false;
+  if (params.statusState !== 'ongoing') return false;
+  if (params.engineError) return false;
+  if (!isSideAi(params.gameMode, params.humanSide, params.boardTurn)) return false;
+  if (params.gameMode === 'mvm' && !params.mvmPlaying) return false;
+
+  // In HvM, an active human move (including replaying an existing branch after undo/rollback)
+  // must always trigger an AI response rather than stalling on pre-existing child nodes.
+  if (params.gameMode === 'hvm' && params.lastAction === 'move') {
+    return true;
+  }
+
+  // When scrubbing history, undoing/redoing, or loading a tree, only auto-play at leaf nodes.
+  return !params.hasChildren;
 }
 
 // Engine instance pool: reuses one worker per engineId (keeps mobile memory safe in MvM)
@@ -264,6 +298,7 @@ export const useEngineStore = create<EngineStoreState>((set, get) => ({
       isThinking: false,
       thinkingSide: null,
       activeInfo: null,
+      initProgress: null,
       engineError: null,
     });
     saveEnginePrefs(extractPrefs(get()));
@@ -276,6 +311,7 @@ export const useEngineStore = create<EngineStoreState>((set, get) => ({
       isThinking: false,
       thinkingSide: null,
       activeInfo: null,
+      initProgress: null,
       engineError: null,
     });
     saveEnginePrefs(extractPrefs(get()));
@@ -285,8 +321,22 @@ export const useEngineStore = create<EngineStoreState>((set, get) => ({
     void stopAllEngines();
     set(
       side === 'red'
-        ? { redEngineId: engineId, engineError: null, isThinking: false, thinkingSide: null }
-        : { blackEngineId: engineId, engineError: null, isThinking: false, thinkingSide: null },
+        ? {
+            redEngineId: engineId,
+            engineError: null,
+            isThinking: false,
+            thinkingSide: null,
+            activeInfo: null,
+            initProgress: null,
+          }
+        : {
+            blackEngineId: engineId,
+            engineError: null,
+            isThinking: false,
+            thinkingSide: null,
+            activeInfo: null,
+            initProgress: null,
+          },
     );
     saveEnginePrefs(extractPrefs(get()));
   },
@@ -316,7 +366,7 @@ export const useEngineStore = create<EngineStoreState>((set, get) => ({
   setMvmPlaying: (mvmPlaying) => {
     if (!mvmPlaying) {
       void stopAllEngines();
-      set({ mvmPlaying: false, isThinking: false, thinkingSide: null });
+      set({ mvmPlaying: false, isThinking: false, thinkingSide: null, activeInfo: null, initProgress: null });
     } else {
       set({ mvmPlaying: true, engineError: null });
     }
@@ -346,14 +396,19 @@ export const useEngineStore = create<EngineStoreState>((set, get) => ({
   },
 
   cancelSearch: async () => {
-    await stopAllEngines();
-    set({ isThinking: false, thinkingSide: null, activeInfo: null });
+    // Synchronously invalidate searchGeneration and clear thinking state BEFORE awaiting stop,
+    // so a newer search started while stop resolves can never be clobbered.
+    const stopPromise = stopAllEngines();
+    set({ isThinking: false, thinkingSide: null, activeInfo: null, initProgress: null });
+    await stopPromise;
   },
 
   requestMachineMove: async () => {
     const game = useGameStore.getState();
     if (game.status.state !== 'ongoing') return false;
 
+    const expectedTree = game.tree;
+    const expectedNodeId = game.currentNodeId;
     const side = game.board.turn;
     const state = get();
     const engineId = side === 'red' ? state.redEngineId : state.blackEngineId;
@@ -387,9 +442,19 @@ export const useEngineStore = create<EngineStoreState>((set, get) => ({
       );
       await engine.setOptions(resolved.options);
 
-      if (searchGeneration !== myGen) return false;
-
       const gameNow = useGameStore.getState();
+      if (
+        searchGeneration !== myGen ||
+        gameNow.tree !== expectedTree ||
+        gameNow.currentNodeId !== expectedNodeId ||
+        gameNow.status.state !== 'ongoing'
+      ) {
+        if (searchGeneration === myGen) {
+          set({ isThinking: false, thinkingSide: null, initProgress: null });
+        }
+        return false;
+      }
+
       const path = gameNow.tree.getPathTo(gameNow.currentNodeId);
       const rootFen = path[0]?.fen ?? serializeFen(gameNow.board);
       const historyMoves = path
@@ -414,12 +479,20 @@ export const useEngineStore = create<EngineStoreState>((set, get) => ({
 
       set({ isThinking: false, thinkingSide: null });
 
+      const latestGame = useGameStore.getState();
+      if (
+        latestGame.tree !== expectedTree ||
+        latestGame.currentNodeId !== expectedNodeId ||
+        latestGame.status.state !== 'ongoing'
+      ) {
+        return false;
+      }
+
       if (!result.bestMove) return false;
-      const latestBoard = useGameStore.getState().board;
-      const move = parseIccsMove(latestBoard, result.bestMove);
+      const move = parseIccsMove(latestGame.board, result.bestMove);
       if (!move) return false;
 
-      return useGameStore.getState().makeMove(move.from, move.to);
+      return latestGame.makeMove(move.from, move.to);
     } catch (err) {
       if (searchGeneration !== myGen) return false;
       const code =
@@ -451,8 +524,10 @@ export const useEngineStore = create<EngineStoreState>((set, get) => ({
 
     if (gameMode === 'mvm') {
       set({ mvmPlaying: false });
-      await get().cancelSearch();
-      return game.undo();
+      const cancelPromise = get().cancelSearch();
+      const undone = useGameStore.getState().undo();
+      await cancelPromise;
+      return undone;
     }
 
     // Human vs Machine smart undo:
@@ -460,18 +535,24 @@ export const useEngineStore = create<EngineStoreState>((set, get) => ({
     // 2) If it's currently the human's turn and ply >= 2, revert 2 plies (AI reply + human move).
     // 3) Otherwise revert 1 ply if possible.
     if (isThinking || game.board.turn !== humanSide) {
-      await get().cancelSearch();
-      return useGameStore.getState().undo();
+      const cancelPromise = get().cancelSearch();
+      const undone = useGameStore.getState().undo();
+      await cancelPromise;
+      return undone;
     }
 
-    await get().cancelSearch();
+    const cancelPromise = get().cancelSearch();
     const currentPly = useGameStore.getState().tree.getCurrentNode().ply;
+    let undone: boolean;
     if (currentPly >= 2) {
       const first = useGameStore.getState().undo();
       const second = useGameStore.getState().undo();
-      return first || second;
+      undone = first || second;
+    } else {
+      undone = useGameStore.getState().undo();
     }
-    return useGameStore.getState().undo();
+    await cancelPromise;
+    return undone;
   },
 }));
 

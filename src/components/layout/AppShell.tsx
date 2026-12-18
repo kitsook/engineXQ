@@ -32,7 +32,7 @@ import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '@/core/i18n';
 import { fromIccsSquare, serializeFen, type Side } from '@/core/xiangqi';
 import { useSessionAutoSave } from '@/storage/useSessionAutoSave';
 import { useAnalysisStore } from '@/store/analysisStore';
-import { isSideAi, useEngineStore } from '@/store/engineStore';
+import { isSideAi, shouldAutoTriggerAi, useEngineStore } from '@/store/engineStore';
 import { useGameStore } from '@/store/gameStore';
 import { type PortraitTab, useUiStore } from '@/store/uiStore';
 import { useGameEngineController } from '@/store/useGameEngineController';
@@ -75,8 +75,11 @@ export function AppShell() {
   const [engineSettingsOpen, setEngineSettingsOpen] = useState(false);
   const { canInstall, promptInstall } = usePwaInstall();
 
+  const tree = useGameStore((s) => s.tree);
   const board = useGameStore((s) => s.board);
   const currentNodeId = useGameStore((s) => s.currentNodeId);
+  const lastAction = useGameStore((s) => s.lastAction);
+  const hydrated = useGameStore((s) => s.hydrated);
   const status = useGameStore((s) => s.status);
   const inCheckSide = useGameStore((s) => s.inCheckSide);
   const lastMove = useGameStore((s) => s.lastMove);
@@ -101,12 +104,15 @@ export function AppShell() {
   const availableEngines = useEngineStore((s) => s.availableEngines);
   const isThinking = useEngineStore((s) => s.isThinking);
   const thinkingSide = useEngineStore((s) => s.thinkingSide);
+  const mvmPlaying = useEngineStore((s) => s.mvmPlaying);
+  const engineError = useEngineStore((s) => s.engineError);
   const bridgeConnected = useEngineStore((s) => s.bridgeConnected);
   const cancelSearch = useEngineStore((s) => s.cancelSearch);
   const setMvmPlaying = useEngineStore((s) => s.setMvmPlaying);
 
   const analysisEnabled = useAnalysisStore((s) => s.enabled);
   const analysisLines = useAnalysisStore((s) => s.lines);
+  const analysisLinesFen = useAnalysisStore((s) => s.linesFen);
   const showArrows = useAnalysisStore((s) => s.showArrows);
   const currentRedScore = useAnalysisStore((s) => s.currentRedScore);
   const hintMove = useAnalysisStore((s) => s.hintMove);
@@ -164,12 +170,25 @@ export function AppShell() {
     status.state === 'checkmate' || status.state === 'stalemate' ? status.winner : null;
 
   const boardInputDisabled = isThinking || isSideAi(gameMode, humanSide, board.turn);
+  const currentFen = useMemo(() => serializeFen(board), [board]);
+  const hasChildren = (tree.getNode(currentNodeId)?.children.length ?? 0) > 0;
+  const aiAutoMovePending = shouldAutoTriggerAi({
+    hydrated,
+    statusState: status.state,
+    engineError,
+    gameMode,
+    humanSide,
+    boardTurn: board.turn,
+    mvmPlaying,
+    hasChildren,
+    lastAction,
+  });
 
   // Compute board arrows (Hint > Live Multi-PV > Review Best Move comparison)
   const boardArrows = useMemo<BoardArrow[]>(() => {
     const arrows: BoardArrow[] = [];
 
-    if (hintMove && hintMove.fen === serializeFen(board)) {
+    if (hintMove && hintMove.fen === currentFen) {
       arrows.push({
         from: hintMove.from,
         to: hintMove.to,
@@ -179,7 +198,15 @@ export function AppShell() {
       return arrows;
     }
 
-    if (analysisEnabled && showArrows && analysisLines.length > 0) {
+    if (
+      analysisEnabled &&
+      showArrows &&
+      status.state === 'ongoing' &&
+      !isThinking &&
+      !aiAutoMovePending &&
+      analysisLinesFen === currentFen &&
+      analysisLines.length > 0
+    ) {
       const multiple = analysisLines.length > 1;
       for (let i = analysisLines.length - 1; i >= 0; i--) {
         const line = analysisLines[i]!;
@@ -223,14 +250,18 @@ export function AppShell() {
     return arrows;
   }, [
     activeTab,
+    aiAutoMovePending,
     analysisEnabled,
     analysisLines,
-    board,
+    analysisLinesFen,
+    currentFen,
     currentNodeId,
     hintMove,
+    isThinking,
     reviewReport,
     showArrows,
     showBestMoveArrow,
+    status.state,
   ]);
 
   // Compute EvalBar score & visibility

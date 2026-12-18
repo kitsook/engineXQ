@@ -41,6 +41,7 @@ export class WukongEngineAdapter implements XiangqiEngine {
   private worker: Worker | null = null;
   private directFallback: WukongSearchEngine | null = null;
   private initialized = false;
+  private initPromise: Promise<void> | null = null;
   private nextReqId = 1;
   private options: EngineOptions = {};
   private pending = new Map<
@@ -54,45 +55,59 @@ export class WukongEngineAdapter implements XiangqiEngine {
 
   async init(onProgress?: (progress: EngineInitProgress) => void): Promise<void> {
     if (this.initialized) return;
-    onProgress?.({ stage: 'initializing' });
-
-    if (typeof Worker !== 'undefined') {
-      const worker = new Worker(new URL('../workers/wukong.worker.ts', import.meta.url), {
-        type: 'module',
-      });
-      worker.onmessage = (event: MessageEvent<WorkerReply>) => {
-        const msg = event.data;
-        const entry = this.pending.get(msg.id);
-        if (!entry) return;
-        if (msg.type === 'info') {
-          entry.onInfo?.(msg.info);
-        } else if (msg.type === 'ok') {
-          this.pending.delete(msg.id);
-          entry.resolve(undefined);
-        } else if (msg.type === 'result') {
-          this.pending.delete(msg.id);
-          entry.resolve(msg.result);
-        } else if (msg.type === 'error') {
-          this.pending.delete(msg.id);
-          entry.reject(new Error(msg.message));
-        }
-      };
-      worker.onerror = (err) => {
-        const error = new Error(err.message || 'Wukong worker error');
-        for (const entry of this.pending.values()) {
-          entry.reject(error);
-        }
-        this.pending.clear();
-      };
-      this.worker = worker;
-      await this.sendRequest({ type: 'init' });
-    } else {
-      // Non-browser environment (e.g., Node unit tests)
-      this.directFallback = new WukongSearchEngine();
+    if (this.initPromise) {
+      await this.initPromise;
+      return;
     }
 
-    this.initialized = true;
-    onProgress?.({ stage: 'ready' });
+    const promise = (async () => {
+      onProgress?.({ stage: 'initializing' });
+
+      if (typeof Worker !== 'undefined') {
+        const worker = new Worker(new URL('../workers/wukong.worker.ts', import.meta.url), {
+          type: 'module',
+        });
+        worker.onmessage = (event: MessageEvent<WorkerReply>) => {
+          const msg = event.data;
+          const entry = this.pending.get(msg.id);
+          if (!entry) return;
+          if (msg.type === 'info') {
+            entry.onInfo?.(msg.info);
+          } else if (msg.type === 'ok') {
+            this.pending.delete(msg.id);
+            entry.resolve(undefined);
+          } else if (msg.type === 'result') {
+            this.pending.delete(msg.id);
+            entry.resolve(msg.result);
+          } else if (msg.type === 'error') {
+            this.pending.delete(msg.id);
+            entry.reject(new Error(msg.message));
+          }
+        };
+        worker.onerror = (err) => {
+          const error = new Error(err.message || 'Wukong worker error');
+          for (const entry of this.pending.values()) {
+            entry.reject(error);
+          }
+          this.pending.clear();
+        };
+        this.worker = worker;
+        await this.sendRequest({ type: 'init' });
+      } else {
+        // Non-browser environment (e.g., Node unit tests)
+        this.directFallback = new WukongSearchEngine();
+      }
+
+      this.initialized = true;
+      onProgress?.({ stage: 'ready' });
+    })().finally(() => {
+      if (this.initPromise === promise) {
+        this.initPromise = null;
+      }
+    });
+
+    this.initPromise = promise;
+    await promise;
   }
 
   private sendRequest<T>(
@@ -154,6 +169,7 @@ export class WukongEngineAdapter implements XiangqiEngine {
   }
 
   async dispose(): Promise<void> {
+    this.initPromise = null;
     if (this.worker) {
       this.worker.terminate();
       this.worker = null;
