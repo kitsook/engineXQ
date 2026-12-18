@@ -155,8 +155,16 @@ Future changes **must preserve** these product decisions:
 - **Unified Service Worker (`src/sw.ts`):**
   - Built via `vite-plugin-pwa` `injectManifest` (MUST keep literal `self.__WB_MANIFEST` token for Workbox manifest injection).
   - Precaches app shell + `woff2` + icons (`globPatterns` in `vite.config.ts`, explicitly excluding `library/**` via `globIgnores` so the 14 MB library packs are never eagerly precached).
-  - Runtime CacheFirst for `/engines/pikafish/` JS/WASM assets (explicitly skips `.nnue`, which lives in IndexedDB) and `/library/*.json` packs (with NetworkFirst + offline cache fallback for `/library/catalog.json`).
+  - Runtime CacheFirst for `/engines/pikafish/` JS/WASM assets (explicitly skips `.nnue`, which lives in IndexedDB) and `/library/*.json` packs (stored in versioned `LIBRARY_CACHE`, currently `enginexq-library-v2`, with NetworkFirst + offline cache fallback for `/library/catalog.json`). On `activate`, any older `enginexq-library-*` caches are automatically purged.
   - Injects `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: credentialless`, and `Cross-Origin-Resource-Policy: cross-origin` onto all same-origin responses so `SharedArrayBuffer` / Pikafish pthreads work on static hosts like GitHub Pages (which cannot set custom HTTP headers). `src/main.tsx` reloads once on first visit if `crossOriginIsolated` is false after SW activation.
+- **Built-in Library Regeneration & Cache Invalidation:**
+  - **Regenerate CCPD packs:** Clone the upstream dataset (`Yvonne761/Chinese-Chess-Practical-Dataset`) to a temporary folder outside the repo, then run:
+    ```bash
+    npx tsx scripts/build-ccpd-library.ts /path/to/Chinese-Chess-Practical-Dataset
+    ```
+    The script decodes Big5 PGNs to UTF-8, enforces `validateFen()` on every starting position, normalizes opening variations to `INITIAL_FEN`, deduplicates globally, and writes `public/library/catalog.json` + `public/library/ccpd/*.json`. Run `npm test` afterward (`tests/unit/library.test.ts` validates `validateFen()`, deduplication, and `MoveTree` reconstruction across all packs).
+  - **Invalidate PWA cache for deployed users:** Because `ccpd/*.json` packs are served `CacheFirst`, **bump `LIBRARY_CACHE`** in `src/sw.ts` (e.g., `enginexq-library-v2` → `enginexq-library-v3`) whenever committed pack contents change. On the next SW activation, `src/sw.ts` deletes all older `enginexq-library-*` caches automatically.
+  - **Clear cache locally during dev/debugging:** Delete `enginexq-library-*` in browser DevTools → **Application → Cache Storage** (or run `caches.keys().then(ks => ks.filter(k => k.startsWith('enginexq-library-')).forEach(k => caches.delete(k)))` in the browser console) and reload. In unit tests, call `resetLibraryCache()` from `src/library/libraryLoader.ts` to clear the in-memory promise cache.
 - **GitHub Pages Deployment (`.github/workflows/deploy-pages.yml`):**
   - Downloads Pikafish WASM + verified pinned NNUE during CI (`node scripts/fetch-pikafish-wasm.mjs`), builds with `VITE_BASE_PATH="/<repo>/"`, and deploys via `actions/deploy-pages`.
 
@@ -167,12 +175,13 @@ Future changes **must preserve** these product decisions:
 ```bash
 npm run typecheck   # Strict TypeScript check
 npm run lint        # ESLint (0 errors, 0 warnings expected)
-npm test            # Vitest unit & integration suite (57 tests across 10 files)
+npm test            # Vitest unit & integration suite (70 tests across 12 files)
 npm run build       # TypeScript + Vite bundle + Workbox SW (dist/)
-npm run test:e2e    # Playwright E2E suite (8 tests; runs against dist/ via vite preview)
+npm run test:e2e    # Playwright E2E suite (13 tests; runs against dist/ via vite preview)
 ```
 
 ### Pitfalls to Remember
 1. **Always `npm run build` before `npm run test:e2e`:** `playwright.config.ts` serves `dist/` via `npm run preview`, not the Vite dev server.
 2. **Pikafish assets are gitignored:** `public/engines/pikafish/` is excluded from Git by design. If missing locally, run `node scripts/fetch-pikafish-wasm.mjs`. The Pikafish E2E test auto-skips if assets are absent and runs live when present.
 3. **Never commit engine binaries or weights:** Keep `public/engines/pikafish/*` (except `README.md`) out of Git to preserve the clean MIT source tree.
+4. **Always bump `LIBRARY_CACHE` when regenerating `public/library/`:** Pack JSONs are served `CacheFirst` by `src/sw.ts`; increment `LIBRARY_CACHE` (`enginexq-library-vN`) so returning PWA users automatically evict stale packs on activation.
