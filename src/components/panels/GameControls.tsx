@@ -1,5 +1,6 @@
 import { ArrowUpDown, Loader2, Play, Redo2, RotateCcw, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { soundManager } from '@/core/audio/soundEffects';
 import { useAnalysisStore } from '@/store/analysisStore';
 import { isSideAi, shouldAutoTriggerAi, useEngineStore } from '@/store/engineStore';
 import { useGameStore } from '@/store/gameStore';
@@ -140,7 +141,10 @@ export function GameControls({ compact = false }: GameControlsProps) {
         {isWaitingForAiTrigger ? (
           <button
             type="button"
-            onClick={() => void requestMachineMove()}
+            onClick={() => {
+              soundManager.unlock();
+              void requestMachineMove();
+            }}
             title={t('engines.playAiMoveTitle')}
             className="flex shrink-0 items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-emerald-500"
           >

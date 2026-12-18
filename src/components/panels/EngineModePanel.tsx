@@ -1,5 +1,6 @@
 import { AlertCircle, Bot, Cpu, Pause, Play, SkipForward, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { soundManager } from '@/core/audio/soundEffects';
 import {
   DIFFICULTY_LIST,
   type CustomDifficultyConfig,
@@ -397,7 +398,10 @@ export function EngineModePanel() {
             <button
               type="button"
               disabled={statusState !== 'ongoing'}
-              onClick={() => setMvmPlaying(!mvmPlaying)}
+              onClick={() => {
+                if (!mvmPlaying) soundManager.unlock();
+                setMvmPlaying(!mvmPlaying);
+              }}
               className={`flex flex-1 items-center justify-center gap-1.5 rounded-md py-1.5 font-semibold text-white transition disabled:opacity-40 ${
                 mvmPlaying
                   ? 'bg-amber-600 hover:bg-amber-500'
@@ -411,7 +415,10 @@ export function EngineModePanel() {
             <button
               type="button"
               disabled={mvmPlaying || isThinking || statusState !== 'ongoing'}
-              onClick={() => void requestMachineMove()}
+              onClick={() => {
+                soundManager.unlock();
+                void requestMachineMove();
+              }}
               className="flex items-center justify-center gap-1 rounded-md border border-stone-700 bg-stone-800 px-2.5 py-1.5 font-medium text-stone-200 hover:bg-stone-700 disabled:opacity-40"
               title={t('engines.stepMove')}
             >

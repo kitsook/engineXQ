@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { soundManager } from '@/core/audio/soundEffects';
 import i18n, {
   detectInitialLanguage,
   syncDocumentLanguage,
@@ -79,6 +80,9 @@ export interface UiStoreState extends PersistedUiPrefs {
 const initialPrefs = loadInitialPrefs();
 void i18n.changeLanguage(initialPrefs.language);
 syncDocumentLanguage(initialPrefs.language);
+if (!initialPrefs.soundEnabled) {
+  soundManager.setMuted(true);
+}
 
 function extractPersisted(s: UiStoreState): PersistedUiPrefs {
   return {
@@ -129,7 +133,12 @@ export const useUiStore = create<UiStoreState>((set, get) => ({
   },
 
   toggleSound: () => {
-    set((s) => ({ soundEnabled: !s.soundEnabled }));
+    const nextEnabled = !get().soundEnabled;
+    soundManager.setMuted(!nextEnabled);
+    if (nextEnabled) {
+      soundManager.unlock();
+    }
+    set({ soundEnabled: nextEnabled });
     savePrefs(extractPersisted(get()));
   },
 

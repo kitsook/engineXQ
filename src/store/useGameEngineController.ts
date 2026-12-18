@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { shouldAutoTriggerAi, useEngineStore } from './engineStore';
 import { useGameStore } from './gameStore';
 
+const HVM_REPLY_DELAY_MS = 300;
+
 /**
  * Orchestrates automatic AI turns for Human vs Machine (HvM) and Machine vs Machine (MvM).
  * - Cancels any in-flight AI search and pauses MvM playback when the position changes
@@ -60,7 +62,7 @@ export function useGameEngineController(): void {
     });
     if (!shouldTrigger) return;
 
-    const delay = gameMode === 'mvm' ? mvmDelayMs : 120;
+    const delay = gameMode === 'mvm' ? mvmDelayMs : HVM_REPLY_DELAY_MS;
     const timer = window.setTimeout(() => {
       const latestGame = useGameStore.getState();
       const latestEngine = useEngineStore.getState();
