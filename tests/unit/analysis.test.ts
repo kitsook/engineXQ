@@ -11,6 +11,7 @@ import { runGameReview } from '@/analysis/gameReviewer';
 import { LiveAnalyzer } from '@/analysis/liveAnalyzer';
 import { INITIAL_FEN, MoveTree, fromIccsSquare, parseIccsMove, serializeFen } from '@/core/xiangqi';
 import { ANALYSIS_PREFS_KEY, loadAnalysisPrefs, useAnalysisStore } from '@/store/analysisStore';
+import { useEngineStore } from '@/store/engineStore';
 import { useGameStore } from '@/store/gameStore';
 
 describe('Evaluation Math & Move Classification', () => {
@@ -247,6 +248,25 @@ describe('LiveAnalyzer & Batch Post-Game Blunder Reviewer', () => {
     expect(useAnalysisStore.getState().linesFen).toBeNull();
 
     useAnalysisStore.getState().setEnabled(false);
+    expect(useAnalysisStore.getState().currentRedScore).toBeNull();
+  });
+
+  it('records normalized gameplay evaluation in engineStore during machine moves and clears on mode change', async () => {
+    useGameStore.getState().newGame();
+    const engineStore = useEngineStore.getState();
+    engineStore.setGameMode('mvm');
+    engineStore.setSideEngine('red', 'wukong-js');
+    engineStore.setSideDifficulty('red', 'beginner');
+    expect(useEngineStore.getState().lastEval).toBeNull();
+
+    const moved = await useEngineStore.getState().requestMachineMove();
+    expect(moved).toBe(true);
+    const evalAfterMove = useEngineStore.getState().lastEval;
+    expect(evalAfterMove).not.toBeNull();
+    expect(evalAfterMove!.redScore.type).toMatch(/^(cp|mate)$/);
+
+    useEngineStore.getState().setGameMode('hvh');
+    expect(useEngineStore.getState().lastEval).toBeNull();
   });
 
   it('persists and validates live analysis & review preferences in localStorage', () => {

@@ -133,6 +133,8 @@
     "multiPv": "Candidate lines",
     "arrows": "Show PV arrows",
     "idle": "Idle",
+    "pausedForAiShort": "AI playing",
+    "pausedForAi": "Live Multi-PV is paused while AI is playing — showing the active engine's evaluation. Pause AI to inspect candidate lines.",
     "emptyPrompt": "Enable Live Analysis or tap Hint to inspect candidate lines.",
     "clickToPlay": "Click to play this move"
   },

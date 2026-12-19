@@ -193,6 +193,7 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
         initProgress: null,
         lines: [],
         linesFen: null,
+        currentRedScore: null,
         hintMove: null,
         hintLoading: false,
       });

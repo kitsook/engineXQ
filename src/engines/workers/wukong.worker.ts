@@ -17,36 +17,43 @@ const engine = new WukongSearchEngine();
 let activeRunId = 0;
 
 /**
- * Runs stepped iterative deepening for `infinite` analysis so Wukong JS streams
- * progressively deeper results and yields between depths to honor `stop` immediately.
+ * Runs stepped iterative deepening for `infinite` and Multi-PV analysis so Wukong JS
+ * streams progressively deeper results immediately and yields between depths to honor
+ * `stop` or newer `search` messages without building a worker queue backlog.
  */
-async function runInfiniteSearch(reqId: number, request: SearchRequest, runId: number): Promise<void> {
-  const maxDepth = Math.max(1, Math.min(request.depth ?? 10, 10));
+async function runSteppedSearch(reqId: number, request: SearchRequest, runId: number): Promise<void> {
+  const isInfinite = Boolean(request.infinite);
+  const maxDepth = isInfinite
+    ? Math.max(1, Math.min(request.depth ?? 10, 10))
+    : Math.max(1, Math.min(request.depth ?? 6, 12));
   const startedAt = performance.now();
-  const maxTotalMs = 60_000;
+  const maxTotalMs = isInfinite ? 60_000 : (request.movetimeMs ?? 1200);
   let lastResult: SearchResult = { bestMove: '' };
 
   for (let depth = 1; depth <= maxDepth; depth++) {
     if (runId !== activeRunId) break;
     const remaining = maxTotalMs - (performance.now() - startedAt);
-    if (remaining <= 50) break;
+    if (depth > 1 && remaining <= 25) break;
 
     lastResult = engine.search(
       {
         ...request,
         infinite: false,
         depth,
-        movetimeMs: Math.min(6000, remaining),
+        movetimeMs: Math.max(50, isInfinite ? Math.min(6000, remaining) : remaining),
       },
       (info) => {
-        if (runId === activeRunId) {
+        if (runId === activeRunId && (info.depth === undefined || info.depth >= depth)) {
           postMessage({ id: reqId, type: 'info', info } satisfies WorkerResponse);
         }
       },
     );
 
-    // Stop early if forced mate already found or cancelled
-    if (runId !== activeRunId || lastResult.info?.score?.type === 'mate') {
+    // Stop early if forced mate already found (single-PV) or cancelled
+    if (
+      runId !== activeRunId ||
+      ((request.multiPV ?? 1) === 1 && lastResult.info?.score?.type === 'mate')
+    ) {
       break;
     }
 
@@ -77,8 +84,8 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
         break;
       case 'search': {
         const myRun = ++activeRunId;
-        if (msg.request.infinite) {
-          void runInfiniteSearch(msg.id, msg.request, myRun).catch((err) => {
+        if (msg.request.infinite || (msg.request.multiPV ?? 1) > 1) {
+          void runSteppedSearch(msg.id, msg.request, myRun).catch((err) => {
             postMessage({
               id: msg.id,
               type: 'error',

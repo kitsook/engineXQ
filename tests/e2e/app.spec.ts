@@ -586,4 +586,90 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
     );
     expect(hasHorizontalOverflow).toBe(false);
   });
+
+  test('Desktop EvalBar toggles without resizing or shifting the board and removes cleanly in MvM', async ({
+    page,
+  }) => {
+    // Test both wide (1440x900) and width-constrained (900x800) desktop landscape viewports
+    for (const viewport of [
+      { width: 1440, height: 900 },
+      { width: 900, height: 800 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/');
+      await page.getByLabel('Language').selectOption('en');
+
+      const board = page.locator('svg[aria-label="Chinese Chess Board"]');
+      const evalBar = page.locator('[aria-label^="Evaluation "]');
+
+      await expect(board).toBeVisible();
+      await expect(evalBar).toBeHidden();
+      const boxBefore = await board.boundingBox();
+      expect(boxBefore).not.toBeNull();
+
+      // Enable Live Analysis -> EvalBar appears in reserved left gutter with zero board resize/shift
+      await page.getByRole('button', { name: 'Analysis' }).first().click();
+      await expect(evalBar).toBeVisible({ timeout: 10_000 });
+
+      const boxWithEval = await board.boundingBox();
+      const evalBox = await evalBar.boundingBox();
+      expect(boxWithEval).not.toBeNull();
+      expect(evalBox).not.toBeNull();
+      expect(Math.abs(boxWithEval!.width - boxBefore!.width)).toBeLessThan(1);
+      expect(Math.abs(boxWithEval!.height - boxBefore!.height)).toBeLessThan(1);
+      expect(Math.abs(boxWithEval!.x - boxBefore!.x)).toBeLessThan(1);
+      expect(Math.abs(boxWithEval!.y - boxBefore!.y)).toBeLessThan(1);
+      expect(evalBox!.x).toBeGreaterThanOrEqual(0);
+      expect(Math.abs(evalBox!.height - boxWithEval!.height)).toBeLessThan(8);
+
+      // Disable Live Analysis -> EvalBar hides and board stays pixel-identical
+      await page.getByRole('button', { name: 'Analysis' }).first().click();
+      await expect(evalBar).toBeHidden();
+      const boxAfter = await board.boundingBox();
+      expect(boxAfter).not.toBeNull();
+      expect(Math.abs(boxAfter!.width - boxBefore!.width)).toBeLessThan(1);
+      expect(Math.abs(boxAfter!.x - boxBefore!.x)).toBeLessThan(1);
+    }
+
+    // MvM + prior ReviewReport regression: turning Live Analysis ON shows AI-paused notice + EvalBar,
+    // and turning Live Analysis OFF removes the EvalBar instead of leaving it stuck.
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto('/');
+    await page.getByLabel('Language').selectOption('en');
+
+    // Play 2 moves and run a fast Review so reviewReport is populated
+    await clickSquare(page, 7, 2);
+    await clickSquare(page, 4, 2);
+    await clickSquare(page, 7, 9);
+    await clickSquare(page, 6, 7);
+    await page.getByRole('button', { name: 'Review' }).click();
+    await page.getByRole('button', { name: 'Analyze Game' }).click();
+    await expect(page.getByText('Evaluation Graph')).toBeVisible({ timeout: 15_000 });
+
+    // Switch to MvM (Beginner + 1.2s delay so Live Analysis streams candidate lines & arrows live)
+    await page.getByRole('button', { name: 'AI vs AI', exact: true }).click();
+    await page.locator('select[aria-label="Red Difficulty"]').selectOption('beginner');
+    await page.locator('select[aria-label="Black Difficulty"]').selectOption('beginner');
+    await page.locator('select[aria-label="Move delay"]').selectOption('1200');
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+
+    // Turn Live Analysis ON during active MvM playback -> live Multi-PV lines, arrows, and EvalBar MUST appear
+    await page.getByRole('button', { name: 'Analysis' }).first().click();
+    const evalBar = page.locator('[aria-label^="Evaluation "]');
+    const arrows = page.locator('svg[aria-label="Chinese Chess Board"] g[data-board-arrow="true"]');
+    await expect(evalBar).toBeVisible();
+    await expect(page.getByTestId('analysis-paused-ai-notice')).toBeHidden();
+    await expect(arrows.first()).toBeVisible({ timeout: 10_000 });
+
+    // Wait for MvM to advance at least 1 ply while Live Analysis is running
+    await expect(page.getByText('Ply 2')).toBeHidden({ timeout: 10_000 });
+
+    // Turn Live Analysis OFF while MvM is playing -> EvalBar MUST be removed (not stuck!)
+    await page.getByRole('button', { name: 'Stop Analysis' }).click();
+    await expect(evalBar).toBeHidden();
+    await expect(arrows).toHaveCount(0);
+
+    // Pause MvM cleanly
+    await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  });
 });

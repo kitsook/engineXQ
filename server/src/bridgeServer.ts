@@ -66,18 +66,23 @@ export async function createBridgeServer(config: BridgeConfigFile): Promise<Runn
   const allProcesses = new Set<NativeEngineProcess>();
 
   wss.on('connection', (ws) => {
-    // Each client gets isolated engine process handles cleaned up on disconnect
+    // Each client gets isolated engine process handles (keyed per engineId + optional instanceId)
+    // so gameplay, live analysis, and review never collide even when selecting the same native engine.
     const clientProcs = new Map<string, NativeEngineProcess>();
 
-    const getOrCreateProc = (engineId: string): NativeEngineProcess => {
-      let proc = clientProcs.get(engineId);
+    const toProcKey = (engineId: string, instanceId?: string): string =>
+      instanceId ? `${engineId}::${instanceId}` : engineId;
+
+    const getOrCreateProc = (engineId: string, instanceId?: string): NativeEngineProcess => {
+      const key = toProcKey(engineId, instanceId);
+      let proc = clientProcs.get(key);
       if (!proc) {
         const entry = entryMap.get(engineId);
         if (!entry) {
           throw new Error(`Engine "${engineId}" is not configured on this bridge`);
         }
         proc = new NativeEngineProcess(entry);
-        clientProcs.set(engineId, proc);
+        clientProcs.set(key, proc);
         allProcesses.add(proc);
       }
       return proc;
@@ -99,25 +104,25 @@ export async function createBridgeServer(config: BridgeConfigFile): Promise<Runn
             break;
           }
           case 'init': {
-            const proc = getOrCreateProc(msg.engineId);
+            const proc = getOrCreateProc(msg.engineId, msg.instanceId);
             await proc.init();
             send(ws, { id: msg.id, type: 'ok' });
             break;
           }
           case 'setOptions': {
-            const proc = getOrCreateProc(msg.engineId);
+            const proc = getOrCreateProc(msg.engineId, msg.instanceId);
             await proc.setOptions(msg.options);
             send(ws, { id: msg.id, type: 'ok' });
             break;
           }
           case 'newGame': {
-            const proc = getOrCreateProc(msg.engineId);
+            const proc = getOrCreateProc(msg.engineId, msg.instanceId);
             await proc.newGame();
             send(ws, { id: msg.id, type: 'ok' });
             break;
           }
           case 'search': {
-            const proc = getOrCreateProc(msg.engineId);
+            const proc = getOrCreateProc(msg.engineId, msg.instanceId);
             const result = await proc.search(msg.request, (info) => {
               send(ws, { id: msg.id, type: 'info', info });
             });
@@ -125,15 +130,16 @@ export async function createBridgeServer(config: BridgeConfigFile): Promise<Runn
             break;
           }
           case 'stop': {
-            const proc = clientProcs.get(msg.engineId);
+            const proc = clientProcs.get(toProcKey(msg.engineId, msg.instanceId));
             if (proc) await proc.stop();
             send(ws, { id: msg.id, type: 'ok' });
             break;
           }
           case 'dispose': {
-            const proc = clientProcs.get(msg.engineId);
+            const key = toProcKey(msg.engineId, msg.instanceId);
+            const proc = clientProcs.get(key);
             if (proc) {
-              clientProcs.delete(msg.engineId);
+              clientProcs.delete(key);
               allProcesses.delete(proc);
               await proc.dispose();
             }

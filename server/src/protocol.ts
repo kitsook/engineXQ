@@ -37,12 +37,12 @@ export interface RemoteEngineDescriptor {
 
 export type BridgeClientMessage =
   | { id: number; type: 'listEngines' }
-  | { id: number; type: 'init'; engineId: string }
-  | { id: number; type: 'setOptions'; engineId: string; options: EngineOptions }
-  | { id: number; type: 'newGame'; engineId: string }
-  | { id: number; type: 'search'; engineId: string; request: SearchRequest }
-  | { id: number; type: 'stop'; engineId: string }
-  | { id: number; type: 'dispose'; engineId: string };
+  | { id: number; type: 'init'; engineId: string; instanceId?: string }
+  | { id: number; type: 'setOptions'; engineId: string; instanceId?: string; options: EngineOptions }
+  | { id: number; type: 'newGame'; engineId: string; instanceId?: string }
+  | { id: number; type: 'search'; engineId: string; instanceId?: string; request: SearchRequest }
+  | { id: number; type: 'stop'; engineId: string; instanceId?: string }
+  | { id: number; type: 'dispose'; engineId: string; instanceId?: string };
 
 export type BridgeServerMessage =
   | { id: number; type: 'engines'; engines: RemoteEngineDescriptor[] }

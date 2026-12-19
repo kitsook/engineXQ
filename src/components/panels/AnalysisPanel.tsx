@@ -11,7 +11,7 @@ import { formatPvMoves, formatRedScore } from '@/analysis/evalUtils';
 import type { AnalysisSpeed } from '@/analysis/liveAnalyzer';
 import { parseIccsMove, serializeFen } from '@/core/xiangqi';
 import { useAnalysisStore } from '@/store/analysisStore';
-import { isSideAi, useEngineStore } from '@/store/engineStore';
+import { isSideAi, shouldAutoTriggerAi, useEngineStore } from '@/store/engineStore';
 import { useGameStore } from '@/store/gameStore';
 import { useUiStore } from '@/store/uiStore';
 
@@ -22,12 +22,17 @@ export function AnalysisPanel() {
 
   const board = useGameStore((s) => s.board);
   const statusState = useGameStore((s) => s.status.state);
+  const lastAction = useGameStore((s) => s.lastAction);
+  const hydrated = useGameStore((s) => s.hydrated);
   const makeMove = useGameStore((s) => s.makeMove);
 
   const availableEngines = useEngineStore((s) => s.availableEngines);
   const gameMode = useEngineStore((s) => s.gameMode);
   const humanSide = useEngineStore((s) => s.humanSide);
+  const mvmPlaying = useEngineStore((s) => s.mvmPlaying);
+  const engineError = useEngineStore((s) => s.engineError);
   const isThinking = useEngineStore((s) => s.isThinking);
+  const engineLastEval = useEngineStore((s) => s.lastEval);
   const notationFormat = useUiStore((s) => s.notationFormat);
 
   const enabled = useAnalysisStore((s) => s.enabled);
@@ -36,6 +41,7 @@ export function AnalysisPanel() {
   const multiPV = useAnalysisStore((s) => s.multiPV);
   const showArrows = useAnalysisStore((s) => s.showArrows);
   const analyzing = useAnalysisStore((s) => s.analyzing);
+  const reviewRunning = useAnalysisStore((s) => s.reviewRunning);
   const lines = useAnalysisStore((s) => s.lines);
   const linesFen = useAnalysisStore((s) => s.linesFen);
   const currentRedScore = useAnalysisStore((s) => s.currentRedScore);
@@ -53,6 +59,23 @@ export function AnalysisPanel() {
   const currentFen = serializeFen(board);
   const visibleLines = linesFen === currentFen ? lines : [];
   const topLine = visibleLines[0];
+  const aiAutoMovePending = shouldAutoTriggerAi({
+    hydrated,
+    statusState,
+    engineError,
+    gameMode,
+    humanSide,
+    boardTurn: board.turn,
+    mvmPlaying,
+    lastAction,
+  });
+  const pauseAnalysisForGameAi = gameMode !== 'mvm' && (isThinking || aiAutoMovePending);
+  const isPausedForAi =
+    enabled && statusState === 'ongoing' && !reviewRunning && pauseAnalysisForGameAi;
+  const displayScore = isPausedForAi
+    ? (engineLastEval?.redScore ?? currentRedScore)
+    : currentRedScore;
+  const showTelemetrySpinner = analyzing || (isPausedForAi && isThinking);
   const canPlayMove =
     statusState === 'ongoing' && !isThinking && !isSideAi(gameMode, humanSide, board.turn);
 
@@ -83,7 +106,7 @@ export function AnalysisPanel() {
 
         <button
           type="button"
-          disabled={hintLoading || statusState !== 'ongoing' || isThinking}
+          disabled={hintLoading || statusState !== 'ongoing' || isThinking || mvmPlaying}
           onClick={() => void requestHint()}
           className="flex items-center justify-center gap-1.5 rounded-lg border border-amber-600/70 bg-amber-900/40 py-2 text-xs font-semibold text-amber-100 transition hover:bg-amber-800/60 disabled:opacity-40"
         >
@@ -161,9 +184,9 @@ export function AnalysisPanel() {
       <div className="flex items-center justify-between rounded-lg border border-stone-800 bg-stone-950/60 px-2.5 py-1.5 text-xs">
         <div className="flex items-center gap-2">
           <span className="font-mono text-sm font-bold text-amber-300">
-            {formatRedScore(currentRedScore)}
+            {formatRedScore(displayScore)}
           </span>
-          {analyzing && <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />}
+          {showTelemetrySpinner && <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />}
         </div>
         <div className="font-mono text-[11px] text-stone-400">
           {topLine ? (
@@ -172,6 +195,16 @@ export function AnalysisPanel() {
               {topLine.nodes ? ` · ${topLine.nodes.toLocaleString()}n` : ''}
               {topLine.nps ? ` · ${Math.round(topLine.nps / 1000)}kn/s` : ''}
             </>
+          ) : isPausedForAi ? (
+            engineLastEval?.depth !== undefined ? (
+              <>
+                d{engineLastEval.depth}
+                {engineLastEval.nodes ? ` · ${engineLastEval.nodes.toLocaleString()}n` : ''}
+                {engineLastEval.nps ? ` · ${Math.round(engineLastEval.nps / 1000)}kn/s` : ''}
+              </>
+            ) : (
+              t('analysis.pausedForAiShort')
+            )
           ) : (
             t('analysis.idle')
           )}
@@ -204,8 +237,13 @@ export function AnalysisPanel() {
       {/* Multi-PV Candidate Lines */}
       <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto rounded-lg border border-stone-800 bg-stone-950/50 p-2">
         {visibleLines.length === 0 ? (
-          <div className="flex h-24 items-center justify-center text-center text-xs text-stone-500">
-            {t('analysis.emptyPrompt')}
+          <div
+            data-testid={isPausedForAi ? 'analysis-paused-ai-notice' : undefined}
+            className={`flex h-24 items-center justify-center px-2 text-center text-xs ${
+              isPausedForAi ? 'text-stone-400' : 'text-stone-500'
+            }`}
+          >
+            {isPausedForAi ? t('analysis.pausedForAi') : t('analysis.emptyPrompt')}
           </div>
         ) : (
           visibleLines.map((line) => {

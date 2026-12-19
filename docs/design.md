@@ -118,7 +118,7 @@ All engines implement the `XiangqiEngine` interface (`init`, `setOptions`, `newG
 
 ## 6. Analysis, Hints & Post-Game Review (`src/analysis/`)
 
-- **Isolated Worker (`LiveAnalyzer`):** Live Analysis & Hints use their own dedicated engine instance so they never collide with the gameplay worker pool. `useLiveAnalysisController` automatically pauses and clears Live Analysis whenever a gameplay AI move is pending (`shouldAutoTriggerAi`) or thinking, or while a batch review is running.
+- **Isolated Worker / Process (`LiveAnalyzer`):** Live Analysis & Hints use their own dedicated engine instance (separate Web Worker for Wukong/Pikafish, and isolated `instanceId` process handle on the Native WS Bridge) so they never collide with the gameplay worker pool. `useLiveAnalysisController` pauses Live Analysis during HvM AI turns or while a batch review is running, while allowing real-time Multi-PV analysis to run concurrently alongside MvM playback.
 - **4-Tier Live Analysis / Hint Speed (`AnalysisPanel.tsx`):** `Fast`, `Standard` (default), `Deep`, and `∞` (Continuous — sends `go infinite` on Pikafish/Native or stepped deepening on Wukong until a move is made or stopped; Hint uses `Deep` when `∞` is selected).
 - **3-Tier Post-Game Review (`ReviewPanel.tsx` & `gameReviewer.ts`):**
   - `Fast`: Wukong `d2/0.22s` · Pikafish/Native `d8/0.3s`
@@ -147,6 +147,7 @@ Future changes **must preserve** these product decisions:
    - `Antique Stone` (`id: 'ink-seal'`) uses bundled `src/assets/fonts/huiwen-mincho-xiangqi.woff2` (`@font-face 'Huiwen Mincho'` in `src/index.css`, precached by Workbox), with `fontWeight: 400`, `fontSizeScale: 1.08`, subtle rounded SVG stroke (`textStrokeScale: 0.012`), `textYScale: 0`, pure-SVG veined marble / chiseled-stone bevel / incised-groove rendering (`surfaceTexture: 'stone'`), and `TRADITIONAL_LABELS`.
 4. **Zero-Jitter & Responsive Layout Rules:**
    - **Status bar (`GameControls.tsx`):** Engine loading/NNUE download progress and live `Engine thinking...` telemetry render **in-place** inside the fixed-height (`h-9`) status bar—never mount/unmount a separate banner above it.
+   - **Desktop EvalBar (`AppShell.tsx`):** In landscape, `EvalBar` renders out-of-flow (`absolute right-full`) inside a reserved `pl-10` gutter on the board stage so showing/hiding it never resizes or shifts the board. Review-driven `EvalBar` visibility is scoped to `activeTab === 'review'` on nodes present in `reviewReport`.
    - **Move Log scrolling (`MoveLogPanel.tsx`):** Scroll the active move using container-local `listContainerRef.scrollTop` math—**never** `scrollIntoView()` (which scrolls the outer `window` on mobile portrait when Move Log is below the fold).
    - **Board Editor (`BoardEditor.tsx`):** In landscape (`lg:flex-row`), the board wrapper MUST use `lg:flex-1 lg:min-w-0 lg:min-h-0` with explicit `width: min(100%, calc((100dvh - 104px) * 0.8968))` (never `lg:w-auto`).
 

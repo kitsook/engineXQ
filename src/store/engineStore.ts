@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { normalizeScoreToRed, type NormalizedScore } from '@/analysis/evalUtils';
 import {
   DEFAULT_CUSTOM_DIFFICULTY,
   PikafishAssetsMissingError,
@@ -177,12 +178,20 @@ export interface EngineErrorState {
   message: string;
 }
 
+export interface EngineLiveEval {
+  redScore: NormalizedScore;
+  depth?: number;
+  nodes?: number;
+  nps?: number;
+}
+
 export interface EngineStoreState extends PersistedEnginePrefs {
   availableEngines: EngineDescriptor[];
   mvmPlaying: boolean;
   isThinking: boolean;
   thinkingSide: Side | null;
   activeInfo: EngineInfo | null;
+  lastEval: EngineLiveEval | null;
   initProgress: EngineInitProgress | null;
   engineError: EngineErrorState | null;
   bridgeConnected: boolean;
@@ -201,6 +210,7 @@ export interface EngineStoreState extends PersistedEnginePrefs {
   setGlobalPerformance: (partial: Partial<Pick<CustomDifficultyConfig, 'threads' | 'hashMb'>>) => void;
   setMvmPlaying: (playing: boolean) => void;
   setMvmDelayMs: (delayMs: number) => void;
+  clearLastEval: () => void;
   clearEngineError: () => void;
   fallbackToWukong: () => void;
 
@@ -233,6 +243,7 @@ export const useEngineStore = create<EngineStoreState>((set, get) => ({
   isThinking: false,
   thinkingSide: null,
   activeInfo: null,
+  lastEval: null,
   initProgress: null,
   engineError: null,
   bridgeConnected: nativeBridgeClient.isConnected(),
@@ -297,6 +308,7 @@ export const useEngineStore = create<EngineStoreState>((set, get) => ({
       isThinking: false,
       thinkingSide: null,
       activeInfo: null,
+      lastEval: null,
       initProgress: null,
       engineError: null,
     });
@@ -311,6 +323,7 @@ export const useEngineStore = create<EngineStoreState>((set, get) => ({
       isThinking: false,
       thinkingSide: null,
       activeInfo: null,
+      lastEval: null,
       initProgress: null,
       engineError: null,
     });
@@ -377,6 +390,8 @@ export const useEngineStore = create<EngineStoreState>((set, get) => ({
     set({ mvmDelayMs: clamped });
     saveEnginePrefs(extractPrefs(get()));
   },
+
+  clearLastEval: () => set({ lastEval: null }),
 
   clearEngineError: () => set({ engineError: null }),
 
@@ -470,14 +485,39 @@ export const useEngineStore = create<EngineStoreState>((set, get) => ({
         },
         (info) => {
           if (searchGeneration === myGen) {
-            set({ activeInfo: info });
+            if (info.score) {
+              set({
+                activeInfo: info,
+                lastEval: {
+                  redScore: normalizeScoreToRed(info.score, side),
+                  depth: info.depth,
+                  nodes: info.nodes,
+                  nps: info.nps,
+                },
+              });
+            } else {
+              set({ activeInfo: info });
+            }
           }
         },
       );
 
       if (searchGeneration !== myGen) return false;
 
-      set({ isThinking: false, thinkingSide: null });
+      if (result.info?.score) {
+        set({
+          isThinking: false,
+          thinkingSide: null,
+          lastEval: {
+            redScore: normalizeScoreToRed(result.info.score, side),
+            depth: result.info.depth,
+            nodes: result.info.nodes,
+            nps: result.info.nps,
+          },
+        });
+      } else {
+        set({ isThinking: false, thinkingSide: null });
+      }
 
       const latestGame = useGameStore.getState();
       if (

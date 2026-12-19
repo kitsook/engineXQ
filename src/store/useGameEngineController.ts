@@ -34,9 +34,16 @@ export function useGameEngineController(): void {
   useEffect(() => {
     const engine = useEngineStore.getState();
     const action = useGameStore.getState().lastAction;
-    if (action !== 'move' && engine.mvmPlaying) {
-      engine.setMvmPlaying(false);
-    } else if (engine.isThinking) {
+    if (action !== 'move') {
+      if (engine.lastEval !== null) {
+        engine.clearLastEval();
+      }
+      if (engine.mvmPlaying) {
+        engine.setMvmPlaying(false);
+        return;
+      }
+    }
+    if (engine.isThinking) {
       void engine.cancelSearch();
     }
   }, [tree, currentNodeId]);

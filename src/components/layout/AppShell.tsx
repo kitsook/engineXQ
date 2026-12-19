@@ -108,6 +108,7 @@ export function AppShell() {
   const availableEngines = useEngineStore((s) => s.availableEngines);
   const isThinking = useEngineStore((s) => s.isThinking);
   const thinkingSide = useEngineStore((s) => s.thinkingSide);
+  const engineLastEval = useEngineStore((s) => s.lastEval);
   const mvmPlaying = useEngineStore((s) => s.mvmPlaying);
   const engineError = useEngineStore((s) => s.engineError);
   const bridgeConnected = useEngineStore((s) => s.bridgeConnected);
@@ -239,6 +240,7 @@ export function AppShell() {
     mvmPlaying,
     lastAction,
   });
+  const pauseAnalysisForGameAi = gameMode !== 'mvm' && (isThinking || aiAutoMovePending);
 
   // Compute board arrows (Hint > Live Multi-PV > Review Best Move comparison)
   const boardArrows = useMemo<BoardArrow[]>(() => {
@@ -258,8 +260,7 @@ export function AppShell() {
       analysisEnabled &&
       showArrows &&
       status.state === 'ongoing' &&
-      !isThinking &&
-      !aiAutoMovePending &&
+      !pauseAnalysisForGameAi &&
       analysisLinesFen === currentFen &&
       analysisLines.length > 0
     ) {
@@ -306,14 +307,13 @@ export function AppShell() {
     return arrows;
   }, [
     activeTab,
-    aiAutoMovePending,
     analysisEnabled,
     analysisLines,
     analysisLinesFen,
     currentFen,
     currentNodeId,
     hintMove,
-    isThinking,
+    pauseAnalysisForGameAi,
     reviewReport,
     showArrows,
     showBestMoveArrow,
@@ -321,18 +321,36 @@ export function AppShell() {
   ]);
 
   // Compute EvalBar score & visibility
-  const evalBarScore: NormalizedScore | null = useMemo(() => {
-    if (analysisEnabled && currentRedScore) return currentRedScore;
-    if (reviewReport) {
-      if (currentNodeId === 'root') return reviewReport.initialRedScore;
-      const ply = reviewReport.plies.find((p) => p.nodeId === currentNodeId);
-      if (ply) return ply.redScoreAfter;
-    }
-    if (hintMove) return hintMove.redScore;
-    return currentRedScore;
-  }, [analysisEnabled, currentNodeId, currentRedScore, hintMove, reviewReport]);
+  const reviewNodeScore: NormalizedScore | null = useMemo(() => {
+    if (!reviewReport) return null;
+    if (currentNodeId === 'root') return reviewReport.initialRedScore;
+    return reviewReport.plies.find((p) => p.nodeId === currentNodeId)?.redScoreAfter ?? null;
+  }, [currentNodeId, reviewReport]);
 
-  const showEvalBar = analysisEnabled || reviewReport !== null || hintMove !== null;
+  const showReviewEvalBar = activeTab === 'review' && reviewNodeScore !== null;
+  const hasCurrentHint = hintMove !== null && hintMove.fen === currentFen;
+  const showEvalBar = analysisEnabled || showReviewEvalBar || hasCurrentHint;
+
+  const evalBarScore: NormalizedScore | null = useMemo(() => {
+    if (hasCurrentHint && hintMove) return hintMove.redScore;
+    if (analysisEnabled) {
+      if (pauseAnalysisForGameAi) {
+        return engineLastEval?.redScore ?? currentRedScore;
+      }
+      return currentRedScore;
+    }
+    if (showReviewEvalBar) return reviewNodeScore;
+    return null;
+  }, [
+    analysisEnabled,
+    currentRedScore,
+    engineLastEval,
+    hasCurrentHint,
+    hintMove,
+    pauseAnalysisForGameAi,
+    reviewNodeScore,
+    showReviewEvalBar,
+  ]);
 
   const getControllerBadge = (side: Side): string => {
     if (!isSideAi(gameMode, humanSide, side)) {
@@ -567,16 +585,8 @@ export function AppShell() {
       {/* Main Responsive Content: Horizontal (Landscape) vs Vertical (Portrait) */}
       {isLandscape ? (
         <main className="mx-auto flex min-h-0 w-full max-w-[1400px] flex-1 items-center justify-center gap-5 px-4 py-3">
-          {/* Board Stage + Vertical EvalBar */}
-          <section className="flex h-full min-h-0 flex-1 items-center justify-center gap-2.5">
-            {showEvalBar && (
-              <div
-                className="flex h-full items-center py-10"
-                style={{ maxHeight: 'calc(100dvh - 104px)' }}
-              >
-                <EvalBar score={evalBarScore} orientation="vertical" flipped={flipped} />
-              </div>
-            )}
+          {/* Board Stage + Vertical EvalBar (anchored in reserved left gutter so board never resizes or shifts) */}
+          <section className="flex h-full min-h-0 flex-1 items-center justify-center pl-10">
             <div
               className="flex h-full min-h-0 flex-col items-center justify-center gap-2"
               style={{ width: 'min(100%, calc((100dvh - 154px) * 0.8968))' }}
@@ -589,7 +599,14 @@ export function AppShell() {
                 controllerBadge={getControllerBadge(topSide)}
                 isThinking={isThinking && thinkingSide === topSide}
               />
-              <div className="w-full">{boardElement}</div>
+              <div className="relative w-full">
+                {showEvalBar && (
+                  <div className="absolute top-0 bottom-0 right-full mr-2.5 flex items-center">
+                    <EvalBar score={evalBarScore} orientation="vertical" flipped={flipped} />
+                  </div>
+                )}
+                {boardElement}
+              </div>
               <PlayerBar
                 side={bottomSide}
                 isActiveTurn={status.state === 'ongoing' && board.turn === bottomSide}

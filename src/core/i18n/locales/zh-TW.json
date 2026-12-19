@@ -133,6 +133,8 @@
     "multiPv": "候選路線數",
     "arrows": "顯示棋盤箭頭",
     "idle": "待機中",
+    "pausedForAiShort": "AI 對弈中",
+    "pausedForAi": "AI 自動對弈期間暫停多路線即時分析，目前顯示對弈引擎的即時評估；暫停對弈即可檢視候選路線。",
     "emptyPrompt": "開啟即時分析或點擊「走法提示」，即可檢視多路線引擎評估。",
     "clickToPlay": "點擊走出此招"
   },

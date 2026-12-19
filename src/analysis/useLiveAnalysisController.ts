@@ -40,6 +40,10 @@ export function useLiveAnalysisController(): void {
     mvmPlaying,
     lastAction,
   });
+  // In HvM, pause Live Analysis while the AI opponent is about to reply or thinking so
+  // stale/opponent PV arrows don't flash between human turns. In MvM, allow the dedicated
+  // LiveAnalyzer instance to analyze each position live alongside the match.
+  const pauseForGameAi = gameMode !== 'mvm' && (isGameEngineThinking || aiAutoMovePending);
 
   // Clear hint arrow (and cancel any in-flight hint) whenever position changes
   useEffect(() => {
@@ -51,8 +55,7 @@ export function useLiveAnalysisController(): void {
     const shouldPause =
       !enabled ||
       reviewRunning ||
-      isGameEngineThinking ||
-      aiAutoMovePending ||
+      pauseForGameAi ||
       statusState !== 'ongoing';
 
     if (shouldPause) {
@@ -63,6 +66,7 @@ export function useLiveAnalysisController(): void {
       return;
     }
 
+    const debounceMs = gameMode === 'mvm' ? 50 : 100;
     const timer = window.setTimeout(() => {
       const latestAnalysis = useAnalysisStore.getState();
       const latestGame = useGameStore.getState();
@@ -70,28 +74,30 @@ export function useLiveAnalysisController(): void {
       if (
         !latestAnalysis.enabled ||
         latestAnalysis.reviewRunning ||
-        latestEngine.isThinking ||
         latestGame.status.state !== 'ongoing'
       ) {
         return;
       }
-      if (
-        shouldAutoTriggerAi({
-          hydrated: latestGame.hydrated,
-          statusState: latestGame.status.state,
-          engineError: latestEngine.engineError,
-          gameMode: latestEngine.gameMode,
-          humanSide: latestEngine.humanSide,
-          boardTurn: latestGame.board.turn,
-          mvmPlaying: latestEngine.mvmPlaying,
-          lastAction: latestGame.lastAction,
-        })
-      ) {
-        return;
+      if (latestEngine.gameMode !== 'mvm') {
+        if (latestEngine.isThinking) return;
+        if (
+          shouldAutoTriggerAi({
+            hydrated: latestGame.hydrated,
+            statusState: latestGame.status.state,
+            engineError: latestEngine.engineError,
+            gameMode: latestEngine.gameMode,
+            humanSide: latestEngine.humanSide,
+            boardTurn: latestGame.board.turn,
+            mvmPlaying: latestEngine.mvmPlaying,
+            lastAction: latestGame.lastAction,
+          })
+        ) {
+          return;
+        }
       }
       if (serializeFen(latestGame.board) !== fen) return;
       void latestAnalysis.runLiveAnalysis(fen);
-    }, 100);
+    }, debounceMs);
 
     return () => {
       window.clearTimeout(timer);
@@ -105,8 +111,8 @@ export function useLiveAnalysisController(): void {
     analysisSpeed,
     multiPV,
     reviewRunning,
-    isGameEngineThinking,
-    aiAutoMovePending,
+    gameMode,
+    pauseForGameAi,
     statusState,
   ]);
 }

@@ -217,20 +217,28 @@ export class NativeBridgeClient {
   }
 }
 
+let nextWsAdapterInstanceId = 1;
+
 export class WebSocketEngineAdapter implements XiangqiEngine {
   readonly descriptor: EngineDescriptor;
   private readonly client: NativeBridgeClient;
+  private readonly instanceId: string;
   private initialized = false;
 
   constructor(client: NativeBridgeClient, descriptor: EngineDescriptor) {
     this.client = client;
     this.descriptor = descriptor;
+    this.instanceId = `ws-${nextWsAdapterInstanceId++}`;
   }
 
   async init(onProgress?: (progress: EngineInitProgress) => void): Promise<void> {
     if (this.initialized) return;
     onProgress?.({ stage: 'initializing' });
-    await this.client.sendRequest({ type: 'init', engineId: this.descriptor.id });
+    await this.client.sendRequest({
+      type: 'init',
+      engineId: this.descriptor.id,
+      instanceId: this.instanceId,
+    });
     this.initialized = true;
     onProgress?.({ stage: 'ready' });
   }
@@ -240,13 +248,18 @@ export class WebSocketEngineAdapter implements XiangqiEngine {
     await this.client.sendRequest({
       type: 'setOptions',
       engineId: this.descriptor.id,
+      instanceId: this.instanceId,
       options,
     });
   }
 
   async newGame(): Promise<void> {
     if (!this.initialized) await this.init();
-    await this.client.sendRequest({ type: 'newGame', engineId: this.descriptor.id });
+    await this.client.sendRequest({
+      type: 'newGame',
+      engineId: this.descriptor.id,
+      instanceId: this.instanceId,
+    });
   }
 
   async search(
@@ -258,6 +271,7 @@ export class WebSocketEngineAdapter implements XiangqiEngine {
       {
         type: 'search',
         engineId: this.descriptor.id,
+        instanceId: this.instanceId,
         request,
       },
       onInfo,
@@ -267,7 +281,11 @@ export class WebSocketEngineAdapter implements XiangqiEngine {
   async stop(): Promise<void> {
     if (this.client.isConnected() && this.initialized) {
       await this.client
-        .sendRequest({ type: 'stop', engineId: this.descriptor.id })
+        .sendRequest({
+          type: 'stop',
+          engineId: this.descriptor.id,
+          instanceId: this.instanceId,
+        })
         .catch(() => undefined);
     }
   }
@@ -277,7 +295,11 @@ export class WebSocketEngineAdapter implements XiangqiEngine {
     this.initialized = false;
     if (wasInit && this.client.isConnected()) {
       await this.client
-        .sendRequest({ type: 'dispose', engineId: this.descriptor.id })
+        .sendRequest({
+          type: 'dispose',
+          engineId: this.descriptor.id,
+          instanceId: this.instanceId,
+        })
         .catch(() => undefined);
     }
   }

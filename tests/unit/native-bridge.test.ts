@@ -140,7 +140,27 @@ describe('Optional Local Native Engine Bridge (UCI & UCCI)', () => {
     expect(ucciResult.info?.score).toEqual({ type: 'cp', value: 85 });
     await ucciEngine.dispose();
 
-    // 3. Disconnect unregisters native engines cleanly
+    // 3. Two adapter instances for the same native engine ID use isolated processes on the bridge
+    const gameplayInstance = engineRegistry.create('test-native-uci');
+    const analysisInstance = engineRegistry.create('test-native-uci');
+    await Promise.all([gameplayInstance.init(), analysisInstance.init()]);
+    const [gameplayRes, analysisRes] = await Promise.all([
+      gameplayInstance.search({ fen: INITIAL_FEN, depth: 8, movetimeMs: 500 }),
+      analysisInstance.search({ fen: INITIAL_FEN, depth: 8, movetimeMs: 500, multiPV: 2 }),
+    ]);
+    expect(gameplayRes.bestMove).toBe('h2e2');
+    expect(analysisRes.bestMove).toBe('h2e2');
+    await gameplayInstance.dispose();
+    // Disposing gameplay instance must not kill the live analysis instance
+    const stillAliveRes = await analysisInstance.search({
+      fen: INITIAL_FEN,
+      depth: 8,
+      movetimeMs: 500,
+    });
+    expect(stillAliveRes.bestMove).toBe('h2e2');
+    await analysisInstance.dispose();
+
+    // 4. Disconnect unregisters native engines cleanly
     client.disconnect();
     expect(engineRegistry.has('test-native-uci')).toBe(false);
     expect(engineRegistry.has('test-native-ucci')).toBe(false);
