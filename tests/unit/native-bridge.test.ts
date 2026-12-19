@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket as NodeWebSocket } from 'ws';
 import { liveAnalyzer } from '@/analysis/liveAnalyzer';
 import { INITIAL_FEN } from '@/core/xiangqi';
@@ -252,5 +252,60 @@ describe('Optional Local Native Engine Bridge (UCI & UCCI)', () => {
     );
     expect(refreshedLines.length).toBeGreaterThan(0);
     await liveAnalyzer.dispose();
+  });
+
+  it('logs engine stderr and unexpected exits to server stderr without leaking stderr details to UI', async () => {
+    const crashingScript = `
+const readline = require('readline');
+const rl = readline.createInterface({ input: process.stdin });
+rl.on('line', (line) => {
+  const cmd = line.trim();
+  if (cmd === 'uci') {
+    console.log('uciok');
+  } else if (cmd === 'isready') {
+    console.log('readyok');
+  } else if (cmd.startsWith('go ')) {
+    console.error('ERROR: missing nnue file');
+    process.exit(1);
+  }
+});
+`;
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      server = await createBridgeServer({
+        host: '127.0.0.1',
+        port: 0,
+        engines: [
+          {
+            id: 'test-native-crash',
+            name: 'Crashing Engine',
+            protocol: 'uci',
+            path: process.execPath,
+            args: ['-e', crashingScript],
+          },
+        ],
+      });
+
+      await client.connect(server.url, createNodeWsFactory());
+      const engine = engineRegistry.create('test-native-crash');
+      await engine.init();
+
+      let uiError: Error | null = null;
+      try {
+        await engine.search({ fen: INITIAL_FEN, depth: 8, movetimeMs: 500 });
+      } catch (err) {
+        uiError = err as Error;
+      }
+
+      expect(uiError).not.toBeNull();
+      expect(uiError!.message).toContain('Engine "Crashing Engine" exited (code=1');
+      expect(uiError!.message).not.toContain('missing nnue file');
+
+      const logged = errSpy.mock.calls.map((args) => args.join(' ')).join('\n');
+      expect(logged).toContain('[test-native-crash stderr] ERROR: missing nnue file');
+      expect(logged).toContain('Engine "Crashing Engine" exited (code=1');
+    } finally {
+      errSpy.mockRestore();
+    }
   });
 });

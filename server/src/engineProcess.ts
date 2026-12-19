@@ -16,7 +16,9 @@ export class NativeEngineProcess {
   private readonly entry: NativeEngineConfigEntry;
   private child: ChildProcessWithoutNullStreams | null = null;
   private stdoutBuffer = '';
+  private stderrBuffer = '';
   private initialized = false;
+  private disposing = false;
   private waitToken: { expected: string; resolve: () => void; reject: (err: Error) => void; timer: ReturnType<typeof setTimeout> } | null = null;
   private stopWaiters: Array<() => void> = [];
   private activeSearch: {
@@ -41,7 +43,9 @@ export class NativeEngineProcess {
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     this.child = child;
+    this.disposing = false;
     this.stdoutBuffer = '';
+    this.stderrBuffer = '';
 
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk: string) => {
@@ -55,12 +59,36 @@ export class NativeEngineProcess {
       }
     });
 
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (chunk: string) => {
+      this.stderrBuffer += chunk;
+      let idx = this.stderrBuffer.indexOf('\n');
+      while (idx !== -1) {
+        const line = this.stderrBuffer.slice(0, idx).replace(/\r$/, '');
+        this.stderrBuffer = this.stderrBuffer.slice(idx + 1);
+        if (line.trim()) {
+          console.error(`[EngineXQ Bridge] [${this.entry.id} stderr] ${line}`);
+        }
+        idx = this.stderrBuffer.indexOf('\n');
+      }
+    });
+
     child.on('error', (err) => {
-      this.failPending(new Error(`Failed to spawn "${this.entry.name}": ${err.message}`));
+      const msg = `Failed to spawn "${this.entry.name}": ${err.message}`;
+      console.error(`[EngineXQ Bridge] ${msg}`);
+      this.failPending(new Error(msg));
     });
 
     child.on('exit', (code, signal) => {
+      const trailingStderr = this.stderrBuffer.replace(/\r$/, '').trim();
+      this.stderrBuffer = '';
+      if (trailingStderr) {
+        console.error(`[EngineXQ Bridge] [${this.entry.id} stderr] ${trailingStderr}`);
+      }
       const msg = `Engine "${this.entry.name}" exited (code=${code ?? 'null'}, signal=${signal ?? 'null'})`;
+      if (!this.disposing) {
+        console.error(`[EngineXQ Bridge] ${msg}`);
+      }
       this.child = null;
       this.initialized = false;
       this.failPending(new Error(msg));
@@ -92,7 +120,9 @@ export class NativeEngineProcess {
       const timer = setTimeout(() => {
         if (this.waitToken?.expected === expectedToken) {
           this.waitToken = null;
-          reject(new Error(`Timed out waiting for "${expectedToken}" from "${this.entry.name}"`));
+          const msg = `Timed out waiting for "${expectedToken}" from "${this.entry.name}"`;
+          console.error(`[EngineXQ Bridge] ${msg}`);
+          reject(new Error(msg));
         }
       }, timeoutMs);
 
@@ -255,6 +285,7 @@ export class NativeEngineProcess {
   }
 
   async dispose(): Promise<void> {
+    this.disposing = true;
     const child = this.child;
     this.child = null;
     this.initialized = false;
