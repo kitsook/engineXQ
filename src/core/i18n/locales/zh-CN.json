@@ -87,7 +87,8 @@
     "drawSixtyMove": "和棋 — 六十回合无吃子",
     "drawInsufficient": "和棋 — 子力不足",
     "drawRepetition": "和棋 — 三次重复局面",
-    "plyCount": "第 {{count}} 半步",
+    "plyCount": "第 {{count}} 步",
+    "totalPlies": "{{count}} 步",
     "moveNumber": "第 {{count}} 回合"
   },
   "actions": {

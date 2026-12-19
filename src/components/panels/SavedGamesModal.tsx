@@ -391,7 +391,7 @@ export function SavedGamesModal({ open, onClose }: SavedGamesModalProps) {
                                 {g.red} vs {g.black}
                               </span>
                               <span>·</span>
-                              <span>{t('status.plyCount', { count: g.plyCount })}</span>
+                              <span>{t('status.totalPlies', { count: g.plyCount })}</span>
                               <span>·</span>
                               <span>{new Date(g.updatedAt).toLocaleString()}</span>
                               <span
