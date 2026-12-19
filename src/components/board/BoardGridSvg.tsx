@@ -118,6 +118,11 @@ export function BoardGridSvg({
         : RED_FILE_LABELS;
 
   const riverRightLabel = useSimplifiedRiver ? '汉界' : '漢界';
+  const leftRiverLabel = flipped ? riverRightLabel : '楚河';
+  const rightRiverLabel = flipped ? '楚河' : riverRightLabel;
+  const riverLeftX = MARGIN_X + 2 * CELL;
+  const riverRightX = MARGIN_X + 6 * CELL;
+  const riverCharOffset = CELL / 2;
   const boardGradId = `${gradientPrefix}board-grad-${boardTheme.id}`;
 
   return (
@@ -240,32 +245,33 @@ export function BoardGridSvg({
         />
       ))}
 
-      {/* River Calligraphy */}
+      {/* River Calligraphy: true 180° physical board orientation (楚河 faces Black, 漢界 faces Red) */}
       <g
         lang="en"
         fill={boardTheme.riverTextColor}
         fontFamily='"MasaFont", "Kaiti TC", "STKaiti", "DFKai-SB", "KaiTi", "Noto Serif TC", Georgia, serif'
-        fontSize={54}
+        fontSize={72}
         fontWeight={700}
         style={{ userSelect: 'none', pointerEvents: 'none' }}
       >
         <text
-          x={MARGIN_X + 2 * CELL}
+          x={riverLeftX}
           y={riverMidY}
           textAnchor="middle"
           dominantBaseline="central"
-          letterSpacing="0.35em"
+          transform={`rotate(180 ${riverLeftX} ${riverMidY})`}
         >
-          {flipped ? riverRightLabel : '楚河'}
+          <tspan x={riverLeftX - riverCharOffset}>{leftRiverLabel[0]}</tspan>
+          <tspan x={riverLeftX + riverCharOffset}>{leftRiverLabel[1]}</tspan>
         </text>
         <text
-          x={MARGIN_X + 6 * CELL}
+          x={riverRightX}
           y={riverMidY}
           textAnchor="middle"
           dominantBaseline="central"
-          letterSpacing="0.35em"
         >
-          {flipped ? '楚河' : riverRightLabel}
+          <tspan x={riverRightX - riverCharOffset}>{rightRiverLabel[0]}</tspan>
+          <tspan x={riverRightX + riverCharOffset}>{rightRiverLabel[1]}</tspan>
         </text>
       </g>
 
