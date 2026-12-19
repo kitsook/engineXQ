@@ -166,10 +166,14 @@ export async function createBridgeServer(config: BridgeConfigFile): Promise<Runn
   });
 
   const close = async () => {
+    const closePromise = new Promise<void>((resolve) => wss.close(() => resolve()));
+    for (const client of wss.clients) {
+      client.terminate();
+    }
     const disposals = Array.from(allProcesses).map((p) => p.dispose());
     allProcesses.clear();
     await Promise.all(disposals);
-    await new Promise<void>((resolve) => wss.close(() => resolve()));
+    await closePromise;
   };
 
   return {

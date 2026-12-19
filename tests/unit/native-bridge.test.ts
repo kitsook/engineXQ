@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { WebSocket as NodeWebSocket } from 'ws';
+import { liveAnalyzer } from '@/analysis/liveAnalyzer';
 import { INITIAL_FEN } from '@/core/xiangqi';
 import {
   NativeBridgeClient,
@@ -7,6 +8,7 @@ import {
   type EngineInfo,
   type WebSocketLike,
 } from '@/engines';
+import { acquireEngine } from '@/store/engineStore';
 import { createBridgeServer, type RunningBridgeServer } from '../../server/src/bridgeServer';
 
 const MOCK_UCI_SCRIPT = `
@@ -167,5 +169,88 @@ describe('Optional Local Native Engine Bridge (UCI & UCCI)', () => {
     // Built-in browser engines remain registered
     expect(engineRegistry.has('wukong-js')).toBe(true);
     expect(engineRegistry.has('pikafish-wasm')).toBe(true);
+  });
+
+  it('closes promptly even while a client WebSocket is still connected', async () => {
+    server = await createBridgeServer({
+      host: '127.0.0.1',
+      port: 0,
+      engines: [
+        {
+          id: 'test-native-close',
+          name: 'Mock Pikafish',
+          protocol: 'uci',
+          path: process.execPath,
+          args: ['-e', MOCK_UCI_SCRIPT],
+        },
+      ],
+    });
+
+    await client.connect(server.url, createNodeWsFactory());
+    const engine = engineRegistry.create('test-native-close');
+    await engine.init();
+
+    // Closing the server without disconnecting the client first must not hang
+    const startedAt = Date.now();
+    await server.close();
+    server = null;
+    expect(Date.now() - startedAt).toBeLessThan(2000);
+  });
+
+  it('evicts stale cached engine instances from enginePool and liveAnalyzer when bridge reconnects with updated capabilities', async () => {
+    server = await createBridgeServer({
+      host: '127.0.0.1',
+      port: 0,
+      engines: [
+        {
+          id: 'test-native-reconnect',
+          name: 'Mock Pikafish',
+          protocol: 'uci',
+          path: process.execPath,
+          args: ['-e', MOCK_UCI_SCRIPT],
+          capabilities: { multiPV: true, maxDepth: 30 },
+        },
+      ],
+    });
+
+    await client.connect(server.url, createNodeWsFactory());
+    const firstEngine = await acquireEngine('test-native-reconnect');
+    expect(firstEngine.descriptor.capabilities.maxDepth).toBe(30);
+
+    const firstLines = await liveAnalyzer.analyze(
+      { fen: INITIAL_FEN, engineId: 'test-native-reconnect', multiPV: 1, depth: 8, movetimeMs: 500 },
+      { onLines: () => undefined },
+    );
+    expect(firstLines.length).toBeGreaterThan(0);
+
+    // Restart bridge with updated maxDepth: 64 and reconnect in the same session
+    client.disconnect();
+    await server.close();
+    server = await createBridgeServer({
+      host: '127.0.0.1',
+      port: 0,
+      engines: [
+        {
+          id: 'test-native-reconnect',
+          name: 'Mock Pikafish',
+          protocol: 'uci',
+          path: process.execPath,
+          args: ['-e', MOCK_UCI_SCRIPT],
+          capabilities: { multiPV: true, maxDepth: 64 },
+        },
+      ],
+    });
+
+    await client.connect(server.url, createNodeWsFactory());
+    const refreshedEngine = await acquireEngine('test-native-reconnect');
+    expect(refreshedEngine).not.toBe(firstEngine);
+    expect(refreshedEngine.descriptor.capabilities.maxDepth).toBe(64);
+
+    const refreshedLines = await liveAnalyzer.analyze(
+      { fen: INITIAL_FEN, engineId: 'test-native-reconnect', multiPV: 1, depth: 8, movetimeMs: 500 },
+      { onLines: () => undefined },
+    );
+    expect(refreshedLines.length).toBeGreaterThan(0);
+    await liveAnalyzer.dispose();
   });
 });

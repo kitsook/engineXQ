@@ -489,6 +489,7 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
 }));
 
 engineRegistry.subscribe(() => {
+  liveAnalyzer.evictStaleEngine();
   const curr = useAnalysisStore.getState().engineId;
   if (!engineRegistry.has(curr)) {
     useAnalysisStore.setState({ engineId: 'wukong-js' });

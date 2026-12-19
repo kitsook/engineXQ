@@ -2,6 +2,7 @@ import { parseFen, parseIccsMove, type Square } from '@/core/xiangqi';
 import {
   clampHashForEngine,
   engineRegistry,
+  type EngineDescriptor,
   type EngineInfo,
   type EngineInitProgress,
   type EngineOptions,
@@ -55,22 +56,44 @@ export class LiveAnalyzer {
   private engineId: string | null = null;
   private initPromise: Promise<XiangqiEngine> | null = null;
   private initializingEngineId: string | null = null;
+  private initializingDescriptor: EngineDescriptor | null = null;
   private generation = 0;
+
+  private isEngineCurrent(engine: XiangqiEngine | null, engineId: string): boolean {
+    if (!engine || this.engineId !== engineId) return false;
+    const currentDesc = engineRegistry.getDescriptor(engineId);
+    return currentDesc !== undefined && engine.descriptor === currentDesc;
+  }
+
+  evictStaleEngine(): void {
+    if (this.engine && this.engineId && !this.isEngineCurrent(this.engine, this.engineId)) {
+      const old = this.engine;
+      this.engine = null;
+      this.engineId = null;
+      void old.dispose().catch(() => undefined);
+    }
+  }
 
   private async ensureEngine(
     engineId: string,
     onProgress?: (p: EngineInitProgress) => void,
   ): Promise<XiangqiEngine> {
-    if (this.engine && this.engineId === engineId) {
-      return this.engine;
+    const currentDesc = engineRegistry.getDescriptor(engineId);
+    if (this.isEngineCurrent(this.engine, engineId)) {
+      return this.engine!;
     }
-    if (this.initPromise && this.initializingEngineId === engineId) {
+    if (
+      this.initPromise &&
+      this.initializingEngineId === engineId &&
+      currentDesc !== undefined &&
+      this.initializingDescriptor === currentDesc
+    ) {
       return this.initPromise;
     }
     if (this.initPromise) {
       await this.initPromise.catch(() => undefined);
-      if (this.engine && this.engineId === engineId) {
-        return this.engine;
+      if (this.isEngineCurrent(this.engine, engineId)) {
+        return this.engine!;
       }
     }
     if (this.engine) {
@@ -81,17 +104,21 @@ export class LiveAnalyzer {
     }
     const instance = engineRegistry.create(engineId);
     this.initializingEngineId = engineId;
+    this.initializingDescriptor = instance.descriptor;
     const promise = instance
       .init(onProgress)
       .then(() => {
-        this.engine = instance;
-        this.engineId = engineId;
+        if (engineRegistry.getDescriptor(engineId) === instance.descriptor) {
+          this.engine = instance;
+          this.engineId = engineId;
+        }
         return instance;
       })
       .finally(() => {
         if (this.initPromise === promise) {
           this.initPromise = null;
           this.initializingEngineId = null;
+          this.initializingDescriptor = null;
         }
       });
     this.initPromise = promise;

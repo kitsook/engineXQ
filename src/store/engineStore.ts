@@ -139,11 +139,27 @@ export function shouldAutoTriggerAi(params: AutoTriggerAiParams): boolean {
 const enginePool = new Map<string, XiangqiEngine>();
 let searchGeneration = 0;
 
+export function pruneStalePooledEngines(): void {
+  for (const [id, engine] of enginePool.entries()) {
+    const currentDesc = engineRegistry.getDescriptor(id);
+    if (!currentDesc || engine.descriptor !== currentDesc) {
+      enginePool.delete(id);
+      void engine.dispose().catch(() => undefined);
+    }
+  }
+}
+
 export async function acquireEngine(
   engineId: string,
   onProgress?: (p: EngineInitProgress) => void,
 ): Promise<XiangqiEngine> {
   let instance = enginePool.get(engineId);
+  const currentDesc = engineRegistry.getDescriptor(engineId);
+  if (instance && (!currentDesc || instance.descriptor !== currentDesc)) {
+    enginePool.delete(engineId);
+    void instance.dispose().catch(() => undefined);
+    instance = undefined;
+  }
   if (!instance) {
     instance = engineRegistry.create(engineId);
     enginePool.set(engineId, instance);
@@ -602,9 +618,13 @@ export const useEngineStore = create<EngineStoreState>((set, get) => ({
 }));
 
 engineRegistry.subscribe(() => {
+  pruneStalePooledEngines();
   useEngineStore.getState().refreshEngines();
 });
 
 nativeBridgeClient.subscribeStatus((connected) => {
+  if (!connected) {
+    pruneStalePooledEngines();
+  }
   useEngineStore.setState({ bridgeConnected: connected });
 });

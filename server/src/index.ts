@@ -38,14 +38,25 @@ async function main() {
     }`,
   );
 
-  const shutdown = async () => {
+  let shuttingDown = false;
+  const shutdown = async (signal: NodeJS.Signals) => {
+    if (shuttingDown) {
+      process.exit(signal === 'SIGINT' ? 130 : 143);
+    }
+    shuttingDown = true;
     console.log('\n[EngineXQ Bridge] Shutting down...');
-    await server.close();
-    process.exit(0);
+    const forceExit = setTimeout(() => process.exit(1), 3000);
+    forceExit.unref();
+    try {
+      await server.close();
+    } finally {
+      clearTimeout(forceExit);
+      process.exit(0);
+    }
   };
 
-  process.on('SIGINT', () => void shutdown());
-  process.on('SIGTERM', () => void shutdown());
+  process.on('SIGINT', () => void shutdown('SIGINT'));
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
 }
 
 main().catch((err) => {

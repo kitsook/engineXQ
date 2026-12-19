@@ -135,7 +135,9 @@ export class NativeBridgeClient {
     };
 
     socket.onclose = () => {
-      this.cleanupConnection('Engine bridge disconnected');
+      if (this.ws === socket) {
+        this.cleanupConnection('Engine bridge disconnected');
+      }
     };
 
     // Discover remote native engines and register them dynamically
@@ -167,8 +169,14 @@ export class NativeBridgeClient {
   disconnect(): void {
     const socket = this.ws;
     this.cleanupConnection('Disconnected from engine bridge');
-    if (socket && socket.readyState === WS_OPEN) {
-      socket.close();
+    if (socket) {
+      socket.onopen = null;
+      socket.onmessage = null;
+      socket.onerror = null;
+      socket.onclose = null;
+      if (socket.readyState === WS_OPEN) {
+        socket.close();
+      }
     }
   }
 
