@@ -15,10 +15,10 @@
   "modes": {
     "hvh": "双人对弈",
     "hvm": "人机对弈",
-    "mvm": "机机对弈",
-    "hvhShort": "双人",
-    "hvmShort": "人机",
-    "mvmShort": "机机"
+    "mvm": "电脑对战",
+    "hvhShort": "双人对弈",
+    "hvmShort": "人机对弈",
+    "mvmShort": "电脑对战"
   },
   "difficulty": {
     "beginner": "入门",
