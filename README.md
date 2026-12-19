@@ -1,6 +1,8 @@
 # EngineXQ — Chinese Chess (Xiangqi) Web App
 
-An offline-capable Progressive Web App (PWA) for playing and analyzing Chinese Chess (Xiangqi) on desktop and mobile browsers, with support for adding as a mobile home-screen app shortcut and plugging in native UCI/UCCI engines.
+**EngineXQ** is an offline-capable Progressive Web App (PWA) for playing, studying, and analyzing Chinese Chess (Xiangqi) on desktop and mobile browsers. It supports adding as a mobile home-screen app shortcut, ships with a built-in pure JavaScript engine alongside optional browser Pikafish (WASM + NNUE) and local native UCI/UCCI engine support, and includes live Multi-PV analysis, post-game blunder review, a custom board editor, and a built-in library of 33,000+ practical games, puzzles, and Ming/Qing classical manuals.
+
+**EngineXQ** 是一款支援離線使用的漸進式網頁應用程式（PWA），專為桌面與行動裝置瀏覽器打造的中國象棋對弈、打譜與分析工具。支援將網頁加入手機主畫面作為應用程式捷徑，內建純 JavaScript 棋力引擎並可搭配瀏覽器端 Pikafish（WASM + NNUE）或本機原生 UCI／UCCI 引擎，同時提供即時多路線局面分析、局後失誤複盤、自訂擺盤，以及內建超過三萬局的實戰棋譜與明清古譜庫。
 
 ## Features
 
@@ -32,9 +34,9 @@ Each difficulty preset maps to concrete per-engine search limits defined in [`sr
 - **Randomness (`cp`)**: Applies to **Wukong JS** — adds centipawn evaluation noise at lower tiers so the engine makes more human-like mistakes.
 - **\*Skill Level (`0–20`)**: Only sent to native UCI engines that declare `skillLevel` support (e.g., Fairy-Stockfish). Pikafish 2026 does not expose a `Skill Level` UCI option, so its presets scale strength via depth and time limits.
 - **Custom**: Lets you tune parameters directly (independently for Red and Black in Machine vs Machine mode):
-  - **Wukong JS**: Depth (`1–10`), Max Think Time (`0.2s–5.0s`), Randomness (`0–250 cp`).
-  - **Pikafish (WASM)**: Depth (`1–30`), Max Think Time (`0.2s–10.0s`), Node Limit (`Unlimited`, `1k`–`2M`), Threads (`1–8`), Hash (`16–512 MB`).
-  - **Native UCI / UCCI**: Depth (`1–30`), Max Think Time (`0.2s–10.0s`), plus `Skill Level`, `Node Limit`, `Threads`, and `Hash` according to each engine's declared capabilities.
+  - **Wukong JS**: Depth (`1–10`), Max Think Time (`0.2s–10s`), Randomness (`0–250 cp`).
+  - **Pikafish (WASM)**: Depth (`1–30`), Max Think Time (`0.2s–60s`), Node Limit (`Unlimited`, `1k`–`2M`), Threads (`1–8`), Hash (`16–512 MB`).
+  - **Native UCI / UCCI**: Depth (`1–30`), Max Think Time (`0.2s–60s`), plus `Skill Level`, `Node Limit`, `Threads`, and `Hash` according to each engine's declared capabilities.
 
 ## Scripts
 
