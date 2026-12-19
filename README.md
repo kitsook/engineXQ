@@ -9,7 +9,7 @@
 - **Play Modes**: Human vs Human (local), Human vs Machine (6 difficulty tiers + Custom, smart 2-ply undo), and Machine vs Machine (dual engine/difficulty selectors, play/pause/step, configurable move delay).
 - **Pluggable Engine Architecture**:
   - **Wukong JS** (built-in pure JavaScript Web Worker engine — instant startup, zero binary setup, Multi-PV).
-  - **Pikafish (WASM)** (optional browser WebAssembly + NNUE worker with COOP/COEP multi-thread detection, single-thread fallback, and IndexedDB weight caching — run `node scripts/fetch-pikafish-wasm.mjs` to install assets).
+  - **Pikafish (WASM)** (optional browser WebAssembly + NNUE worker with IndexedDB weight caching and COOP/COEP `SharedArrayBuffer` pthreads enabled via the Vite server / PWA service worker; supports an optional single-thread fallback if `pikafish-st.js`/`pikafish-st.wasm` are supplied manually — `node scripts/fetch-pikafish-wasm.mjs` installs the pthread build only).
   - **Optional Local Native Engine Bridge** (`server/`): Run native UCI/UCCI binaries (Pikafish, Fairy-Stockfish, ElephantEye, or custom engines) over WebSocket. See [`docs/native-engines.md`](./docs/native-engines.md).
 - **Live Analysis & Post-Game Review**: Evaluation bar, Multi-PV candidate lines (1–5), board PV arrows, 1-tap Hint, and batch post-game blunder review with interactive SVG evaluation graph, accuracy %, and inline move badges (`★`, `?!`, `?`, `??`).
 - **Custom Board Setup (Board Editor)**: Piece palette with legal remaining counts, drag-to-move / drag-off-board-to-delete / tap-to-place / erase, presets, FEN import/export, and real-time legality validation.
