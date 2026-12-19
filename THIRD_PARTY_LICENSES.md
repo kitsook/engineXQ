@@ -32,15 +32,30 @@ When built or deployed with optional external engine binaries and weights, the f
 
 - EngineXQ's built-in pure TypeScript JavaScript engine (`src/engines/wukong/`) is inspired by the didactic architecture of Wukong Xiangqi by Maksim Korzh (MIT License, https://github.com/maksimKorzh/wukong-xiangqi).
 
-## 4. CNS11643 Shuowen Jiezi Small Seal Font (`全字庫說文解字`) — Open Government Data License v1.0
+## 4. Xiangqi Brush Bold (derived from Bakudai / `莫大毛筆字體`) — SIL Open Font License 1.1
 
-- **Artifact (subsetted to 12 Xiangqi piece glyphs):**
-  - `src/assets/fonts/shuowen-small-seal.woff2` (derived from `ebas927.ttf` with normalized horizontal metrics for SVG centering)
-- **Provider:** CNS11643 Chinese Standard Interchange Code Full Repertoire (Ministry of Digital Affairs / National Development Council, Taiwan)
-- **Source:** https://www.cns11643.gov.tw/downloadList.jsp?ID=2&ID2=20
-- **License:** Taiwan Open Government Data License, version 1.0 (https://data.gov.tw/license — compatible with CC-BY 4.0; permits commercial use, modification/subsetting, and redistribution with attribution).
+- **Artifact (subsetted to 14 Xiangqi piece glyphs):**
+  - `src/assets/fonts/xiangqi-brush-bold.woff2` (derived from `tw/Bakudai-Bold.ttf` v1.48 with centered glyph bounding boxes for SVG piece alignment and renamed to `Xiangqi Brush` in compliance with OFL 1.1's Reserved Font Name clause; full copyright notice and OFL 1.1 text retained in the font `name` table)
+- **Authors / Upstream:** Max (`max32002`), derived from *Kouzan Brush Font* (`衡山毛筆フォント`) by Japanese calligrapher Aoyagi Kouzan (`青柳衡山`) / Chun yu Yao
+- **Source:** https://github.com/max32002/bakudaifont
+- **License:** SIL Open Font License, Version 1.1 (https://scripts.sil.org/OFL — permits commercial use, modification/subsetting, and bundling/redistribution under OFL 1.1; Reserved Font Name: `Bakudai`, not used by this modified subset).
 
-## 5. Chinese Chess Practical Dataset (CCPD) — CC BY 4.0
+## 5. MasaFont Bold (`正風毛筆字體`) — SIL Open Font License 1.1
+
+- **Artifact (subsetted to 5 Xiangqi river calligraphy glyphs: `楚河漢界汉`):**
+  - `src/assets/fonts/masafont-river-bold.woff2` (derived from `tw/MasaFont-Bold.ttf` v2.1; full copyright notice and OFL 1.1 text retained in the font `name` table)
+- **Authors / Upstream:** Max (`max32002`), derived from *Kouzan Brush Font Gyousho* (`衡山毛筆フォント行書`) by Japanese calligrapher Aoyagi Kouzan (`青柳衡山`) / Chun yu Yao
+- **Source:** https://github.com/max32002/masafont
+- **License:** SIL Open Font License, Version 1.1 (https://scripts.sil.org/OFL — permits commercial use, modification/subsetting, and bundling/redistribution under OFL 1.1; Reserved Font Name: `KouzanBrushFontGyousyo`, not used by this modified subset).
+
+## 6. Huiwen Mincho (`匯文明朝體`) — CC0 1.0 Universal / Public Domain
+
+- **Artifact (subsetted to 14 Xiangqi piece glyphs):**
+  - `src/assets/fonts/huiwen-mincho-xiangqi.woff2` (derived from `匯文明朝體.ttf` v1.00 with centered glyph bounding boxes for SVG piece alignment)
+- **Authors / Source:** Original typeface by Terry Wang (`特里王`); punctuation-improved redistribution via https://github.com/bosswnx/huiwenmincho-improved
+- **License:** CC0 1.0 Universal / Public Domain (https://creativecommons.org/publicdomain/zero/1.0/ — permits unrestricted commercial use, modification/subsetting, and redistribution).
+
+## 7. Chinese Chess Practical Dataset (CCPD) — CC BY 4.0
 
 - **Artifacts (deduplicated & converted to compact UTF-8 JSON packs):**
   - `public/library/catalog.json`
@@ -50,7 +65,7 @@ When built or deployed with optional external engine binaries and weights, the f
 - **License:** Creative Commons Attribution 4.0 International (CC BY 4.0) — https://creativecommons.org/licenses/by/4.0/
 - **Changes Made:** Decoded Big5 PGN files to UTF-8, validated moves against Xiangqi rules via `scripts/build-ccpd-library.ts`, removed exact and move-level duplicates (merging metadata), and sharded into lazy-loaded compact ICCS JSON packs by category and ECCO classification.
 
-## 6. Ming & Qing Classical Xiangqi Manuals (`public/library/classical/`) — Public Domain / MIT Source Archive
+## 8. Ming & Qing Classical Xiangqi Manuals (`public/library/classical/`) — Public Domain / MIT Source Archive
 
 - **Artifacts (deduplicated & converted to compact UTF-8 JSON packs with variation trees):**
   - `public/library/classical/*.json` (1,714 unique validated positions & games across 13 Ming/Qing treatises: *《適情雅趣》*, *《橘中秘》*, *《梅花譜》*, *《反梅花譜》*, *《百局象棋譜》*, *《竹香齋象戲譜》*, *《心武殘編》*, *《自出洞來無敵手》*, *《金鵬十八變》*, *《梅花泉》*, *《淵深海闊》*, *《象局匯存》*, *《爛柯神機》*)
@@ -58,7 +73,7 @@ When built or deployed with optional external engine binaries and weights, the f
 - **XQF Archive Source:** `zfdang/chinese-chess-fish-android` (https://github.com/zfdang/chinese-chess-fish-android), MIT License (`Copyright (c) 2024 Zhengfa Dang`)
 - **Changes Made:** Parsed via EngineXQ's clean-room MIT TypeScript XQF parser (`scripts/lib/xqfParser.ts`), stripped all modern commentary/annotations, excluded 20th-century/modern books, validated all starting FENs and variation branches against Xiangqi rules via `scripts/build-classical-library.ts`, and exported as compact ICCS JSON packs.
 
-## 7. Core Open-Source Libraries
+## 9. Core Open-Source Libraries
 
 - **React / React DOM** — MIT
 - **Zustand** — MIT

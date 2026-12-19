@@ -20,6 +20,7 @@ export interface PieceTheme {
   blackText: string;
   blackRing: string;
   hasDoubleRing: boolean;
+  surfaceTexture?: 'wood' | 'stone';
   labels: Record<Side, Record<PieceType, string>>;
 }
 
@@ -28,30 +29,25 @@ const TRADITIONAL_LABELS: Record<Side, Record<PieceType, string>> = {
   black: { k: '將', a: '士', b: '象', n: '馬', r: '車', c: '砲', p: '卒' },
 };
 
-/**
- * Historical Small Seal script (小篆) labels from Shuowen Jiezi (說文解字).
- * Uses classical 馬 / 車 / 炮 / 包 forms authentic to ancient seal-script sets.
- */
-const SEAL_LABELS: Record<Side, Record<PieceType, string>> = {
-  red: { k: '帥', a: '仕', b: '相', n: '馬', r: '車', c: '炮', p: '兵' },
-  black: { k: '將', a: '士', b: '象', n: '馬', r: '車', c: '包', p: '卒' },
-};
-
 export const PIECE_THEMES: Record<PieceThemeId, PieceTheme> = {
   'traditional-carved': {
     id: 'traditional-carved',
     nameKey: 'themes.piece.traditionalCarved',
     renderMode: 'text',
-    fontFamily: '"Kaiti TC", "STKaiti", "DFKai-SB", "KaiTi", "Noto Serif TC", Georgia, serif',
-    discFill: '#f7e5c0',
-    discHighlight: '#fff6df',
-    discBorder: '#9c713b',
-    discShadow: 'rgba(38, 22, 8, 0.45)',
+    fontFamily: '"Xiangqi Brush", "Kaiti TC", "STKaiti", "DFKai-SB", "KaiTi", "Noto Serif TC", Georgia, serif',
+    fontWeight: 700,
+    fontSizeScale: 1.18,
+    textYScale: 0,
+    discFill: '#f5e8c6',
+    discHighlight: '#fffffa',
+    discBorder: '#694119',
+    discShadow: 'rgba(38, 22, 8, 0.55)',
     redText: '#b91c1c',
     redRing: '#b91c1c',
     blackText: '#1c1917',
     blackRing: '#292524',
     hasDoubleRing: true,
+    surfaceTexture: 'wood',
     labels: TRADITIONAL_LABELS,
   },
   'simplified-modern': {
@@ -74,11 +70,11 @@ export const PIECE_THEMES: Record<PieceThemeId, PieceTheme> = {
     id: 'ink-seal',
     nameKey: 'themes.piece.inkSeal',
     renderMode: 'text',
-    fontFamily: '"Shuowen Small Seal", "Songti TC", "STSong", "Noto Serif TC", "SimSun", serif',
+    fontFamily: '"Huiwen Mincho", "Songti TC", "STSong", "Noto Serif TC", "SimSun", serif',
     fontWeight: 400,
     fontSizeScale: 1.08,
     textYScale: 0,
-    textStrokeScale: 0.024,
+    textStrokeScale: 0.012,
     discFill: '#f3ead8',
     discHighlight: '#fbf6ec',
     discBorder: '#57534e',
@@ -88,7 +84,8 @@ export const PIECE_THEMES: Record<PieceThemeId, PieceTheme> = {
     blackText: '#1c1917',
     blackRing: '#1c1917',
     hasDoubleRing: true,
-    labels: SEAL_LABELS,
+    surfaceTexture: 'stone',
+    labels: TRADITIONAL_LABELS,
   },
   symbolic: {
     id: 'symbolic',

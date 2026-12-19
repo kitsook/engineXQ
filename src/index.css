@@ -1,8 +1,24 @@
 @import 'tailwindcss';
 
 @font-face {
-  font-family: 'Shuowen Small Seal';
-  src: url('./assets/fonts/shuowen-small-seal.woff2') format('woff2');
+  font-family: 'Xiangqi Brush';
+  src: url('./assets/fonts/xiangqi-brush-bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'MasaFont';
+  src: url('./assets/fonts/masafont-river-bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Huiwen Mincho';
+  src: url('./assets/fonts/huiwen-mincho-xiangqi.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;

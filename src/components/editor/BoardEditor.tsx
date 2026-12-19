@@ -356,7 +356,13 @@ export function BoardEditor({ initialFen, onStartFromFen, onClose }: BoardEditor
                 const pt = squareToPoint(sq, flipped);
                 return (
                   <g key={`ed-p-${sq}`}>
-                    <Piece piece={piece} cx={pt.x} cy={pt.y} theme={pieceTheme} />
+                    <Piece
+                      piece={piece}
+                      cx={pt.x}
+                      cy={pt.y}
+                      theme={pieceTheme}
+                      idPrefix="editor-"
+                    />
                     {invalidSquares.has(sq) && (
                       <circle
                         cx={pt.x}
@@ -380,6 +386,7 @@ export function BoardEditor({ initialFen, onStartFromFen, onClose }: BoardEditor
                   cy={drag.isTouch ? drag.currY - 34 : drag.currY}
                   theme={pieceTheme}
                   isDragging
+                  idPrefix="editor-"
                 />
               )}
             </svg>

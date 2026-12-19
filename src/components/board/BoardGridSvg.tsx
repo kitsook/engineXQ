@@ -2,6 +2,7 @@ import { BOARD_FILES, BOARD_RANKS } from '@/core/xiangqi';
 import type { NotationFormat } from '@/store/uiStore';
 import type { BoardTheme } from '@/themes/boardThemes';
 import type { PieceTheme } from '@/themes/pieceThemes';
+import { PieceThemeDefs } from './Piece';
 import {
   BOARD_SVG_HEIGHT,
   BOARD_SVG_WIDTH,
@@ -118,7 +119,6 @@ export function BoardGridSvg({
 
   const riverRightLabel = useSimplifiedRiver ? '汉界' : '漢界';
   const boardGradId = `${gradientPrefix}board-grad-${boardTheme.id}`;
-  const pieceGradId = `piece-grad-${pieceTheme.id}`;
 
   return (
     <>
@@ -127,10 +127,7 @@ export function BoardGridSvg({
           <stop offset="0%" stopColor={boardTheme.boardBg} />
           <stop offset="100%" stopColor={boardTheme.boardBgAccent} />
         </radialGradient>
-        <radialGradient id={pieceGradId} cx="35%" cy="28%" r="72%">
-          <stop offset="0%" stopColor={pieceTheme.discHighlight} />
-          <stop offset="100%" stopColor={pieceTheme.discFill} />
-        </radialGradient>
+        <PieceThemeDefs theme={pieceTheme} idPrefix={gradientPrefix} />
       </defs>
 
       {/* Board inner surface */}
@@ -247,9 +244,9 @@ export function BoardGridSvg({
       <g
         lang="en"
         fill={boardTheme.riverTextColor}
-        fontFamily='"Kaiti TC", "STKaiti", "DFKai-SB", "KaiTi", "Noto Serif TC", Georgia, serif'
-        fontSize={46}
-        fontWeight={600}
+        fontFamily='"MasaFont", "Kaiti TC", "STKaiti", "DFKai-SB", "KaiTi", "Noto Serif TC", Georgia, serif'
+        fontSize={54}
+        fontWeight={700}
         style={{ userSelect: 'none', pointerEvents: 'none' }}
       >
         <text

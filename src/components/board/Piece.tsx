@@ -11,6 +11,7 @@ interface PieceProps {
   isDragging?: boolean;
   isInCheck?: boolean;
   radius?: number;
+  idPrefix?: string;
 }
 
 function SymbolicGlyph({ type, color }: { type: PieceType; color: string }) {
@@ -68,6 +69,237 @@ function SymbolicGlyph({ type, color }: { type: PieceType; color: string }) {
   }
 }
 
+const WOOD_GRAIN_ANGLES: Record<PieceType, number> = {
+  k: -12,
+  a: 16,
+  b: -24,
+  n: 8,
+  r: -6,
+  c: 21,
+  p: -17,
+};
+
+const STONE_VEIN_ANGLES: Record<PieceType, number> = {
+  k: 18,
+  a: -42,
+  b: 64,
+  n: -15,
+  r: 112,
+  c: -78,
+  p: 39,
+};
+
+export function PieceThemeDefs({
+  theme,
+  idPrefix = '',
+}: {
+  theme: PieceTheme;
+  idPrefix?: string;
+}) {
+  const gradId = `${idPrefix}piece-grad-${theme.id}`;
+  const rimGradId = `${idPrefix}piece-rim-${theme.id}`;
+  const textureId = `${idPrefix}piece-texture-${theme.id}`;
+
+  if (!theme.surfaceTexture) {
+    return (
+      <radialGradient id={gradId} cx="35%" cy="28%" r="72%">
+        <stop offset="0%" stopColor={theme.discHighlight} />
+        <stop offset="100%" stopColor={theme.discFill} />
+      </radialGradient>
+    );
+  }
+
+  if (theme.surfaceTexture === 'stone') {
+    return (
+      <>
+        {/* Honed marble / seal-stone radial lighting */}
+        <radialGradient id={gradId} cx="33%" cy="26%" r="75%">
+          <stop offset="0%" stopColor="#fdfbf7" />
+          <stop offset="46%" stopColor="#efeae0" />
+          <stop offset="82%" stopColor="#dbd4c6" />
+          <stop offset="100%" stopColor="#bdb5a6" />
+        </radialGradient>
+
+        {/* Chiseled stone bevel rim */}
+        <linearGradient id={rimGradId} x1="15%" y1="10%" x2="85%" y2="90%">
+          <stop offset="0%" stopColor="#8d877e" />
+          <stop offset="46%" stopColor="#57534e" />
+          <stop offset="100%" stopColor="#2f2c29" />
+        </linearGradient>
+
+        {/* Pure-SVG veined marble & mineral speckle overlay */}
+        <pattern
+          id={textureId}
+          width="1"
+          height="1"
+          patternContentUnits="objectBoundingBox"
+          viewBox="0 0 100 100"
+        >
+          {/* Soft mineral cloud washes */}
+          <path
+            d="M-6,18 C18,6 42,28 68,14 C84,6 96,12 106,8 L106,36 C86,44 64,28 40,40 C18,50 4,36 -6,42 Z"
+            fill="#6b655c"
+            opacity="0.065"
+          />
+          <path
+            d="M-6,62 C22,52 46,74 74,60 C88,53 96,60 106,56 L106,84 C84,92 58,76 34,88 C14,96 2,82 -6,86 Z"
+            fill="#7d715c"
+            opacity="0.06"
+          />
+          <ellipse cx="70" cy="36" rx="26" ry="14" transform="rotate(-18 70 36)" fill="#57534e" opacity="0.045" />
+          <ellipse cx="28" cy="74" rx="24" ry="12" transform="rotate(14 28 74)" fill="#8c7d65" opacity="0.045" />
+
+          {/* Branching marble veins + companion calcite highlights */}
+          <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+            {/* Primary diagonal mineral vein */}
+            <path
+              d="M-4,28 C12,24 22,34 36,30 C48,26 56,18 70,22 C82,25 90,14 104,16"
+              stroke="#57534e"
+              strokeWidth="1.5"
+              opacity="0.14"
+            />
+            <path
+              d="M-4,29.3 C12,25.3 22,35.3 36,31.3 C48,27.3 56,19.3 70,23.3 C82,26.3 90,15.3 104,17.3"
+              stroke="#ffffff"
+              strokeWidth="0.95"
+              opacity="0.34"
+            />
+            {/* Secondary fork off primary vein */}
+            <path
+              d="M36,30 C44,36 52,44 64,46 C76,48 86,42 102,48"
+              stroke="#44403c"
+              strokeWidth="0.85"
+              opacity="0.16"
+            />
+            <path
+              d="M36,31.1 C44,37.1 52,45.1 64,47.1 C76,49.1 86,43.1 102,49.1"
+              stroke="#ffffff"
+              strokeWidth="0.65"
+              opacity="0.28"
+            />
+
+            {/* Lower cross-vein */}
+            <path
+              d="M-4,74 C16,78 28,66 44,70 C58,74 68,84 84,78 C92,75 98,70 104,72"
+              stroke="#57534e"
+              strokeWidth="1.35"
+              opacity="0.14"
+            />
+            <path
+              d="M-4,75.2 C16,79.2 28,67.2 44,71.2 C58,75.2 68,85.2 84,79.2 C92,76.2 98,71.2 104,73.2"
+              stroke="#ffffff"
+              strokeWidth="0.85"
+              opacity="0.32"
+            />
+            {/* Delicate hairline mineral fracture */}
+            <path
+              d="M44,70 C50,62 58,58 68,59 C76,60 82,54 90,56"
+              stroke="#44403c"
+              strokeWidth="0.7"
+              opacity="0.15"
+            />
+            <path
+              d="M14,48 C22,52 30,49 38,54 C46,58 50,55 56,58"
+              stroke="#6b6358"
+              strokeWidth="0.75"
+              opacity="0.13"
+            />
+            <path
+              d="M14,49 C22,53 30,50 38,55 C46,59 50,56 56,59"
+              stroke="#ffffff"
+              strokeWidth="0.6"
+              opacity="0.26"
+            />
+          </g>
+
+          {/* Fine mineral grain & mica speckles */}
+          <g>
+            <circle cx="19" cy="18" r="0.75" fill="#44403c" opacity="0.16" />
+            <circle cx="48" cy="15" r="0.55" fill="#57534e" opacity="0.15" />
+            <circle cx="79" cy="29" r="0.8" fill="#44403c" opacity="0.14" />
+            <circle cx="24" cy="43" r="0.65" fill="#6b6358" opacity="0.16" />
+            <circle cx="62" cy="39" r="0.55" fill="#ffffff" opacity="0.34" />
+            <circle cx="84" cy="59" r="0.7" fill="#44403c" opacity="0.15" />
+            <circle cx="34" cy="61" r="0.6" fill="#ffffff" opacity="0.32" />
+            <circle cx="17" cy="83" r="0.75" fill="#57534e" opacity="0.15" />
+            <circle cx="66" cy="84" r="0.65" fill="#44403c" opacity="0.16" />
+            <circle cx="53" cy="74" r="0.55" fill="#ffffff" opacity="0.3" />
+          </g>
+        </pattern>
+      </>
+    );
+  }
+
+  return (
+    <>
+      {/* Turned pale-maple / boxwood radial lighting */}
+      <radialGradient id={gradId} cx="34%" cy="26%" r="74%">
+        <stop offset="0%" stopColor="#fffffa" />
+        <stop offset="50%" stopColor="#fdf6e4" />
+        <stop offset="84%" stopColor="#f5e8c6" />
+        <stop offset="100%" stopColor="#e2cc98" />
+      </radialGradient>
+
+      {/* Directional dark-walnut bevel rim for strong Classic Wood contrast */}
+      <linearGradient id={rimGradId} x1="15%" y1="10%" x2="85%" y2="90%">
+        <stop offset="0%" stopColor="#996632" />
+        <stop offset="45%" stopColor="#694119" />
+        <stop offset="100%" stopColor="#3c2209" />
+      </linearGradient>
+
+      {/* Subtle pure-SVG boxwood grain overlay */}
+      <pattern
+        id={textureId}
+        width="1"
+        height="1"
+        patternContentUnits="objectBoundingBox"
+        viewBox="0 0 100 100"
+      >
+        {/* Soft growth-ring tonal bands */}
+        <path
+          d="M-6,14 C24,9 58,20 106,12 L106,24 C58,31 24,20 -6,26 Z"
+          fill="#925814"
+          opacity="0.056"
+        />
+        <path
+          d="M-6,46 C28,40 62,53 106,45 L106,59 C62,67 28,53 -6,60 Z"
+          fill="#854d0e"
+          opacity="0.064"
+        />
+        <path
+          d="M-6,76 C26,71 64,82 106,74 L106,87 C64,94 26,83 -6,89 Z"
+          fill="#925814"
+          opacity="0.056"
+        />
+
+        {/* Organic fine wood fibers */}
+        <g fill="none" strokeLinecap="round">
+          <path d="M-4,8 C22,4 56,14 104,7" stroke="#7c4a15" strokeWidth="0.9" opacity="0.135" />
+          <path d="M-4,17 C26,12 58,22 104,15" stroke="#6f3f10" strokeWidth="1.25" opacity="0.135" />
+          <path d="M-4,23 C30,19 60,28 104,22" stroke="#fffbf0" strokeWidth="0.85" opacity="0.28" />
+          <path d="M-4,31 C24,27 64,37 104,30" stroke="#7c4a15" strokeWidth="0.85" opacity="0.12" />
+          <path d="M-4,39 C28,33 60,45 104,38" stroke="#6b3d10" strokeWidth="1.35" opacity="0.135" />
+          <path d="M-4,44 C32,39 62,49 104,43" stroke="#fffbf0" strokeWidth="0.8" opacity="0.26" />
+          <path d="M-4,52 C22,47 58,59 104,51" stroke="#7c4a15" strokeWidth="1.15" opacity="0.135" />
+          <path d="M-4,61 C28,56 64,67 104,60" stroke="#6b3d10" strokeWidth="0.9" opacity="0.13" />
+          <path d="M-4,67 C26,63 62,72 104,66" stroke="#fffbf0" strokeWidth="0.9" opacity="0.26" />
+          <path d="M-4,74 C30,69 60,80 104,73" stroke="#7c4a15" strokeWidth="1.3" opacity="0.135" />
+          <path d="M-4,84 C24,79 62,89 104,82" stroke="#6f3f10" strokeWidth="1.0" opacity="0.135" />
+          <path d="M-4,92 C28,88 58,97 104,91" stroke="#7c4a15" strokeWidth="0.85" opacity="0.12" />
+
+          {/* Subtle hardwood pore flecks aligned with fibers */}
+          <path d="M18,21 Q23,20 28,21.5" stroke="#66390d" strokeWidth="0.95" opacity="0.155" />
+          <path d="M64,28 Q70,29.5 76,28.5" stroke="#66390d" strokeWidth="0.85" opacity="0.15" />
+          <path d="M32,48 Q39,47 45,48.5" stroke="#66390d" strokeWidth="0.95" opacity="0.155" />
+          <path d="M72,56 Q78,57 84,56" stroke="#66390d" strokeWidth="0.85" opacity="0.15" />
+          <path d="M22,71 Q28,70 35,71.5" stroke="#66390d" strokeWidth="0.9" opacity="0.155" />
+          <path d="M56,80 Q63,81 69,79.5" stroke="#66390d" strokeWidth="0.95" opacity="0.15" />
+        </g>
+      </pattern>
+    </>
+  );
+}
+
 export function Piece({
   piece,
   cx,
@@ -77,6 +309,7 @@ export function Piece({
   isDragging = false,
   isInCheck = false,
   radius = PIECE_RADIUS,
+  idPrefix = '',
 }: PieceProps) {
   const isRed = piece.side === 'red';
   const inkColor = isRed ? theme.redText : theme.blackText;
@@ -84,8 +317,14 @@ export function Piece({
   const label = theme.labels[piece.side][piece.type];
 
   const scale = isDragging ? 1.12 : isSelected ? 1.05 : 1;
-  const shadowOffsetY = isDragging ? 9 : isSelected ? 5 : 3;
-  const shadowBlurOpacity = isDragging ? 0.45 : 0.32;
+  const shadowOffsetY = isDragging ? 9 : isSelected ? 5 : 3.5;
+  const shadowBlurOpacity = isDragging ? 0.48 : isSelected ? 0.36 : theme.surfaceTexture === 'wood' ? 0.42 : 0.32;
+  const hasSurfaceTexture = Boolean(theme.surfaceTexture);
+  const textureAngle =
+    theme.surfaceTexture === 'stone'
+      ? STONE_VEIN_ANGLES[piece.type] + (piece.side === 'black' ? 53 : -29)
+      : WOOD_GRAIN_ANGLES[piece.type] + (piece.side === 'black' ? 11 : -7);
+  const incisedHighlight = theme.surfaceTexture === 'stone' ? '#ffffff' : '#fff8e6';
 
   return (
     <g
@@ -135,7 +374,7 @@ export function Piece({
         cx={0}
         cy={0}
         r={radius}
-        fill={theme.discBorder}
+        fill={hasSurfaceTexture ? `url(#${idPrefix}piece-rim-${theme.id})` : theme.discBorder}
       />
 
       {/* Main disc face */}
@@ -143,8 +382,56 @@ export function Piece({
         cx={0}
         cy={-1.2}
         r={radius - 2.4}
-        fill={`url(#piece-grad-${theme.id})`}
+        fill={`url(#${idPrefix}piece-grad-${theme.id})`}
       />
+
+      {/* Procedural wood grain / marble stone overlay + bevel highlight */}
+      {hasSurfaceTexture && (
+        <>
+          <circle
+            cx={0}
+            cy={-1.2}
+            r={radius - 2.4}
+            transform={`rotate(${textureAngle}, 0, -1.2)`}
+            fill={`url(#${idPrefix}piece-texture-${theme.id})`}
+          />
+          <circle
+            cx={0}
+            cy={-1.2}
+            r={radius - 3.1}
+            fill="none"
+            stroke={incisedHighlight}
+            strokeWidth={1.1}
+            opacity={theme.surfaceTexture === 'stone' ? 0.42 : 0.34}
+          />
+        </>
+      )}
+
+      {/* Incised carved-ring light catch */}
+      {hasSurfaceTexture && (
+        <>
+          <circle
+            cx={0}
+            cy={-0.1}
+            r={radius - 6.5}
+            fill="none"
+            stroke={incisedHighlight}
+            strokeWidth={theme.hasDoubleRing ? 2.2 : 2.6}
+            opacity={0.42}
+          />
+          {theme.hasDoubleRing && (
+            <circle
+              cx={0}
+              cy={-0.2}
+              r={radius - 10.5}
+              fill="none"
+              stroke={incisedHighlight}
+              strokeWidth={1.1}
+              opacity={0.35}
+            />
+          )}
+        </>
+      )}
 
       {/* Outer decorative ring */}
       <circle
@@ -175,23 +462,43 @@ export function Piece({
           <SymbolicGlyph type={piece.type} color={inkColor} />
         </g>
       ) : (
-        <text
-          x={0}
-          y={-1 + radius * (theme.textYScale ?? 0.055)}
-          lang="en"
-          textAnchor="middle"
-          dominantBaseline="central"
-          fill={inkColor}
-          stroke={theme.textStrokeScale ? inkColor : undefined}
-          strokeWidth={theme.textStrokeScale ? radius * theme.textStrokeScale : undefined}
-          strokeLinejoin={theme.textStrokeScale ? 'round' : undefined}
-          fontFamily={theme.fontFamily}
-          fontSize={radius * (theme.fontSizeScale ?? 1.12)}
-          fontWeight={theme.fontWeight ?? 700}
-          style={{ userSelect: 'none' }}
-        >
-          {label}
-        </text>
+        <>
+          {hasSurfaceTexture && (
+            <text
+              x={0}
+              y={-0.1 + radius * (theme.textYScale ?? 0.055)}
+              lang="en"
+              aria-hidden="true"
+              textAnchor="middle"
+              dominantBaseline="central"
+              fill={incisedHighlight}
+              opacity={0.45}
+              fontFamily={theme.fontFamily}
+              fontSize={radius * (theme.fontSizeScale ?? 1.12)}
+              fontWeight={theme.fontWeight ?? 700}
+              style={{ userSelect: 'none' }}
+            >
+              {label}
+            </text>
+          )}
+          <text
+            x={0}
+            y={-1 + radius * (theme.textYScale ?? 0.055)}
+            lang="en"
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill={inkColor}
+            stroke={theme.textStrokeScale ? inkColor : undefined}
+            strokeWidth={theme.textStrokeScale ? radius * theme.textStrokeScale : undefined}
+            strokeLinejoin={theme.textStrokeScale ? 'round' : undefined}
+            fontFamily={theme.fontFamily}
+            fontSize={radius * (theme.fontSizeScale ?? 1.12)}
+            fontWeight={theme.fontWeight ?? 700}
+            style={{ userSelect: 'none' }}
+          >
+            {label}
+          </text>
+        </>
       )}
     </g>
   );
@@ -201,10 +508,7 @@ export function PiecePreview({ theme }: { theme: PieceTheme }) {
   return (
     <svg viewBox="0 0 110 56" className="h-9 w-[72px] shrink-0" aria-hidden="true">
       <defs>
-        <radialGradient id={`piece-grad-${theme.id}`} cx="35%" cy="30%" r="70%">
-          <stop offset="0%" stopColor={theme.discHighlight} />
-          <stop offset="100%" stopColor={theme.discFill} />
-        </radialGradient>
+        <PieceThemeDefs theme={theme} idPrefix="preview-" />
       </defs>
       <Piece
         piece={{ side: 'red', type: 'k' }}
@@ -212,6 +516,7 @@ export function PiecePreview({ theme }: { theme: PieceTheme }) {
         cy={28}
         theme={theme}
         radius={23}
+        idPrefix="preview-"
       />
       <Piece
         piece={{ side: 'black', type: 'n' }}
@@ -219,6 +524,7 @@ export function PiecePreview({ theme }: { theme: PieceTheme }) {
         cy={28}
         theme={theme}
         radius={23}
+        idPrefix="preview-"
       />
     </svg>
   );
