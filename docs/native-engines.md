@@ -33,10 +33,12 @@ Example `server/engines.json`:
       },
       "capabilities": {
         "multiPV": true,
-        "skillLevel": true,
-        "eloLimit": true,
+        "skillLevel": false,
+        "eloLimit": false,
         "threads": true,
-        "hash": true
+        "hash": true,
+        "nodesLimit": true,
+        "maxDepth": 64
       }
     },
     {
@@ -51,7 +53,9 @@ Example `server/engines.json`:
         "skillLevel": false,
         "eloLimit": false,
         "threads": false,
-        "hash": true
+        "hash": true,
+        "nodesLimit": false,
+        "maxDepth": 30
       }
     }
   ]

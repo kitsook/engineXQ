@@ -16,10 +16,12 @@
       },
       "capabilities": {
         "multiPV": true,
-        "skillLevel": true,
-        "eloLimit": true,
+        "skillLevel": false,
+        "eloLimit": false,
         "threads": true,
-        "hash": true
+        "hash": true,
+        "nodesLimit": true,
+        "maxDepth": 64
       }
     },
     {
@@ -38,9 +40,11 @@
       "capabilities": {
         "multiPV": true,
         "skillLevel": true,
-        "eloLimit": true,
+        "eloLimit": false,
         "threads": true,
-        "hash": true
+        "hash": true,
+        "nodesLimit": true,
+        "maxDepth": 30
       }
     },
     {
@@ -57,7 +61,9 @@
         "skillLevel": false,
         "eloLimit": false,
         "threads": false,
-        "hash": true
+        "hash": true,
+        "nodesLimit": false,
+        "maxDepth": 30
       }
     }
   ]
