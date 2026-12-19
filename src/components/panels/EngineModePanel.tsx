@@ -3,9 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { soundManager } from '@/core/audio/soundEffects';
 import {
   DIFFICULTY_LIST,
+  findNearestHashIndex,
   findNearestThinkTimeIndex,
+  formatHashLabel,
   formatThinkTimeLabel,
   getCustomThinkTimeSteps,
+  getHashStepsForEngine,
   type CustomDifficultyConfig,
   type DifficultyPresetId,
   type EngineDescriptor,
@@ -24,7 +27,6 @@ const NODE_LIMIT_OPTIONS = [
   { value: 500_000, label: '500k' },
   { value: 2_000_000, label: '2M' },
 ] as const;
-const HASH_OPTIONS = [16, 32, 64, 128, 256, 512] as const;
 
 export function EngineModePanel() {
   const { t } = useTranslation();
@@ -78,6 +80,9 @@ export function EngineModePanel() {
     const maxTimeMs = timeSteps[timeSteps.length - 1] ?? 10000;
     const displayTimeMs = Math.max(200, Math.min(cfg.movetimeMs, maxTimeMs));
     const timeStepIdx = findNearestThinkTimeIndex(timeSteps, displayTimeMs);
+    const hashSteps = getHashStepsForEngine(engineId, desc?.transport);
+    const displayHashMb =
+      hashSteps[findNearestHashIndex(hashSteps, cfg.hashMb)] ?? hashSteps[0] ?? 32;
     const sideLabel = t(side === 'red' ? 'sides.red' : 'sides.black');
 
     return (
@@ -219,15 +224,15 @@ export function EngineModePanel() {
                 </span>
                 <select
                   aria-label={`${sideLabel} ${t('engines.hashShort')}`}
-                  value={cfg.hashMb}
+                  value={displayHashMb}
                   onChange={(e) =>
                     setSideCustomDifficulty(side, { hashMb: Number(e.target.value) })
                   }
                   className="rounded border border-stone-700 bg-stone-950 px-1.5 py-1 text-[11px] text-stone-100 focus:border-amber-500 focus:outline-none"
                 >
-                  {HASH_OPTIONS.map((mb) => (
+                  {hashSteps.map((mb) => (
                     <option key={mb} value={mb}>
-                      {mb}M
+                      {formatHashLabel(mb, true)}
                     </option>
                   ))}
                 </select>

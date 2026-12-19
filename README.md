@@ -35,8 +35,8 @@ Each difficulty preset maps to concrete per-engine search limits defined in [`sr
 - **\*Skill Level (`0–20`)**: Only sent to native UCI engines that declare `skillLevel` support (e.g., Fairy-Stockfish). Pikafish 2026 does not expose a `Skill Level` UCI option, so its presets scale strength via depth and time limits.
 - **Custom**: Lets you tune parameters directly (independently for Red and Black in Machine vs Machine mode):
   - **Wukong JS**: Depth (`1–10`), Max Think Time (`0.2s–10s`), Randomness (`0–250 cp`).
-  - **Pikafish (WASM)**: Depth (`1–30`), Max Think Time (`0.2s–60s`), Node Limit (`Unlimited`, `1k`–`2M`), Threads (`1–8`), Hash (`16–512 MB`).
-  - **Native UCI / UCCI**: Depth (`1–30`), Max Think Time (`0.2s–60s`), plus `Skill Level`, `Node Limit`, `Threads`, and `Hash` according to each engine's declared capabilities.
+  - **Pikafish (WASM)**: Depth (`1–30`), Max Think Time (`0.2s–60s`), Node Limit (`Unlimited`, `1k`–`2M`), Threads (`1–8`), Hash (`16–512 MB`, capped to stay safely within the 1 GB WASM heap; defaults to `128 MB` on desktop and `16–32 MB` on mobile/low-memory devices).
+  - **Native UCI / UCCI**: Depth (`1–30`), Max Think Time (`0.2s–60s`), plus `Skill Level`, `Node Limit`, `Threads`, and `Hash` (`16 MB–4 GB`) according to each engine's declared capabilities.
 
 ## Scripts
 

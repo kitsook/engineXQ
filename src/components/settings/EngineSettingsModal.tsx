@@ -10,6 +10,13 @@ import {
   X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import {
+  NATIVE_HASH_STEPS_MB,
+  PIKAFISH_WASM_MAX_HASH_MB,
+  WASM_HASH_STEPS_MB,
+  findNearestHashIndex,
+  formatHashLabel,
+} from '@/engines';
 import { useEngineStore } from '@/store/engineStore';
 
 interface EngineSettingsModalProps {
@@ -54,6 +61,14 @@ export function EngineSettingsModal({ open, onClose }: EngineSettingsModalProps)
     typeof window !== 'undefined' && Boolean(window.crossOriginIsolated);
 
   const nativeCount = availableEngines.filter((e) => e.transport === 'websocket').length;
+  const hasNativeEngines = bridgeConnected && nativeCount > 0;
+  const hashSteps =
+    hasNativeEngines || redCustomDifficulty.hashMb > PIKAFISH_WASM_MAX_HASH_MB
+      ? NATIVE_HASH_STEPS_MB
+      : WASM_HASH_STEPS_MB;
+  const hashStepIdx = findNearestHashIndex(hashSteps, redCustomDifficulty.hashMb);
+  const displayHashMb = hashSteps[hashStepIdx] ?? redCustomDifficulty.hashMb;
+  const exceedsWasmCap = displayHashMb > PIKAFISH_WASM_MAX_HASH_MB;
 
   return (
     <div
@@ -192,17 +207,28 @@ export function EngineSettingsModal({ open, onClose }: EngineSettingsModalProps)
               <label className="flex flex-col gap-1 text-stone-300">
                 <span>
                   {t('engineSettings.hashSize')}:{' '}
-                  <strong className="text-amber-300">{redCustomDifficulty.hashMb} MB</strong>
+                  <strong className="text-amber-300">{formatHashLabel(displayHashMb)}</strong>
                 </span>
                 <input
                   type="range"
-                  min={16}
-                  max={512}
-                  step={16}
-                  value={redCustomDifficulty.hashMb}
-                  onChange={(e) => setGlobalPerformance({ hashMb: Number(e.target.value) })}
+                  min={0}
+                  max={hashSteps.length - 1}
+                  step={1}
+                  aria-valuetext={formatHashLabel(displayHashMb)}
+                  value={hashStepIdx}
+                  onChange={(e) => {
+                    const nextMb = hashSteps[Number(e.target.value)] ?? 32;
+                    setGlobalPerformance({ hashMb: nextMb });
+                  }}
                   className="accent-amber-500"
                 />
+                <span className="text-[10px] leading-snug text-stone-400">
+                  {exceedsWasmCap
+                    ? t('engineSettings.wasmHashClampedNote', {
+                        size: formatHashLabel(displayHashMb),
+                      })
+                    : t('engineSettings.wasmHashHint')}
+                </span>
               </label>
             </div>
           </section>

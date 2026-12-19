@@ -3,6 +3,7 @@ import type {
   DifficultyPresetId,
   EngineCapabilities,
   EngineOptions,
+  EngineTransport,
   SearchRequest,
 } from './types';
 
@@ -100,6 +101,66 @@ export const DIFFICULTY_LIST: DifficultyPreset[] = [
   DIFFICULTY_PRESETS.custom,
 ];
 
+export const PIKAFISH_WASM_MAX_HASH_MB = 512;
+export const PIKAFISH_WASM_MAX_THREADS = 8;
+
+export const WASM_HASH_STEPS_MB: readonly number[] = [16, 32, 64, 128, 256, 512];
+export const NATIVE_HASH_STEPS_MB: readonly number[] = [
+  16, 32, 64, 128, 256, 512, 1024, 2048, 4096,
+];
+
+export interface DeviceMemoryProbe {
+  userAgent?: string;
+  maxTouchPoints?: number;
+  deviceMemory?: number;
+  coarsePointer?: boolean;
+  viewportWidth?: number;
+}
+
+/**
+ * Picks a safe default Hash size based on device class and available memory:
+ * - Very low-RAM devices (<= 2 GB): 16 MB
+ * - Mobile / touch-first or <= 4 GB RAM: 32 MB
+ * - Desktop (> 4 GB or unspecified desktop): 128 MB (fits comfortably inside Pikafish WASM's 256 MB initial heap)
+ */
+export function detectDefaultHashMb(probe?: DeviceMemoryProbe): number {
+  if (!probe && typeof window === 'undefined' && typeof navigator === 'undefined') {
+    return 32;
+  }
+
+  const nav =
+    typeof navigator !== 'undefined'
+      ? (navigator as Navigator & { deviceMemory?: number })
+      : undefined;
+  const userAgent = probe?.userAgent ?? nav?.userAgent ?? '';
+  const maxTouchPoints = probe?.maxTouchPoints ?? nav?.maxTouchPoints ?? 0;
+  const deviceMemory = probe?.deviceMemory ?? nav?.deviceMemory;
+  const viewportWidth =
+    probe?.viewportWidth ?? (typeof window !== 'undefined' ? window.innerWidth : undefined);
+  const coarsePointer =
+    probe?.coarsePointer ??
+    (typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(pointer: coarse)').matches
+      : false);
+
+  if (typeof deviceMemory === 'number' && Number.isFinite(deviceMemory) && deviceMemory <= 2) {
+    return 16;
+  }
+
+  const isMobileUa = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(
+    userAgent,
+  );
+  const isTouchNarrow = maxTouchPoints > 0 && viewportWidth !== undefined && viewportWidth < 1024;
+  const isLowRam =
+    typeof deviceMemory === 'number' && Number.isFinite(deviceMemory) && deviceMemory <= 4;
+
+  if (coarsePointer || isMobileUa || isTouchNarrow || isLowRam) {
+    return 32;
+  }
+
+  return 128;
+}
+
 export const DEFAULT_CUSTOM_DIFFICULTY: CustomDifficultyConfig = {
   depth: 6,
   movetimeMs: 1000,
@@ -109,6 +170,60 @@ export const DEFAULT_CUSTOM_DIFFICULTY: CustomDifficultyConfig = {
   threads: 1,
   hashMb: 32,
 };
+
+export function createDefaultCustomDifficulty(probe?: DeviceMemoryProbe): CustomDifficultyConfig {
+  return {
+    ...DEFAULT_CUSTOM_DIFFICULTY,
+    hashMb: detectDefaultHashMb(probe),
+  };
+}
+
+export function isWasmEngine(engineId: string, transport?: EngineTransport): boolean {
+  return transport === 'worker-wasm' || engineId === 'pikafish-wasm';
+}
+
+export function getHashStepsForEngine(
+  engineId: string,
+  transport?: EngineTransport,
+): readonly number[] {
+  return isWasmEngine(engineId, transport) ? WASM_HASH_STEPS_MB : NATIVE_HASH_STEPS_MB;
+}
+
+export function getMaxHashMbForEngine(engineId: string, transport?: EngineTransport): number {
+  const steps = getHashStepsForEngine(engineId, transport);
+  return steps[steps.length - 1] ?? PIKAFISH_WASM_MAX_HASH_MB;
+}
+
+export function clampHashForEngine(
+  hashMb: number,
+  engineId: string,
+  transport?: EngineTransport,
+): number {
+  const maxHash = getMaxHashMbForEngine(engineId, transport);
+  const normalized = Number.isFinite(hashMb) ? Math.floor(hashMb) : DEFAULT_CUSTOM_DIFFICULTY.hashMb;
+  return Math.max(16, Math.min(maxHash, normalized));
+}
+
+export function findNearestHashIndex(steps: readonly number[], hashMb: number): number {
+  let bestIdx = 0;
+  let bestDist = Infinity;
+  for (let i = 0; i < steps.length; i++) {
+    const dist = Math.abs(steps[i]! - hashMb);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
+}
+
+export function formatHashLabel(hashMb: number, compact = false): string {
+  if (hashMb >= 1024 && hashMb % 1024 === 0) {
+    const gb = hashMb / 1024;
+    return compact ? `${gb}G` : `${gb} GB`;
+  }
+  return compact ? `${hashMb}M` : `${hashMb} MB`;
+}
 
 export const WUKONG_THINK_TIME_STEPS_MS: readonly number[] = [
   200, 400, 600, 800, 1000, 1500, 2000, 3000, 4000, 5000, 7000, 10000,
@@ -155,12 +270,13 @@ export function resolveDifficulty(
   engineId: string,
   capabilities: EngineCapabilities,
   custom: CustomDifficultyConfig = DEFAULT_CUSTOM_DIFFICULTY,
+  transport?: EngineTransport,
 ): ResolvedDifficulty {
   if (presetId === 'custom') {
     const options: EngineOptions = {};
     if (capabilities.skillLevel) options.skillLevel = custom.skillLevel;
     if (capabilities.threads) options.threads = custom.threads;
-    if (capabilities.hash) options.hash = custom.hashMb;
+    if (capabilities.hash) options.hash = clampHashForEngine(custom.hashMb, engineId, transport);
 
     const maxDepth = capabilities.maxDepth ?? 24;
     const clampedDepth = Math.max(1, Math.min(maxDepth, custom.depth));
@@ -190,7 +306,7 @@ export function resolveDifficulty(
     options.threads = custom.threads;
   }
   if (capabilities.hash) {
-    options.hash = custom.hashMb;
+    options.hash = clampHashForEngine(custom.hashMb, engineId, transport);
   }
 
   return {

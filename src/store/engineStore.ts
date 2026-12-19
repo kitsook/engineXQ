@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import { normalizeScoreToRed, type NormalizedScore } from '@/analysis/evalUtils';
 import {
-  DEFAULT_CUSTOM_DIFFICULTY,
   PikafishAssetsMissingError,
+  createDefaultCustomDifficulty,
   engineRegistry,
   nativeBridgeClient,
   resolveDifficulty,
@@ -33,54 +33,58 @@ interface PersistedEnginePrefs {
 
 const ENGINE_PREFS_KEY = 'enginexq.enginePrefs.v1';
 
-const DEFAULT_PREFS: PersistedEnginePrefs = {
-  gameMode: 'hvh',
-  humanSide: 'red',
-  redEngineId: 'wukong-js',
-  redDifficulty: 'intermediate',
-  redCustomDifficulty: { ...DEFAULT_CUSTOM_DIFFICULTY },
-  blackEngineId: 'wukong-js',
-  blackDifficulty: 'intermediate',
-  blackCustomDifficulty: { ...DEFAULT_CUSTOM_DIFFICULTY },
-  mvmDelayMs: 650,
-  bridgeUrl: 'ws://127.0.0.1:9090',
-};
+function createDefaultPrefs(): PersistedEnginePrefs {
+  const defaultCustom = createDefaultCustomDifficulty();
+  return {
+    gameMode: 'hvh',
+    humanSide: 'red',
+    redEngineId: 'wukong-js',
+    redDifficulty: 'intermediate',
+    redCustomDifficulty: { ...defaultCustom },
+    blackEngineId: 'wukong-js',
+    blackDifficulty: 'intermediate',
+    blackCustomDifficulty: { ...defaultCustom },
+    mvmDelayMs: 650,
+    bridgeUrl: 'ws://127.0.0.1:9090',
+  };
+}
 
 function loadEnginePrefs(): PersistedEnginePrefs {
-  if (typeof window === 'undefined') return { ...DEFAULT_PREFS };
+  const defaults = createDefaultPrefs();
+  if (typeof window === 'undefined') return defaults;
   try {
     const raw = window.localStorage.getItem(ENGINE_PREFS_KEY);
-    if (!raw) return { ...DEFAULT_PREFS };
+    if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<PersistedEnginePrefs> & {
       customDifficulty?: Partial<CustomDifficultyConfig>;
     };
     const validMode: GameMode =
       parsed.gameMode === 'hvh' || parsed.gameMode === 'hvm' || parsed.gameMode === 'mvm'
         ? parsed.gameMode
-        : DEFAULT_PREFS.gameMode;
+        : defaults.gameMode;
     const validHumanSide: Side =
       parsed.humanSide === 'red' || parsed.humanSide === 'black'
         ? parsed.humanSide
-        : DEFAULT_PREFS.humanSide;
+        : defaults.humanSide;
     const legacyCustom = parsed.customDifficulty ?? {};
     return {
-      ...DEFAULT_PREFS,
+      ...defaults,
       ...parsed,
       gameMode: validMode,
       humanSide: validHumanSide,
       redCustomDifficulty: {
-        ...DEFAULT_CUSTOM_DIFFICULTY,
+        ...defaults.redCustomDifficulty,
         ...legacyCustom,
         ...(parsed.redCustomDifficulty ?? {}),
       },
       blackCustomDifficulty: {
-        ...DEFAULT_CUSTOM_DIFFICULTY,
+        ...defaults.blackCustomDifficulty,
         ...legacyCustom,
         ...(parsed.blackCustomDifficulty ?? {}),
       },
     };
   } catch {
-    return { ...DEFAULT_PREFS };
+    return defaults;
   }
 }
 
@@ -454,6 +458,7 @@ export const useEngineStore = create<EngineStoreState>((set, get) => ({
         engineId,
         engine.descriptor.capabilities,
         customConfig,
+        engine.descriptor.transport,
       );
       await engine.setOptions(resolved.options);
 

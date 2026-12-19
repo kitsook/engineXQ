@@ -1,3 +1,4 @@
+import { PIKAFISH_WASM_MAX_HASH_MB, PIKAFISH_WASM_MAX_THREADS } from '../difficulty';
 import {
   formatGoCommand,
   formatPositionCommand,
@@ -359,10 +360,14 @@ async function handleMessage(msg: WorkerInMessage): Promise<void> {
         const nextThreads =
           opts.threads !== undefined
             ? multiThreaded
-              ? Math.max(1, Math.min(8, opts.threads))
+              ? Math.max(1, Math.min(PIKAFISH_WASM_MAX_THREADS, opts.threads))
               : 1
             : null;
-        const nextHash = opts.hash !== undefined ? Math.max(8, opts.hash) : null;
+        // Cap at 512 MB so Hash + NNUE weights + thread stacks stay safely inside the 1024 MB WASM linear heap
+        const nextHash =
+          opts.hash !== undefined
+            ? Math.max(8, Math.min(PIKAFISH_WASM_MAX_HASH_MB, opts.hash))
+            : null;
         const nextMultiPV = opts.multiPV !== undefined ? Math.max(1, opts.multiPV) : null;
 
         const willChange =

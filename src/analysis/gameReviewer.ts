@@ -5,7 +5,12 @@ import {
   type MoveTree,
   type Side,
 } from '@/core/xiangqi';
-import { engineRegistry, type EngineOptions, type XiangqiEngine } from '@/engines';
+import {
+  clampHashForEngine,
+  engineRegistry,
+  type EngineOptions,
+  type XiangqiEngine,
+} from '@/engines';
 import {
   classifyMove,
   computeAccuracyPercent,
@@ -114,7 +119,13 @@ export async function runGameReview(params: {
       const caps = engine.descriptor.capabilities;
       const filtered: EngineOptions = {};
       if (caps.threads && options.threads !== undefined) filtered.threads = options.threads;
-      if (caps.hash && options.hash !== undefined) filtered.hash = options.hash;
+      if (caps.hash && options.hash !== undefined) {
+        filtered.hash = clampHashForEngine(
+          options.hash,
+          engine.descriptor.id,
+          engine.descriptor.transport,
+        );
+      }
       if (Object.keys(filtered).length > 0) {
         await engine.setOptions(filtered);
         if (signal?.aborted) return null;

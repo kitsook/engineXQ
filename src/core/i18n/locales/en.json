@@ -71,6 +71,8 @@
     "singleThread": "Single-Thread Fallback",
     "threads": "CPU Threads",
     "hashSize": "Hash Table Size",
+    "wasmHashHint": "Pikafish WASM caps Hash at 512 MB (1 GB WASM heap). Connect the native bridge for up to 4 GB.",
+    "wasmHashClampedNote": "Pikafish WASM caps Hash at 512 MB; native engines use the full {{size}}.",
     "registeredEngines": "Available Engines",
     "transportNative": "Native WS"
   },

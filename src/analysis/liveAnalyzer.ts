@@ -1,5 +1,6 @@
 import { parseFen, parseIccsMove, type Square } from '@/core/xiangqi';
 import {
+  clampHashForEngine,
   engineRegistry,
   type EngineInfo,
   type EngineInitProgress,
@@ -146,7 +147,11 @@ export class LiveAnalyzer {
         filtered.threads = params.options.threads;
       }
       if (caps.hash && params.options.hash !== undefined) {
-        filtered.hash = params.options.hash;
+        filtered.hash = clampHashForEngine(
+          params.options.hash,
+          engine.descriptor.id,
+          engine.descriptor.transport,
+        );
       }
       if (Object.keys(filtered).length > 0) {
         await engine.setOptions(filtered);

@@ -71,6 +71,8 @@
     "singleThread": "单线程兼容模式",
     "threads": "CPU 线程数",
     "hashSize": "置换表大小 (Hash)",
+    "wasmHashHint": "Pikafish WASM 置换表上限为 512 MB（受 1 GB 内存上限约束）；连接原生桥接最高支持 4 GB。",
+    "wasmHashClampedNote": "Pikafish WASM 将自动限制为 512 MB，原生引擎将使用完整的 {{size}}。",
     "registeredEngines": "可用引擎列表",
     "transportNative": "原生 WS"
   },

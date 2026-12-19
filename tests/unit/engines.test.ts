@@ -8,14 +8,22 @@ import {
   parseIccsMove,
 } from '@/core/xiangqi';
 import {
+  NATIVE_HASH_STEPS_MB,
+  PIKAFISH_WASM_MAX_HASH_MB,
+  WASM_HASH_STEPS_MB,
   WukongEngineAdapter,
+  clampHashForEngine,
+  detectDefaultHashMb,
   engineRegistry,
+  findNearestHashIndex,
   findNearestThinkTimeIndex,
   formatGoCommand,
+  formatHashLabel,
   formatPositionCommand,
   formatSetOptionCommand,
   formatThinkTimeLabel,
   getCustomThinkTimeSteps,
+  getHashStepsForEngine,
   getMaxCustomThinkTimeMs,
   parseBestMoveLine,
   parseInfoLine,
@@ -199,6 +207,92 @@ describe('Engine Registry & Difficulty Mapping', () => {
 
     expect(longPika.searchParams.movetimeMs).toBe(60_000);
     expect(clampedWukong.searchParams.movetimeMs).toBe(10_000);
+  });
+
+  it('caps Pikafish WASM hash at 512 MB while allowing up to 4 GB for native engines and picks device-aware defaults', () => {
+    const pikaCaps = engineRegistry.getDescriptor('pikafish-wasm')!.capabilities;
+    const nativeCaps = {
+      multiPV: true,
+      skillLevel: false,
+      eloLimit: false,
+      threads: true,
+      hash: true,
+      nodesLimit: true,
+      maxDepth: 30,
+    };
+
+    expect(getHashStepsForEngine('pikafish-wasm', 'worker-wasm')).toEqual(WASM_HASH_STEPS_MB);
+    expect(getHashStepsForEngine('native-pikafish', 'websocket')).toEqual(NATIVE_HASH_STEPS_MB);
+    expect(clampHashForEngine(2048, 'pikafish-wasm', 'worker-wasm')).toBe(
+      PIKAFISH_WASM_MAX_HASH_MB,
+    );
+    expect(clampHashForEngine(2048, 'native-pikafish', 'websocket')).toBe(2048);
+    expect(clampHashForEngine(8192, 'native-pikafish', 'websocket')).toBe(4096);
+    expect(clampHashForEngine(4, 'pikafish-wasm', 'worker-wasm')).toBe(16);
+
+    expect(findNearestHashIndex(WASM_HASH_STEPS_MB, 48)).toBe(WASM_HASH_STEPS_MB.indexOf(32));
+    expect(findNearestHashIndex(WASM_HASH_STEPS_MB, 2048)).toBe(WASM_HASH_STEPS_MB.indexOf(512));
+    expect(findNearestHashIndex(NATIVE_HASH_STEPS_MB, 2048)).toBe(
+      NATIVE_HASH_STEPS_MB.indexOf(2048),
+    );
+    expect(formatHashLabel(128)).toBe('128 MB');
+    expect(formatHashLabel(128, true)).toBe('128M');
+    expect(formatHashLabel(2048)).toBe('2 GB');
+    expect(formatHashLabel(2048, true)).toBe('2G');
+
+    const highHashCfg = {
+      depth: 24,
+      movetimeMs: 10_000,
+      skillLevel: 20,
+      noiseCp: 0,
+      nodesLimit: 0,
+      threads: 4,
+      hashMb: 2048,
+    };
+    const wasmResolved = resolveDifficulty(
+      'custom',
+      'pikafish-wasm',
+      pikaCaps,
+      highHashCfg,
+      'worker-wasm',
+    );
+    const nativeResolved = resolveDifficulty(
+      'custom',
+      'native-pikafish',
+      nativeCaps,
+      highHashCfg,
+      'websocket',
+    );
+    const wasmPresetResolved = resolveDifficulty(
+      'max',
+      'pikafish-wasm',
+      pikaCaps,
+      highHashCfg,
+      'worker-wasm',
+    );
+    expect(wasmResolved.options.hash).toBe(512);
+    expect(wasmPresetResolved.options.hash).toBe(512);
+    expect(nativeResolved.options.hash).toBe(2048);
+
+    // Device-aware default Hash sizing
+    expect(detectDefaultHashMb({ deviceMemory: 2, userAgent: 'Mozilla/5.0' })).toBe(16);
+    expect(
+      detectDefaultHashMb({
+        userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)',
+        coarsePointer: true,
+      }),
+    ).toBe(32);
+    expect(detectDefaultHashMb({ deviceMemory: 4, userAgent: 'Mozilla/5.0 (Windows NT 10.0)' })).toBe(
+      32,
+    );
+    expect(
+      detectDefaultHashMb({
+        userAgent: 'Mozilla/5.0 (X11; Linux x86_64)',
+        maxTouchPoints: 0,
+        coarsePointer: false,
+        viewportWidth: 1440,
+      }),
+    ).toBe(128);
   });
 });
 
