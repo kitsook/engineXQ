@@ -315,11 +315,11 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
     await clickSquare(page, 1, 9);
     await expect(page.getByText('Checkmate — Red wins')).toBeVisible();
 
-    // Switch to AI vs AI (fast Beginner + 0.3s delay), step back 1 move, then click Play
+    // Switch to AI vs AI (fast Beginner + 0.5s delay), step back 1 move, then click Play
     await page.getByRole('button', { name: 'AI vs AI', exact: true }).click();
     await page.locator('select[aria-label="Red Difficulty"]').selectOption('beginner');
     await page.locator('select[aria-label="Black Difficulty"]').selectOption('beginner');
-    await page.locator('select[aria-label="Move delay"]').selectOption('300');
+    await page.locator('select[aria-label="Move delay"]').selectOption('500');
 
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(page.getByText('Red to move')).toBeVisible();
@@ -646,11 +646,11 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
     await page.getByRole('button', { name: 'Analyze Game' }).click();
     await expect(page.getByText('Evaluation Graph')).toBeVisible({ timeout: 15_000 });
 
-    // Switch to MvM (Beginner + 1.2s delay so Live Analysis streams candidate lines & arrows live)
+    // Switch to MvM (Beginner + 1s delay so Live Analysis streams candidate lines & arrows live)
     await page.getByRole('button', { name: 'AI vs AI', exact: true }).click();
     await page.locator('select[aria-label="Red Difficulty"]').selectOption('beginner');
     await page.locator('select[aria-label="Black Difficulty"]').selectOption('beginner');
-    await page.locator('select[aria-label="Move delay"]').selectOption('1200');
+    await page.locator('select[aria-label="Move delay"]').selectOption('1000');
     await page.getByRole('button', { name: 'Play', exact: true }).click();
 
     // Turn Live Analysis ON during active MvM playback -> live Multi-PV lines, arrows, and EvalBar MUST appear

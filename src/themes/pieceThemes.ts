@@ -1,6 +1,6 @@
 import type { PieceType, Side } from '@/core/xiangqi';
 
-export type PieceThemeId = 'traditional-carved' | 'simplified-modern' | 'ink-seal' | 'symbolic';
+export type PieceThemeId = 'ink-seal' | 'traditional-carved' | 'simplified-modern' | 'symbolic';
 
 export interface PieceTheme {
   id: PieceThemeId;
@@ -30,6 +30,27 @@ const TRADITIONAL_LABELS: Record<Side, Record<PieceType, string>> = {
 };
 
 export const PIECE_THEMES: Record<PieceThemeId, PieceTheme> = {
+  'ink-seal': {
+    id: 'ink-seal',
+    nameKey: 'themes.piece.inkSeal',
+    renderMode: 'text',
+    fontFamily: '"Huiwen Mincho", "Songti TC", "STSong", "Noto Serif TC", "SimSun", serif',
+    fontWeight: 400,
+    fontSizeScale: 1.08,
+    textYScale: 0,
+    textStrokeScale: 0.012,
+    discFill: '#f3ead8',
+    discHighlight: '#fbf6ec',
+    discBorder: '#57534e',
+    discShadow: 'rgba(28, 25, 23, 0.4)',
+    redText: '#991b1b',
+    redRing: '#991b1b',
+    blackText: '#1c1917',
+    blackRing: '#1c1917',
+    hasDoubleRing: true,
+    surfaceTexture: 'stone',
+    labels: TRADITIONAL_LABELS,
+  },
   'traditional-carved': {
     id: 'traditional-carved',
     nameKey: 'themes.piece.traditionalCarved',
@@ -64,27 +85,6 @@ export const PIECE_THEMES: Record<PieceThemeId, PieceTheme> = {
     blackText: '#0f172a',
     blackRing: '#334155',
     hasDoubleRing: false,
-    labels: TRADITIONAL_LABELS,
-  },
-  'ink-seal': {
-    id: 'ink-seal',
-    nameKey: 'themes.piece.inkSeal',
-    renderMode: 'text',
-    fontFamily: '"Huiwen Mincho", "Songti TC", "STSong", "Noto Serif TC", "SimSun", serif',
-    fontWeight: 400,
-    fontSizeScale: 1.08,
-    textYScale: 0,
-    textStrokeScale: 0.012,
-    discFill: '#f3ead8',
-    discHighlight: '#fbf6ec',
-    discBorder: '#57534e',
-    discShadow: 'rgba(28, 25, 23, 0.4)',
-    redText: '#991b1b',
-    redRing: '#991b1b',
-    blackText: '#1c1917',
-    blackRing: '#1c1917',
-    hasDoubleRing: true,
-    surfaceTexture: 'stone',
     labels: TRADITIONAL_LABELS,
   },
   symbolic: {

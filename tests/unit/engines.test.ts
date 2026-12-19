@@ -30,7 +30,15 @@ import {
   resolveDifficulty,
 } from '@/engines';
 import { WukongSearchEngine } from '@/engines/wukong/searchEngine';
-import { disposeAllEngines, isSideAi, shouldAutoTriggerAi, useEngineStore } from '@/store/engineStore';
+import {
+  DEFAULT_MVM_DELAY_MS,
+  MVM_DELAY_OPTIONS,
+  disposeAllEngines,
+  isSideAi,
+  normalizeMvmDelayMs,
+  shouldAutoTriggerAi,
+  useEngineStore,
+} from '@/store/engineStore';
 import { useGameStore } from '@/store/gameStore';
 
 describe('UCI & UCCI Protocol Formatting and Parsing', () => {
@@ -558,5 +566,17 @@ describe('Game Modes (HvM / MvM) & Smart Undo', () => {
     expect(useEngineStore.getState().thinkingSide).toBeNull();
     expect(useEngineStore.getState().initProgress).toBeNull();
     await promise;
+  });
+
+  it('defaults MvM move delay to 1s and normalizes legacy/out-of-range delays to preset options', () => {
+    expect(MVM_DELAY_OPTIONS).toEqual([500, 1000, 2000, 3000]);
+    expect(DEFAULT_MVM_DELAY_MS).toBe(1000);
+    expect(useEngineStore.getState().mvmDelayMs).toBe(1000);
+    expect(normalizeMvmDelayMs(undefined)).toBe(1000);
+    expect(normalizeMvmDelayMs(300)).toBe(500);
+    expect(normalizeMvmDelayMs(650)).toBe(500);
+    expect(normalizeMvmDelayMs(1200)).toBe(1000);
+    expect(normalizeMvmDelayMs(2200)).toBe(2000);
+    expect(normalizeMvmDelayMs(5000)).toBe(3000);
   });
 });

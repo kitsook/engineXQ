@@ -28,7 +28,7 @@ function loadInitialPrefs(): PersistedUiPrefs {
   const defaults: PersistedUiPrefs = {
     language: initialLang,
     boardThemeId: 'classic-wood',
-    pieceThemeId: 'traditional-carved',
+    pieceThemeId: 'ink-seal',
     notationFormat: 'traditional',
     flipped: false,
     soundEnabled: true,

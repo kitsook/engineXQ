@@ -6,6 +6,7 @@ import zhTW from '@/core/i18n/locales/zh-TW.json';
 import { BOARD_SIZE, fromIccsSquare } from '@/core/xiangqi';
 import { useGameStore } from '@/store/gameStore';
 import { useUiStore } from '@/store/uiStore';
+import { PIECE_THEME_LIST } from '@/themes/pieceThemes';
 
 function flattenKeys(obj: Record<string, unknown>, prefix = ''): string[] {
   const keys: string[] = [];
@@ -111,6 +112,11 @@ describe('Zustand Game & UI Stores', () => {
     const ply1Node = useGameStore.getState().tree.getMainLine()[1]!;
     expect(ply1Node.children).toHaveLength(1);
     expect(useGameStore.getState().tree.getMainLine()[2]?.iccs).toBe('h7e7');
+  });
+
+  it('lists Antique Stone first and uses it as the default piece theme', () => {
+    expect(PIECE_THEME_LIST[0]?.id).toBe('ink-seal');
+    expect(useUiStore.getState().pieceThemeId).toBe('ink-seal');
   });
 
   it('keeps piece theme and notation format independent when switching UI language', () => {

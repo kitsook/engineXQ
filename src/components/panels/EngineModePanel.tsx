@@ -13,11 +13,10 @@ import {
   type DifficultyPresetId,
   type EngineDescriptor,
 } from '@/engines';
-import { type GameMode, useEngineStore } from '@/store/engineStore';
+import { MVM_DELAY_OPTIONS, type GameMode, useEngineStore } from '@/store/engineStore';
 import { useGameStore } from '@/store/gameStore';
 import { useUiStore } from '@/store/uiStore';
 
-const DELAY_OPTIONS = [300, 650, 1200, 2200] as const;
 const NODE_LIMIT_OPTIONS = [
   { value: 0, labelKey: 'engines.unlimited' },
   { value: 1_000, label: '1k' },
@@ -444,9 +443,9 @@ export function EngineModePanel() {
               onChange={(e) => setMvmDelayMs(Number(e.target.value))}
               className="rounded-md border border-stone-700 bg-stone-900 px-1.5 py-1.5 font-mono text-[11px] text-stone-200 focus:border-amber-500 focus:outline-none"
             >
-              {DELAY_OPTIONS.map((ms) => (
+              {MVM_DELAY_OPTIONS.map((ms) => (
                 <option key={ms} value={ms}>
-                  {(ms / 1000).toFixed(1)}s
+                  {ms % 1000 === 0 ? `${ms / 1000}s` : `${(ms / 1000).toFixed(1)}s`}
                 </option>
               ))}
             </select>

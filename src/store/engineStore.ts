@@ -33,6 +33,25 @@ interface PersistedEnginePrefs {
 
 const ENGINE_PREFS_KEY = 'enginexq.enginePrefs.v1';
 
+export const MVM_DELAY_OPTIONS = [500, 1000, 2000, 3000] as const;
+export const DEFAULT_MVM_DELAY_MS = 1000;
+
+export function normalizeMvmDelayMs(ms: unknown): number {
+  if (typeof ms !== 'number' || !Number.isFinite(ms)) {
+    return DEFAULT_MVM_DELAY_MS;
+  }
+  let nearest: number = MVM_DELAY_OPTIONS[0];
+  let bestDist = Math.abs(ms - nearest);
+  for (const opt of MVM_DELAY_OPTIONS) {
+    const dist = Math.abs(ms - opt);
+    if (dist < bestDist) {
+      bestDist = dist;
+      nearest = opt;
+    }
+  }
+  return nearest;
+}
+
 function createDefaultPrefs(): PersistedEnginePrefs {
   const defaultCustom = createDefaultCustomDifficulty();
   return {
@@ -44,7 +63,7 @@ function createDefaultPrefs(): PersistedEnginePrefs {
     blackEngineId: 'wukong-js',
     blackDifficulty: 'intermediate',
     blackCustomDifficulty: { ...defaultCustom },
-    mvmDelayMs: 650,
+    mvmDelayMs: DEFAULT_MVM_DELAY_MS,
     bridgeUrl: 'ws://127.0.0.1:9090',
   };
 }
@@ -72,6 +91,7 @@ function loadEnginePrefs(): PersistedEnginePrefs {
       ...parsed,
       gameMode: validMode,
       humanSide: validHumanSide,
+      mvmDelayMs: normalizeMvmDelayMs(parsed.mvmDelayMs),
       redCustomDifficulty: {
         ...defaults.redCustomDifficulty,
         ...legacyCustom,
@@ -406,8 +426,8 @@ export const useEngineStore = create<EngineStoreState>((set, get) => ({
   },
 
   setMvmDelayMs: (mvmDelayMs) => {
-    const clamped = Math.max(200, Math.min(3000, mvmDelayMs));
-    set({ mvmDelayMs: clamped });
+    const normalized = normalizeMvmDelayMs(mvmDelayMs);
+    set({ mvmDelayMs: normalized });
     saveEnginePrefs(extractPrefs(get()));
   },
 
