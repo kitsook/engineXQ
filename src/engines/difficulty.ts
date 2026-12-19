@@ -110,6 +110,41 @@ export const DEFAULT_CUSTOM_DIFFICULTY: CustomDifficultyConfig = {
   hashMb: 32,
 };
 
+export const WUKONG_THINK_TIME_STEPS_MS: readonly number[] = [
+  200, 400, 600, 800, 1000, 1500, 2000, 3000, 4000, 5000, 7000, 10000,
+];
+
+export const ENGINE_THINK_TIME_STEPS_MS: readonly number[] = [
+  200, 400, 600, 800, 1000, 1500, 2000, 3000, 5000, 8000, 10000, 15000, 20000, 30000, 45000, 60000,
+];
+
+export function getCustomThinkTimeSteps(engineId: string): readonly number[] {
+  return engineId === 'wukong-js' ? WUKONG_THINK_TIME_STEPS_MS : ENGINE_THINK_TIME_STEPS_MS;
+}
+
+export function getMaxCustomThinkTimeMs(engineId: string): number {
+  const steps = getCustomThinkTimeSteps(engineId);
+  return steps[steps.length - 1] ?? 10000;
+}
+
+export function findNearestThinkTimeIndex(steps: readonly number[], movetimeMs: number): number {
+  let bestIdx = 0;
+  let bestDist = Infinity;
+  for (let i = 0; i < steps.length; i++) {
+    const dist = Math.abs(steps[i]! - movetimeMs);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
+}
+
+export function formatThinkTimeLabel(movetimeMs: number): string {
+  const seconds = movetimeMs / 1000;
+  return movetimeMs >= 10000 ? `${Math.round(seconds)}s` : `${seconds.toFixed(1)}s`;
+}
+
 export interface ResolvedDifficulty {
   options: EngineOptions;
   searchParams: Omit<SearchRequest, 'fen' | 'moves'>;
@@ -129,12 +164,14 @@ export function resolveDifficulty(
 
     const maxDepth = capabilities.maxDepth ?? 24;
     const clampedDepth = Math.max(1, Math.min(maxDepth, custom.depth));
+    const maxTimeMs = getMaxCustomThinkTimeMs(engineId);
+    const clampedTimeMs = Math.max(200, Math.min(maxTimeMs, custom.movetimeMs));
 
     return {
       options,
       searchParams: {
         depth: clampedDepth,
-        movetimeMs: custom.movetimeMs,
+        movetimeMs: clampedTimeMs,
         nodes: capabilities.nodesLimit && custom.nodesLimit > 0 ? custom.nodesLimit : undefined,
         skillLevel: capabilities.skillLevel ? custom.skillLevel : undefined,
         noiseCp: capabilities.noiseCp ? Math.max(0, custom.noiseCp) : 0,

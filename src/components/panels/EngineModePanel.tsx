@@ -3,6 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { soundManager } from '@/core/audio/soundEffects';
 import {
   DIFFICULTY_LIST,
+  findNearestThinkTimeIndex,
+  formatThinkTimeLabel,
+  getCustomThinkTimeSteps,
   type CustomDifficultyConfig,
   type DifficultyPresetId,
   type EngineDescriptor,
@@ -71,8 +74,10 @@ export function EngineModePanel() {
     const caps = desc?.capabilities;
     const maxDepth = caps?.maxDepth ?? 20;
     const displayDepth = Math.min(cfg.depth, maxDepth);
-    const maxTimeMs = engineId === 'wukong-js' ? 5000 : 10000;
-    const displayTimeMs = Math.min(cfg.movetimeMs, maxTimeMs);
+    const timeSteps = getCustomThinkTimeSteps(engineId);
+    const maxTimeMs = timeSteps[timeSteps.length - 1] ?? 10000;
+    const displayTimeMs = Math.max(200, Math.min(cfg.movetimeMs, maxTimeMs));
+    const timeStepIdx = findNearestThinkTimeIndex(timeSteps, displayTimeMs);
     const sideLabel = t(side === 'red' ? 'sides.red' : 'sides.black');
 
     return (
@@ -98,18 +103,20 @@ export function EngineModePanel() {
           <label className="flex flex-col gap-1">
             <span>
               {t('engines.thinkTime')}:{' '}
-              <strong className="text-amber-300">{(displayTimeMs / 1000).toFixed(1)}s</strong>
+              <strong className="text-amber-300">{formatThinkTimeLabel(displayTimeMs)}</strong>
             </span>
             <input
               type="range"
-              min={200}
-              max={maxTimeMs}
-              step={100}
+              min={0}
+              max={timeSteps.length - 1}
+              step={1}
               aria-label={`${sideLabel} ${t('engines.thinkTime')}`}
-              value={displayTimeMs}
-              onChange={(e) =>
-                setSideCustomDifficulty(side, { movetimeMs: Number(e.target.value) })
-              }
+              aria-valuetext={formatThinkTimeLabel(displayTimeMs)}
+              value={timeStepIdx}
+              onChange={(e) => {
+                const nextMs = timeSteps[Number(e.target.value)] ?? 1000;
+                setSideCustomDifficulty(side, { movetimeMs: nextMs });
+              }}
               className="accent-amber-500"
             />
           </label>

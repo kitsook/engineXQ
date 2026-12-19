@@ -10,9 +10,13 @@ import {
 import {
   WukongEngineAdapter,
   engineRegistry,
+  findNearestThinkTimeIndex,
   formatGoCommand,
   formatPositionCommand,
   formatSetOptionCommand,
+  formatThinkTimeLabel,
+  getCustomThinkTimeSteps,
+  getMaxCustomThinkTimeMs,
   parseBestMoveLine,
   parseInfoLine,
   resolveDifficulty,
@@ -156,6 +160,45 @@ describe('Engine Registry & Difficulty Mapping', () => {
     expect(customWukong.searchParams.depth).toBe(10);
     expect(customWukong.searchParams.nodes).toBeUndefined();
     expect(customWukong.searchParams.noiseCp).toBe(80);
+  });
+
+  it('provides stepped custom think times (10s Wukong, 60s Pikafish/Native) and clamps movetimeMs per engine', () => {
+    const pikaCaps = engineRegistry.getDescriptor('pikafish-wasm')!.capabilities;
+    const wukongCaps = engineRegistry.getDescriptor('wukong-js')!.capabilities;
+
+    const wukongSteps = getCustomThinkTimeSteps('wukong-js');
+    const pikaSteps = getCustomThinkTimeSteps('pikafish-wasm');
+    expect(wukongSteps[0]).toBe(200);
+    expect(getMaxCustomThinkTimeMs('wukong-js')).toBe(10_000);
+    expect(pikaSteps[0]).toBe(200);
+    expect(getMaxCustomThinkTimeMs('pikafish-wasm')).toBe(60_000);
+
+    expect(findNearestThinkTimeIndex(pikaSteps, 1000)).toBe(pikaSteps.indexOf(1000));
+    expect(findNearestThinkTimeIndex(pikaSteps, 28_000)).toBe(pikaSteps.indexOf(30_000));
+    expect(formatThinkTimeLabel(1500)).toBe('1.5s');
+    expect(formatThinkTimeLabel(30_000)).toBe('30s');
+
+    const longPika = resolveDifficulty('custom', 'pikafish-wasm', pikaCaps, {
+      depth: 26,
+      movetimeMs: 60_000,
+      skillLevel: 20,
+      noiseCp: 0,
+      nodesLimit: 0,
+      threads: 2,
+      hashMb: 64,
+    });
+    const clampedWukong = resolveDifficulty('custom', 'wukong-js', wukongCaps, {
+      depth: 10,
+      movetimeMs: 60_000,
+      skillLevel: 20,
+      noiseCp: 0,
+      nodesLimit: 0,
+      threads: 1,
+      hashMb: 32,
+    });
+
+    expect(longPika.searchParams.movetimeMs).toBe(60_000);
+    expect(clampedWukong.searchParams.movetimeMs).toBe(10_000);
   });
 });
 
