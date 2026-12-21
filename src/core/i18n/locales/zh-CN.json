@@ -102,7 +102,7 @@
     "firstMove": "开局",
     "prevMove": "上一步",
     "nextMove": "下一步",
-    "lastMove": "终局",
+    "lastMove": "最后一步",
     "promoteVariation": "设为主线",
     "branchMode": "建立变着",
     "overwriteMode": "覆盖后续",
