@@ -624,14 +624,7 @@ export const useEngineStore = create<EngineStoreState>((set, get) => ({
 
     const cancelPromise = get().cancelSearch();
     const currentPly = useGameStore.getState().tree.getCurrentNode().ply;
-    let undone: boolean;
-    if (currentPly >= 2) {
-      const first = useGameStore.getState().undo();
-      const second = useGameStore.getState().undo();
-      undone = first || second;
-    } else {
-      undone = useGameStore.getState().undo();
-    }
+    const undone = useGameStore.getState().undo(currentPly >= 2 ? 2 : 1);
     await cancelPromise;
     return undone;
   },

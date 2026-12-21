@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SoundManager } from '@/core/audio/soundEffects';
+import { SoundManager, soundManager } from '@/core/audio/soundEffects';
+import { fromIccsSquare } from '@/core/xiangqi';
+import { useGameStore } from '@/store/gameStore';
+import { useUiStore } from '@/store/uiStore';
 
 interface MockOscillator {
   type: OscillatorType;
@@ -210,5 +213,133 @@ describe('SoundManager', () => {
     const sm = new SoundManager();
     sm.play('move', false);
     expect(fakeCtx).toBeNull();
+  });
+});
+
+describe('Move log & history navigation sounds', () => {
+  beforeEach(() => {
+    useGameStore.getState().newGame();
+    useGameStore.getState().setVariationMode('branch');
+    if (!useUiStore.getState().soundEnabled) {
+      useUiStore.getState().toggleSound();
+    }
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    if (!useUiStore.getState().soundEnabled) {
+      useUiStore.getState().toggleSound();
+    }
+  });
+
+  it('plays appropriate sounds when stepping forward, backward, and jumping across the move log', () => {
+    const playSpy = vi.spyOn(soundManager, 'play').mockImplementation(() => undefined);
+
+    // 1. Red cannon h2->e2 (move), Black cannon h7->e7 (move, acts as screen on e-file)
+    expect(useGameStore.getState().makeMove(fromIccsSquare('h2')!, fromIccsSquare('e2')!)).toBe(true);
+    expect(useGameStore.getState().makeMove(fromIccsSquare('h7')!, fromIccsSquare('e7')!)).toBe(true);
+    // 2. Red cannon b2->b9 captures Black horse at b9 (non-check capture)
+    expect(useGameStore.getState().makeMove(fromIccsSquare('b2')!, fromIccsSquare('b9')!)).toBe(true);
+    // 3. Black chariot a9->b9 recaptures Red cannon (capture)
+    expect(useGameStore.getState().makeMove(fromIccsSquare('a9')!, fromIccsSquare('b9')!)).toBe(true);
+    // 4. Red cannon e2->e6 captures pawn and gives check over Black's cannon at e7
+    expect(useGameStore.getState().makeMove(fromIccsSquare('e2')!, fromIccsSquare('e6')!)).toBe(true);
+
+    const mainLine = useGameStore.getState().getMainLine();
+    const [root, n1, n2, n3, n4, n5] = mainLine;
+    expect(mainLine).toHaveLength(6);
+
+    playSpy.mockClear();
+
+    // Step backward through the move log -> plays 'move' each time
+    useGameStore.getState().goBack(); // n5 -> n4
+    useGameStore.getState().goBack(); // n4 -> n3
+    expect(playSpy.mock.calls).toEqual([
+      ['move', true],
+      ['move', true],
+    ]);
+
+    playSpy.mockClear();
+
+    // goToStart jumps back to root -> plays 'move'; calling again at root is silent
+    useGameStore.getState().goToStart();
+    useGameStore.getState().goToStart();
+    useGameStore.getState().goBack();
+    expect(playSpy.mock.calls).toEqual([['move', true]]);
+
+    playSpy.mockClear();
+
+    // Step forward through quiet move, quiet move, capture, capture, check
+    useGameStore.getState().goForward(0); // n1: quiet move
+    useGameStore.getState().redo(); // n2: quiet move
+    useGameStore.getState().goForward(0); // n3: capture
+    useGameStore.getState().goForward(0); // n4: capture
+    useGameStore.getState().goForward(0); // n5: check
+    // Stepping past the end is silent
+    useGameStore.getState().goForward(0);
+    useGameStore.getState().goToEnd();
+    expect(playSpy.mock.calls).toEqual([
+      ['move', true],
+      ['move', true],
+      ['capture', true],
+      ['capture', true],
+      ['check', true],
+    ]);
+
+    playSpy.mockClear();
+
+    // Clicking the already-active node is silent
+    useGameStore.getState().goToNode(n5!.id);
+    expect(playSpy).not.toHaveBeenCalled();
+
+    // Clicking backward in the move log (n5 -> n3, n3 -> root) plays 'move'
+    useGameStore.getState().goToNode(n3!.id);
+    useGameStore.getState().goToNode(root!.id);
+    expect(playSpy.mock.calls).toEqual([
+      ['move', true],
+      ['move', true],
+    ]);
+
+    playSpy.mockClear();
+
+    // Jumping forward via goToNode / goToEnd plays the destination move's sound
+    useGameStore.getState().goToNode(n3!.id); // capture
+    useGameStore.getState().goToEnd(); // n5: check
+    expect(playSpy.mock.calls).toEqual([
+      ['capture', true],
+      ['check', true],
+    ]);
+
+    // Multi-ply undo(2) plays a single 'move' sound
+    playSpy.mockClear();
+    expect(useGameStore.getState().undo(2)).toBe(true);
+    expect(useGameStore.getState().currentNodeId).toBe(n3!.id);
+    expect(playSpy.mock.calls).toEqual([['move', true]]);
+
+    // Respects muted setting
+    useUiStore.getState().toggleSound();
+    playSpy.mockClear();
+    useGameStore.getState().goForward(0);
+    expect(playSpy.mock.calls).toEqual([['capture', false]]);
+
+    // Ensure variables referenced for clarity
+    expect(n1 && n2 && n4).toBeTruthy();
+  });
+
+  it('plays gameOver sound when stepping forward onto a checkmate move', () => {
+    const playSpy = vi.spyOn(soundManager, 'play').mockImplementation(() => undefined);
+
+    // Simple back-rank checkmate position: Red rook delivers checkmate a8->a9
+    useGameStore.getState().newGame('4k4/9/4R4/9/9/9/9/9/9/R3K4 w - - 0 1');
+    expect(useGameStore.getState().makeMove(fromIccsSquare('a0')!, fromIccsSquare('a9')!)).toBe(true);
+    expect(useGameStore.getState().status.state).toBe('checkmate');
+
+    playSpy.mockClear();
+    useGameStore.getState().goBack();
+    useGameStore.getState().goForward(0);
+    expect(playSpy.mock.calls).toEqual([
+      ['move', true],
+      ['gameOver', true],
+    ]);
   });
 });

@@ -46,7 +46,7 @@ export interface GameStoreState {
   selectSquare: (sq: Square) => void;
   clearSelection: () => void;
   makeMove: (from: Square, to: Square) => boolean;
-  undo: () => boolean;
+  undo: (steps?: number) => boolean;
   redo: () => boolean;
   goToNode: (nodeId: string) => void;
   goToStart: () => void;
@@ -78,6 +78,19 @@ function computeDerived(tree: MoveTree) {
     inCheckSide,
     lastMove: node.move,
   };
+}
+
+function playPositionSound(derived: ReturnType<typeof computeDerived>): void {
+  const soundEnabled = useUiStore.getState().soundEnabled;
+  if (derived.status.state !== 'ongoing') {
+    soundManager.play('gameOver', soundEnabled);
+  } else if (derived.inCheckSide !== null) {
+    soundManager.play('check', soundEnabled);
+  } else if (derived.lastMove?.captured) {
+    soundManager.play('capture', soundEnabled);
+  } else {
+    soundManager.play('move', soundEnabled);
+  }
 }
 
 function createInitialState(fen: string = INITIAL_FEN, lastAction: GameActionKind = 'init') {
@@ -150,24 +163,19 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       legalMovesForSelected: [],
     });
 
-    const soundEnabled = useUiStore.getState().soundEnabled;
-    if (derived.status.state !== 'ongoing') {
-      soundManager.play('gameOver', soundEnabled);
-    } else if (derived.inCheckSide !== null) {
-      soundManager.play('check', soundEnabled);
-    } else if (legal.captured) {
-      soundManager.play('capture', soundEnabled);
-    } else {
-      soundManager.play('move', soundEnabled);
-    }
+    playPositionSound(derived);
 
     return true;
   },
 
-  undo: () => {
+  undo: (steps = 1) => {
     const { tree, version } = get();
-    const prev = tree.goBack();
-    if (!prev) return false;
+    let moved = false;
+    for (let i = 0; i < steps; i++) {
+      if (!tree.goBack()) break;
+      moved = true;
+    }
+    if (!moved) return false;
     set({
       version: version + 1,
       lastAction: 'navigate',
@@ -175,6 +183,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       selectedSquare: null,
       legalMovesForSelected: [],
     });
+    soundManager.play('move', useUiStore.getState().soundEnabled);
     return true;
   },
 
@@ -182,32 +191,45 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const { tree, version } = get();
     const next = tree.goForward(0);
     if (!next) return false;
+    const derived = computeDerived(tree);
     set({
       version: version + 1,
       lastAction: 'navigate',
-      ...computeDerived(tree),
+      ...derived,
       selectedSquare: null,
       legalMovesForSelected: [],
     });
+    playPositionSound(derived);
     return true;
   },
 
   goToNode: (nodeId) => {
     const { tree, version } = get();
-    if (!tree.getNode(nodeId)) return;
+    const target = tree.getNode(nodeId);
+    if (!target) return;
+    const prevNode = tree.getCurrentNode();
+    if (target.id === prevNode.id) return;
     tree.goTo(nodeId);
+    const derived = computeDerived(tree);
     set({
       version: version + 1,
       lastAction: 'navigate',
-      ...computeDerived(tree),
+      ...derived,
       selectedSquare: null,
       legalMovesForSelected: [],
     });
+    if (target.ply < prevNode.ply || !derived.lastMove) {
+      soundManager.play('move', useUiStore.getState().soundEnabled);
+    } else {
+      playPositionSound(derived);
+    }
   },
 
   goToStart: () => {
     const { tree, version } = get();
-    tree.goToStart();
+    const prevId = tree.getCurrentId();
+    const rootNode = tree.goToStart();
+    if (rootNode.id === prevId) return;
     set({
       version: version + 1,
       lastAction: 'navigate',
@@ -215,6 +237,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       selectedSquare: null,
       legalMovesForSelected: [],
     });
+    soundManager.play('move', useUiStore.getState().soundEnabled);
   },
 
   goBack: () => {
@@ -225,25 +248,31 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const { tree, version } = get();
     const next = tree.goForward(variationIndex);
     if (!next) return;
+    const derived = computeDerived(tree);
     set({
       version: version + 1,
       lastAction: 'navigate',
-      ...computeDerived(tree),
+      ...derived,
       selectedSquare: null,
       legalMovesForSelected: [],
     });
+    playPositionSound(derived);
   },
 
   goToEnd: () => {
     const { tree, version } = get();
-    tree.goToMainLineEnd();
+    const prevId = tree.getCurrentId();
+    const endNode = tree.goToMainLineEnd();
+    if (endNode.id === prevId) return;
+    const derived = computeDerived(tree);
     set({
       version: version + 1,
       lastAction: 'navigate',
-      ...computeDerived(tree),
+      ...derived,
       selectedSquare: null,
       legalMovesForSelected: [],
     });
+    playPositionSound(derived);
   },
 
   promoteVariation: (nodeId) => {
