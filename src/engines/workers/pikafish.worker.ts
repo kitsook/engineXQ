@@ -13,7 +13,11 @@ import type {
   SearchRequest,
   SearchResult,
 } from '../types';
-import { loadOrFetchWeightFile } from '../weightsCache';
+import {
+  fetchValidatedScriptText,
+  fetchValidatedWasmBinary,
+  loadOrFetchWeightFile,
+} from '../weightsCache';
 
 interface PikafishModule {
   FS?: {
@@ -33,7 +37,14 @@ interface PikafishModule {
 type PikafishFactory = (config: Record<string, unknown>) => Promise<PikafishModule>;
 
 type WorkerInMessage =
-  | { id: number; type: 'init'; baseUrl: string; nnueUrl: string }
+  | {
+      id: number;
+      type: 'init';
+      baseUrl: string;
+      nnueUrl: string;
+      expectedNnueSha256?: string;
+      forceReload?: boolean;
+    }
   | { id: number; type: 'setOptions'; options: EngineOptions }
   | { id: number; type: 'newGame' }
   | { id: number; type: 'search'; request: SearchRequest }
@@ -182,6 +193,7 @@ function toAbsoluteUrl(pathOrUrl: string): string {
 
 async function resolveScriptUrl(
   baseUrl: string,
+  forceReload = false,
 ): Promise<{ scriptUrl: string; wasmUrl: string; isMt: boolean }> {
   const canUseThreads =
     typeof self !== 'undefined' &&
@@ -195,7 +207,10 @@ async function resolveScriptUrl(
 
   const tryHead = async (url: string): Promise<boolean> => {
     try {
-      const res = await fetch(url, { method: 'HEAD' });
+      const res = await fetch(url, {
+        method: 'HEAD',
+        cache: forceReload ? 'reload' : 'default',
+      });
       const ct = res.headers.get('content-type') ?? '';
       return res.ok && !ct.includes('text/html');
     } catch {
@@ -230,13 +245,15 @@ async function resolveScriptUrl(
  * Loads either a classic Emscripten factory script (`var Pikafish = ...` / `self.Pikafish`)
  * or an ES module build exporting `default` / `Pikafish`.
  */
-async function loadPikafishFactory(scriptUrl: string): Promise<PikafishFactory> {
+async function loadPikafishFactory(
+  scriptUrl: string,
+  forceReload = false,
+): Promise<PikafishFactory> {
   // Fetch and inspect text so classic Emscripten UMD/IIFE scripts work cleanly inside module workers
-  const res = await fetch(scriptUrl);
-  if (!res.ok) {
-    throw new Error(`Failed to fetch ${scriptUrl}: HTTP ${res.status}`);
-  }
-  const code = await res.text();
+  const code = await fetchValidatedScriptText(
+    scriptUrl,
+    forceReload ? { cache: 'reload' } : undefined,
+  );
 
   // If the script uses ES module `export`, load via native dynamic import
   if (/\bexport\s+(default|\{|const|function|var)\b/.test(code)) {
@@ -259,33 +276,54 @@ async function loadPikafishFactory(scriptUrl: string): Promise<PikafishFactory> 
   return factory as PikafishFactory;
 }
 
-async function initializePikafish(id: number, baseUrl: string, nnueUrl: string): Promise<void> {
+async function initializePikafish(
+  id: number,
+  baseUrl: string,
+  nnueUrl: string,
+  expectedNnueSha256?: string,
+  forceReload = false,
+): Promise<void> {
   postOut({ id, type: 'progress', progress: { stage: 'loading-wasm' } });
 
-  const { scriptUrl, wasmUrl, isMt } = await resolveScriptUrl(baseUrl);
+  const { scriptUrl, wasmUrl, isMt } = await resolveScriptUrl(baseUrl, forceReload);
   multiThreaded = isMt;
 
   const absNnueUrl = toAbsoluteUrl(nnueUrl);
 
-  // Fetch/cache NNUE weights in parallel with loading JS glue
+  // Fetch/cache NNUE weights in parallel with validated JS glue and WASM binary
   postOut({ id, type: 'progress', progress: { stage: 'downloading-nnue' } });
   const nnuePromise = loadOrFetchWeightFile(
     'pikafish-nnue-2026-09-06',
     absNnueUrl,
     ({ loaded, total }) => {
-    postOut({
-      id,
-      type: 'progress',
-      progress: { stage: 'downloading-nnue', loadedBytes: loaded, totalBytes: total },
-    });
-  });
+      postOut({
+        id,
+        type: 'progress',
+        progress: { stage: 'downloading-nnue', loadedBytes: loaded, totalBytes: total },
+      });
+    },
+    {
+      expectedSha256: expectedNnueSha256,
+      bypassCache: forceReload,
+    },
+  );
+  const wasmPromise = fetchValidatedWasmBinary(
+    wasmUrl,
+    forceReload ? { cache: 'reload' } : undefined,
+  );
+  const factoryPromise = loadPikafishFactory(scriptUrl, forceReload);
 
-  const factory = await loadPikafishFactory(scriptUrl);
+  const [factory, wasmBuffer, nnueBuffer] = await Promise.all([
+    factoryPromise,
+    wasmPromise,
+    nnuePromise,
+  ]);
 
   recentEngineOutput.length = 0;
 
   postOut({ id, type: 'progress', progress: { stage: 'initializing' } });
   engineModule = await factory({
+    wasmBinary: new Uint8Array(wasmBuffer),
     locateFile: (file: string) =>
       file.endsWith('.wasm') ? wasmUrl : toAbsoluteUrl(`${baseUrl}/${file}`),
     mainScriptUrlOrBlob: scriptUrl,
@@ -310,7 +348,6 @@ async function initializePikafish(id: number, baseUrl: string, nnueUrl: string):
   }
 
   // Write NNUE weights into Emscripten FS BEFORE calling pikafish_initialize()
-  const nnueBuffer = await nnuePromise;
   if (engineModule.FS) {
     engineModule.FS.writeFile('/pikafish.nnue', new Uint8Array(nnueBuffer));
   }
@@ -353,7 +390,13 @@ async function handleMessage(msg: WorkerInMessage): Promise<void> {
   try {
     switch (msg.type) {
       case 'init':
-        await initializePikafish(msg.id, msg.baseUrl, msg.nnueUrl);
+        await initializePikafish(
+          msg.id,
+          msg.baseUrl,
+          msg.nnueUrl,
+          msg.expectedNnueSha256,
+          msg.forceReload,
+        );
         break;
       case 'setOptions': {
         const opts = msg.options;

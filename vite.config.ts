@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -9,10 +12,25 @@ function normalizeBasePath(raw?: string): string {
   return withLeading.endsWith('/') ? withLeading : `${withLeading}/`;
 }
 
+function computeFileSha256(relPath: string): string | null {
+  const fullPath = resolve(process.cwd(), relPath);
+  if (!existsSync(fullPath)) return null;
+  return createHash('sha256').update(readFileSync(fullPath)).digest('hex');
+}
+
 const base = normalizeBasePath(process.env.VITE_BASE_PATH);
+const engineNnueSha256 = {
+  pikafish: computeFileSha256('public/engines/pikafish/pikafish.nnue'),
+  fairyStockfish: computeFileSha256(
+    'public/engines/fairy-stockfish/xiangqi-c07e94a5c7cb.nnue',
+  ),
+};
 
 export default defineConfig({
   base,
+  define: {
+    __ENGINE_NNUE_SHA256__: JSON.stringify(engineNnueSha256),
+  },
   plugins: [
     react(),
     tailwindcss(),

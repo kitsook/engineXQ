@@ -13,7 +13,11 @@ import type {
   SearchRequest,
   SearchResult,
 } from '../types';
-import { loadOrFetchWeightFile } from '../weightsCache';
+import {
+  fetchValidatedScriptText,
+  fetchValidatedWasmBinary,
+  loadOrFetchWeightFile,
+} from '../weightsCache';
 
 export const FAIRY_STOCKFISH_NNUE_FILENAME = 'xiangqi-c07e94a5c7cb.nnue';
 export const FAIRY_STOCKFISH_NNUE_CACHE_KEY = 'fairy-stockfish-xiangqi-nnue-c07e94a5c7cb';
@@ -33,7 +37,14 @@ interface FairyStockfishModule {
 type FairyStockfishFactory = (config: Record<string, unknown>) => Promise<FairyStockfishModule>;
 
 type WorkerInMessage =
-  | { id: number; type: 'init'; baseUrl: string; nnueUrl: string }
+  | {
+      id: number;
+      type: 'init';
+      baseUrl: string;
+      nnueUrl: string;
+      expectedNnueSha256?: string;
+      forceReload?: boolean;
+    }
   | { id: number; type: 'setOptions'; options: EngineOptions }
   | { id: number; type: 'newGame' }
   | { id: number; type: 'search'; request: SearchRequest }
@@ -186,7 +197,10 @@ function toAbsoluteUrl(pathOrUrl: string): string {
   return new URL(pathOrUrl, self.location.origin).href;
 }
 
-async function resolveAssetUrls(baseUrl: string): Promise<{
+async function resolveAssetUrls(
+  baseUrl: string,
+  forceReload = false,
+): Promise<{
   scriptUrl: string;
   wasmUrl: string;
   workerUrl: string;
@@ -202,7 +216,10 @@ async function resolveAssetUrls(baseUrl: string): Promise<{
 
   const tryHead = async (url: string): Promise<boolean> => {
     try {
-      const res = await fetch(url, { method: 'HEAD' });
+      const res = await fetch(url, {
+        method: 'HEAD',
+        cache: forceReload ? 'reload' : 'default',
+      });
       const ct = res.headers.get('content-type') ?? '';
       return res.ok && !ct.includes('text/html');
     } catch {
@@ -242,12 +259,14 @@ async function resolveAssetUrls(baseUrl: string): Promise<{
  * Shadowing `importScripts` with a no-op parameter lets `stockfish.js` recognize the worker
  * environment without polluting `self` (`stockfish.js` never invokes `importScripts` directly).
  */
-async function loadFairyStockfishFactory(scriptUrl: string): Promise<FairyStockfishFactory> {
-  const res = await fetch(scriptUrl);
-  if (!res.ok) {
-    throw new Error(`Failed to fetch ${scriptUrl}: HTTP ${res.status}`);
-  }
-  const code = await res.text();
+async function loadFairyStockfishFactory(
+  scriptUrl: string,
+  forceReload = false,
+): Promise<FairyStockfishFactory> {
+  const code = await fetchValidatedScriptText(
+    scriptUrl,
+    forceReload ? { cache: 'reload' } : undefined,
+  );
 
   const loader = new Function(
     'importScripts',
@@ -271,10 +290,12 @@ async function initializeFairyStockfish(
   id: number,
   baseUrl: string,
   nnueUrl: string,
+  expectedNnueSha256?: string,
+  forceReload = false,
 ): Promise<void> {
   postOut({ id, type: 'progress', progress: { stage: 'loading-wasm' } });
 
-  const { scriptUrl, wasmUrl, workerUrl } = await resolveAssetUrls(baseUrl);
+  const { scriptUrl, wasmUrl, workerUrl } = await resolveAssetUrls(baseUrl, forceReload);
   const absNnueUrl = toAbsoluteUrl(nnueUrl);
 
   // Fetch WASM binary, JS glue, and cached/remote Xiangqi NNUE in parallel
@@ -289,19 +310,26 @@ async function initializeFairyStockfish(
         progress: { stage: 'downloading-nnue', loadedBytes: loaded, totalBytes: total },
       });
     },
+    {
+      expectedSha256: expectedNnueSha256,
+      bypassCache: forceReload,
+    },
   );
-  const wasmPromise = fetch(wasmUrl).then(async (res) => {
-    if (!res.ok) {
-      throw new Error(`Failed to fetch ${wasmUrl}: HTTP ${res.status}`);
-    }
-    return res.arrayBuffer();
-  });
-  const factoryPromise = loadFairyStockfishFactory(scriptUrl);
+  const wasmPromise = fetchValidatedWasmBinary(
+    wasmUrl,
+    forceReload ? { cache: 'reload' } : undefined,
+  );
+  const factoryPromise = loadFairyStockfishFactory(scriptUrl, forceReload);
+  // Refresh the pthread worker script in HTTP & SW caches when retrying after a cache clear
+  const workerScriptPromise = forceReload
+    ? fetchValidatedScriptText(workerUrl, { cache: 'reload' })
+    : Promise.resolve('');
 
   const [factory, wasmBuffer, nnueBuffer] = await Promise.all([
     factoryPromise,
     wasmPromise,
     nnuePromise,
+    workerScriptPromise,
   ]);
 
   if (nnueBuffer.byteLength === 0) {
@@ -372,7 +400,13 @@ async function handleMessage(msg: WorkerInMessage): Promise<void> {
   try {
     switch (msg.type) {
       case 'init':
-        await initializeFairyStockfish(msg.id, msg.baseUrl, msg.nnueUrl);
+        await initializeFairyStockfish(
+          msg.id,
+          msg.baseUrl,
+          msg.nnueUrl,
+          msg.expectedNnueSha256,
+          msg.forceReload,
+        );
         break;
       case 'setOptions': {
         const opts = msg.options;

@@ -5,6 +5,24 @@ export const ENGINE_ASSETS_CACHE_PREFIXES = [
   'enginexq-pikafish-assets-',
 ] as const;
 
+export const WASM_ENGINE_IDS = ['pikafish-wasm', 'fairy-stockfish-wasm'] as const;
+
+const pendingForceReloadEngines = new Set<string>();
+
+export function markEnginesForReload(engineIds: readonly string[] = WASM_ENGINE_IDS): void {
+  for (const id of engineIds) {
+    pendingForceReloadEngines.add(id);
+  }
+}
+
+export function shouldForceReloadEngine(engineId: string): boolean {
+  return pendingForceReloadEngines.has(engineId);
+}
+
+export function clearEngineForceReload(engineId: string): void {
+  pendingForceReloadEngines.delete(engineId);
+}
+
 export interface EngineCacheStats {
   weightCount: number;
   weightBytes: number;

@@ -71,6 +71,50 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+async function isValidEngineAssetResponse(url: URL, response: Response): Promise<boolean> {
+  if (response.status !== 200) return false;
+
+  const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+  if (contentType.includes('text/html') || contentType.includes('application/xhtml+xml')) {
+    return false;
+  }
+
+  const isWasm = url.pathname.endsWith('.wasm');
+  if (
+    isWasm &&
+    contentType &&
+    (contentType.startsWith('text/') || contentType.includes('application/json'))
+  ) {
+    return false;
+  }
+
+  try {
+    const buf = await response.clone().arrayBuffer();
+    if (buf.byteLength === 0) return false;
+
+    const hasContentEncoding = Boolean(response.headers.get('content-encoding'));
+    if (!hasContentEncoding) {
+      const rawLen = response.headers.get('content-length');
+      const expectedLen = rawLen ? Number.parseInt(rawLen, 10) : 0;
+      if (Number.isFinite(expectedLen) && expectedLen > 0 && buf.byteLength !== expectedLen) {
+        return false;
+      }
+    }
+
+    if (isWasm) {
+      if (buf.byteLength < 4) return false;
+      const magic = new Uint8Array(buf, 0, 4);
+      if (magic[0] !== 0x00 || magic[1] !== 0x61 || magic[2] !== 0x73 || magic[3] !== 0x6d) {
+        return false;
+      }
+    }
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function handleSameOriginGet(request: Request): Promise<Response> {
   const url = new URL(request.url);
 
@@ -84,12 +128,17 @@ async function handleSameOriginGet(request: Request): Promise<Response> {
   //    (NNUE weights are cached separately in IndexedDB)
   if (url.pathname.includes('/engines/') && !url.pathname.endsWith('.nnue')) {
     const cache = await caches.open(ENGINE_ASSETS_CACHE);
-    const cached = await cache.match(request);
-    if (cached) {
-      return withCoiHeaders(cached);
+    const bypassCache = request.cache === 'reload' || request.cache === 'no-cache';
+    if (!bypassCache) {
+      const cached = await cache.match(request);
+      if (cached) {
+        return withCoiHeaders(cached);
+      }
     }
-    const netRes = await fetch(request);
-    if (netRes.ok) {
+    const netRes = await fetch(
+      bypassCache ? new Request(request, { cache: 'reload' }) : request,
+    );
+    if (await isValidEngineAssetResponse(url, netRes)) {
       await cache.put(request, netRes.clone());
     }
     return withCoiHeaders(netRes);

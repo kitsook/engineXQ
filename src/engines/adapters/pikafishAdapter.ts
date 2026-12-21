@@ -1,3 +1,4 @@
+import { clearEngineForceReload, shouldForceReloadEngine } from '../engineCache';
 import {
   EngineAssetsMissingError,
   type EngineDescriptor,
@@ -8,6 +9,15 @@ import {
   type SearchResult,
   type XiangqiEngine,
 } from '../types';
+
+export const PIKAFISH_DEFAULT_NNUE_SHA256 =
+  '7d13d73569a9b571ba0eb20cf1596247bc2a42738967e61afef6482b231e900e';
+
+function resolveDefaultPikafishNnueSha256(): string {
+  const buildHash =
+    typeof __ENGINE_NNUE_SHA256__ !== 'undefined' ? __ENGINE_NNUE_SHA256__.pikafish : null;
+  return buildHash || PIKAFISH_DEFAULT_NNUE_SHA256;
+}
 
 export const PIKAFISH_WASM_DESCRIPTOR: EngineDescriptor = {
   id: 'pikafish-wasm',
@@ -46,6 +56,7 @@ type WorkerOutMessage =
 export interface PikafishAdapterConfig {
   baseUrl?: string;
   nnueUrl?: string;
+  expectedNnueSha256?: string;
 }
 
 export class PikafishWasmAdapter implements XiangqiEngine {
@@ -53,6 +64,7 @@ export class PikafishWasmAdapter implements XiangqiEngine {
 
   private readonly baseUrl: string;
   private readonly nnueUrl: string;
+  private readonly expectedNnueSha256?: string;
   private worker: Worker | null = null;
   private initialized = false;
   private initPromise: Promise<void> | null = null;
@@ -74,6 +86,8 @@ export class PikafishWasmAdapter implements XiangqiEngine {
         : '';
     this.baseUrl = config.baseUrl ?? `${base}/engines/pikafish`;
     this.nnueUrl = config.nnueUrl ?? `${this.baseUrl}/pikafish.nnue`;
+    this.expectedNnueSha256 =
+      config.expectedNnueSha256 ?? (config.nnueUrl ? undefined : resolveDefaultPikafishNnueSha256());
   }
 
   async init(onProgress?: (progress: EngineInitProgress) => void): Promise<void> {
@@ -127,11 +141,19 @@ export class PikafishWasmAdapter implements XiangqiEngine {
 
       this.worker = worker;
       try {
+        const forceReload = shouldForceReloadEngine(this.descriptor.id);
         await this.sendRequest(
-          { type: 'init', baseUrl: this.baseUrl, nnueUrl: this.nnueUrl },
+          {
+            type: 'init',
+            baseUrl: this.baseUrl,
+            nnueUrl: this.nnueUrl,
+            expectedNnueSha256: this.expectedNnueSha256,
+            forceReload,
+          },
           undefined,
           onProgress,
         );
+        clearEngineForceReload(this.descriptor.id);
         this.initialized = true;
       } catch (err) {
         await this.dispose();

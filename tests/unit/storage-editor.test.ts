@@ -1,7 +1,17 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fromIccsSquare, parsePgn } from '@/core/xiangqi';
-import { formatCacheBytes, getEngineCacheStats } from '@/engines';
+import {
+  clearEngineForceReload,
+  computeSha256Hex,
+  fetchValidatedScriptText,
+  fetchValidatedWasmBinary,
+  formatCacheBytes,
+  getEngineCacheStats,
+  hasCachedWeight,
+  loadOrFetchWeightFile,
+  shouldForceReloadEngine,
+} from '@/engines';
 import { getDb, resetDbConnection, type SavedGameRecord } from '@/storage/db';
 import {
   clearActiveSession,
@@ -295,6 +305,159 @@ describe('Engine Cache Inspection & Manual Clearing', () => {
     expect(useEngineStore.getState().engineError).toBeNull();
     expect(useAnalysisStore.getState().enabled).toBe(false);
     expect(useAnalysisStore.getState().analysisError).toBeNull();
+
+    // WASM engines are marked to bypass browser HTTP cache (`cache: 'reload'`) on next init
+    expect(shouldForceReloadEngine('pikafish-wasm')).toBe(true);
+    expect(shouldForceReloadEngine('fairy-stockfish-wasm')).toBe(true);
+    clearEngineForceReload('pikafish-wasm');
+    clearEngineForceReload('fairy-stockfish-wasm');
+    expect(shouldForceReloadEngine('pikafish-wasm')).toBe(false);
+  });
+
+  it('rejects HTML fallbacks, truncated downloads, and SHA-256 mismatches before caching NNUE weights', async () => {
+    // 1. HTML fallback page must be rejected and never written to IndexedDB
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response('<!doctype html><html>404</html>', {
+          status: 200,
+          headers: { 'content-type': 'text/html; charset=utf-8' },
+        }),
+      ),
+    );
+    await expect(
+      loadOrFetchWeightFile('bad-html-net', 'https://example.test/engines/net.nnue'),
+    ).rejects.toThrow(/content-type/i);
+    expect(await hasCachedWeight('bad-html-net')).toBe(false);
+
+    // 2. Truncated unencoded response (byteLength !== content-length) must be rejected
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(new Uint8Array([1, 2, 3, 4]), {
+          status: 200,
+          headers: {
+            'content-type': 'application/octet-stream',
+            'content-length': '100',
+          },
+        }),
+      ),
+    );
+    await expect(
+      loadOrFetchWeightFile('truncated-net', 'https://example.test/engines/net.nnue'),
+    ).rejects.toThrow(/truncated/i);
+    expect(await hasCachedWeight('truncated-net')).toBe(false);
+
+    // 3. Valid payload with SHA-256 mismatch must be rejected and never cached
+    const payload = new Uint8Array([10, 20, 30, 40, 50, 60]);
+    const validSha = await computeSha256Hex(payload.buffer);
+    expect(validSha).toMatch(/^[0-9a-f]{64}$/);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(payload, {
+          status: 200,
+          headers: {
+            'content-type': 'application/octet-stream',
+            'content-length': String(payload.byteLength),
+          },
+        }),
+      ),
+    );
+    await expect(
+      loadOrFetchWeightFile(
+        'mismatch-net',
+        'https://example.test/engines/net.nnue',
+        undefined,
+        { expectedSha256: '0'.repeat(64) },
+      ),
+    ).rejects.toThrow(/checksum mismatch/i);
+    expect(await hasCachedWeight('mismatch-net')).toBe(false);
+
+    // 4. Matching SHA-256 succeeds and persists to IndexedDB; gzipped response skips raw length compare
+    const fetchOk = vi.fn().mockImplementation(
+      async () =>
+        new Response(payload, {
+          status: 200,
+          headers: {
+            'content-type': 'application/octet-stream',
+            'content-encoding': 'gzip',
+            'content-length': '2', // wire size differs from decoded payload
+          },
+        }),
+    );
+    vi.stubGlobal('fetch', fetchOk);
+    const loaded = await loadOrFetchWeightFile(
+      'good-net',
+      'https://example.test/engines/net.nnue',
+      undefined,
+      { expectedSha256: validSha! },
+    );
+    expect(new Uint8Array(loaded)).toEqual(payload);
+    expect(await hasCachedWeight('good-net')).toBe(true);
+    expect(fetchOk).toHaveBeenCalledTimes(1);
+
+    // 5. bypassCache skips IndexedDB and forwards { cache: 'reload' }
+    await loadOrFetchWeightFile('good-net', 'https://example.test/engines/net.nnue', undefined, {
+      expectedSha256: validSha!,
+      bypassCache: true,
+    });
+    expect(fetchOk).toHaveBeenCalledTimes(2);
+    expect(fetchOk).toHaveBeenLastCalledWith('https://example.test/engines/net.nnue', {
+      cache: 'reload',
+    });
+  });
+
+  it('validates WASM magic headers, script content-type, and content-length on fetch', async () => {
+    // Reject non-WASM payload (missing \0asm magic header)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(new Uint8Array([0x50, 0x4b, 0x03, 0x04]), {
+          status: 200,
+          headers: { 'content-type': 'application/wasm', 'content-length': '4' },
+        }),
+      ),
+    );
+    await expect(
+      fetchValidatedWasmBinary('https://example.test/engines/pikafish/pikafish.wasm'),
+    ).rejects.toThrow(/WASM binary header/i);
+
+    // Accept valid \0asm WASM binary
+    const wasmBytes = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
+    const wasmFetch = vi.fn().mockResolvedValue(
+      new Response(wasmBytes, {
+        status: 200,
+        headers: {
+          'content-type': 'application/wasm',
+          'content-length': String(wasmBytes.byteLength),
+        },
+      }),
+    );
+    vi.stubGlobal('fetch', wasmFetch);
+    const buf = await fetchValidatedWasmBinary(
+      'https://example.test/engines/pikafish/pikafish.wasm',
+      { cache: 'reload' },
+    );
+    expect(new Uint8Array(buf)).toEqual(wasmBytes);
+    expect(wasmFetch).toHaveBeenCalledWith('https://example.test/engines/pikafish/pikafish.wasm', {
+      cache: 'reload',
+    });
+
+    // Reject HTML page served for engine JS script
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response('<html>Not Found</html>', {
+          status: 200,
+          headers: { 'content-type': 'text/html' },
+        }),
+      ),
+    );
+    await expect(
+      fetchValidatedScriptText('https://example.test/engines/pikafish/pikafish.js'),
+    ).rejects.toThrow(/content-type/i);
   });
 
   it('prompts for confirmation before clearing engine cache only when offline', () => {

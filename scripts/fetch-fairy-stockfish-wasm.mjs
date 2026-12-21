@@ -12,7 +12,7 @@
  */
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync } from 'node:fs';
-import { mkdir, stat } from 'node:fs/promises';
+import { mkdir, rm, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -136,6 +136,7 @@ async function main() {
 
     const finalHash = await sha256File(nnueDest);
     if (!nnueOverride && EXPECTED_NNUE_SHA256 && finalHash !== EXPECTED_NNUE_SHA256) {
+      await rm(nnueDest, { force: true });
       throw new Error(
         `SHA-256 mismatch for ${DEFAULT_NNUE_FILENAME}: expected ${EXPECTED_NNUE_SHA256}, got ${finalHash}`,
       );

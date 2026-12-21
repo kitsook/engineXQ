@@ -1,5 +1,9 @@
 import { liveAnalyzer } from '@/analysis/liveAnalyzer';
-import { clearEngineStorageCaches, type ClearEngineCacheResult } from '@/engines';
+import {
+  clearEngineStorageCaches,
+  markEnginesForReload,
+  type ClearEngineCacheResult,
+} from '@/engines';
 import { useAnalysisStore } from './analysisStore';
 import { disposeAllEngines, useEngineStore } from './engineStore';
 
@@ -36,5 +40,7 @@ export async function clearEngineCache(): Promise<ClearEngineCacheResult> {
   await disposeAllEngines();
   engine.clearEngineError();
 
-  return clearEngineStorageCaches();
+  const result = await clearEngineStorageCaches();
+  markEnginesForReload();
+  return result;
 }

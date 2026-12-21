@@ -208,9 +208,15 @@ async function main() {
     }
 
     const finalHash = await sha256File(nnueDest);
+    if (!nnueOverride && EXPECTED_NNUE_SHA256 && finalHash !== EXPECTED_NNUE_SHA256) {
+      await rm(nnueDest, { force: true });
+      throw new Error(
+        `SHA-256 mismatch for pikafish.nnue: expected ${EXPECTED_NNUE_SHA256}, got ${finalHash}`,
+      );
+    }
     const info = await stat(nnueDest);
     console.log(
-      `Verified pikafish.nnue (${(info.size / 1048576).toFixed(2)} MB, sha256=${finalHash.slice(0, 12)}...)`,
+      `Verified pikafish.nnue (${(info.size / 1048576).toFixed(2)} MB, sha256=${finalHash})`,
     );
   }
 

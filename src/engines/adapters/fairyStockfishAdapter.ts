@@ -1,3 +1,4 @@
+import { clearEngineForceReload, shouldForceReloadEngine } from '../engineCache';
 import {
   EngineAssetsMissingError,
   type EngineDescriptor,
@@ -10,6 +11,14 @@ import {
 } from '../types';
 
 export const FAIRY_STOCKFISH_DEFAULT_NNUE = 'xiangqi-c07e94a5c7cb.nnue';
+export const FAIRY_STOCKFISH_DEFAULT_NNUE_SHA256 =
+  'c07e94a5c7cbeae443ed79a8fa412875d833a7f8e04333815e39729c59d52e11';
+
+function resolveDefaultFairyStockfishNnueSha256(): string {
+  const buildHash =
+    typeof __ENGINE_NNUE_SHA256__ !== 'undefined' ? __ENGINE_NNUE_SHA256__.fairyStockfish : null;
+  return buildHash || FAIRY_STOCKFISH_DEFAULT_NNUE_SHA256;
+}
 
 export const FAIRY_STOCKFISH_WASM_DESCRIPTOR: EngineDescriptor = {
   id: 'fairy-stockfish-wasm',
@@ -41,6 +50,7 @@ type WorkerOutMessage =
 export interface FairyStockfishAdapterConfig {
   baseUrl?: string;
   nnueUrl?: string;
+  expectedNnueSha256?: string;
 }
 
 export class FairyStockfishWasmAdapter implements XiangqiEngine {
@@ -48,6 +58,7 @@ export class FairyStockfishWasmAdapter implements XiangqiEngine {
 
   private readonly baseUrl: string;
   private readonly nnueUrl: string;
+  private readonly expectedNnueSha256?: string;
   private worker: Worker | null = null;
   private initialized = false;
   private initPromise: Promise<void> | null = null;
@@ -69,6 +80,9 @@ export class FairyStockfishWasmAdapter implements XiangqiEngine {
         : '';
     this.baseUrl = config.baseUrl ?? `${base}/engines/fairy-stockfish`;
     this.nnueUrl = config.nnueUrl ?? `${this.baseUrl}/${FAIRY_STOCKFISH_DEFAULT_NNUE}`;
+    this.expectedNnueSha256 =
+      config.expectedNnueSha256 ??
+      (config.nnueUrl ? undefined : resolveDefaultFairyStockfishNnueSha256());
   }
 
   async init(onProgress?: (progress: EngineInitProgress) => void): Promise<void> {
@@ -126,11 +140,19 @@ export class FairyStockfishWasmAdapter implements XiangqiEngine {
 
       this.worker = worker;
       try {
+        const forceReload = shouldForceReloadEngine(this.descriptor.id);
         await this.sendRequest(
-          { type: 'init', baseUrl: this.baseUrl, nnueUrl: this.nnueUrl },
+          {
+            type: 'init',
+            baseUrl: this.baseUrl,
+            nnueUrl: this.nnueUrl,
+            expectedNnueSha256: this.expectedNnueSha256,
+            forceReload,
+          },
           undefined,
           onProgress,
         );
+        clearEngineForceReload(this.descriptor.id);
         this.initialized = true;
       } catch (err) {
         await this.dispose();
