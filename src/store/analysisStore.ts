@@ -114,7 +114,12 @@ export interface AnalysisStoreState {
   linesFen: string | null;
   currentRedScore: NormalizedScore | null;
   initProgress: EngineInitProgress | null;
-  analysisError: { code?: string; message: string; engineId: string } | null;
+  analysisError: {
+    code?: string;
+    message: string;
+    engineId: string;
+    source?: 'live' | 'hint' | 'review';
+  } | null;
 
   hintMove: HintResult | null;
   hintLoading: boolean;
@@ -330,6 +335,7 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
           engineId,
           code,
           message: err instanceof Error ? err.message : String(err),
+          source: 'live',
         },
       });
     }
@@ -392,6 +398,7 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
           engineId,
           code,
           message: err instanceof Error ? err.message : String(err),
+          source: 'hint',
         },
       });
       return null;
@@ -468,6 +475,7 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
           engineId,
           code,
           message: err instanceof Error ? err.message : String(err),
+          source: 'review',
         },
       });
       return null;

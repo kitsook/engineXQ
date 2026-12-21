@@ -57,7 +57,9 @@
     "fairyStockfishWasmDesc": "支援棋力等級調整的 NNUE WebAssembly 象棋引擎 (GPL-3.0)",
     "fairyStockfishAssetsMissing": "尚未安裝 Fairy-Stockfish WASM 檔案。請執行 `node scripts/fetch-fairy-stockfish-wasm.mjs`，或先切換使用 Wukong JS。",
     "nativeBridgeDesc": "透過本機 WebSocket 橋接執行的原生 UCI／UCCI 引擎",
-    "switchToWukong": "切換至 Wukong JS"
+    "switchToWukong": "切換至 Wukong JS",
+    "clearCacheAndRetry": "清除快取並重試",
+    "clearingCache": "正在清除快取..."
   },
   "engineSettings": {
     "title": "引擎設定與原生橋接",
@@ -75,6 +77,15 @@
     "hashSize": "置換表大小 (Hash)",
     "wasmHashHint": "WASM 引擎置換表上限為 512 MB；連線原生橋接最高支援 4 GB。",
     "wasmHashClampedNote": "WASM 引擎將自動限制為 512 MB，原生引擎將使用完整的 {{size}}。",
+    "cacheTitle": "離線引擎快取",
+    "cacheDesc": "若引擎無法載入或快取檔案損毀，可清除已快取的 WASM 引擎腳本與 NNUE 權重以重新下載；已儲存的棋局與目前對局不會受影響。",
+    "cacheChecking": "檢查中...",
+    "cacheEmpty": "目前無快取",
+    "cacheCached": "已快取",
+    "clearCache": "清除引擎快取",
+    "clearCacheSuccess": "已清除引擎快取，下次使用時將自動重新下載 WASM 腳本與 NNUE 權重。",
+    "clearCacheError": "清除引擎快取失敗。",
+    "clearCacheOfflineConfirm": "目前處於離線狀態。清除引擎快取後，在恢復連線前將無法使用 Pikafish 與 Fairy-Stockfish（Wukong JS 仍可離線使用）。確定要繼續嗎？",
     "registeredEngines": "可用引擎清單",
     "transportNative": "原生 WS"
   },

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   AlertCircle,
   BarChart3,
@@ -8,6 +9,7 @@ import {
   GitBranch,
   Loader2,
   Play,
+  RotateCcw,
   Square,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +21,7 @@ import {
 } from '@/analysis/evalUtils';
 import type { ReviewSpeed, ReviewedPly } from '@/analysis/gameReviewer';
 import { useAnalysisStore } from '@/store/analysisStore';
+import { clearEngineCache, confirmClearEngineCacheIfOffline } from '@/store/engineCacheActions';
 import { useEngineStore } from '@/store/engineStore';
 import { useGameStore } from '@/store/gameStore';
 import { useUiStore } from '@/store/uiStore';
@@ -59,6 +62,32 @@ export function ReviewPanel() {
   const startGameReview = useAnalysisStore((s) => s.startGameReview);
   const cancelGameReview = useAnalysisStore((s) => s.cancelGameReview);
   const toggleShowBestMoveArrow = useAnalysisStore((s) => s.toggleShowBestMoveArrow);
+  const [clearingCache, setClearingCache] = useState(false);
+
+  const errorEngineDesc = analysisError
+    ? availableEngines.find((e) => e.id === analysisError.engineId)
+    : undefined;
+  const canClearCacheAndRetry = Boolean(
+    analysisError &&
+      analysisError.code !== 'ASSETS_MISSING' &&
+      errorEngineDesc?.transport === 'worker-wasm',
+  );
+
+  const handleClearCacheAndRetry = async () => {
+    if (!confirmClearEngineCacheIfOffline(t('engineSettings.clearCacheOfflineConfirm'))) {
+      return;
+    }
+    setClearingCache(true);
+    try {
+      await clearEngineCache();
+      const latestGame = useGameStore.getState();
+      if (latestGame.tree.getActiveLine(latestGame.currentNodeId).length > 1) {
+        void useAnalysisStore.getState().startGameReview();
+      }
+    } finally {
+      setClearingCache(false);
+    }
+  };
 
   void version;
   const mainLine = tree.getMainLine();
@@ -211,14 +240,35 @@ export function ReviewPanel() {
                 : analysisError.message}
             </span>
           </div>
-          {analysisError.engineId !== 'wukong-js' && (
-            <button
-              type="button"
-              onClick={fallbackToWukong}
-              className="self-start rounded-md border border-amber-500/60 bg-amber-700/50 px-2.5 py-1 text-[11px] font-semibold text-amber-100 hover:bg-amber-600/60"
-            >
-              {t('engines.switchToWukong')}
-            </button>
+          {(canClearCacheAndRetry || analysisError.engineId !== 'wukong-js') && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {canClearCacheAndRetry && (
+                <button
+                  type="button"
+                  disabled={clearingCache}
+                  onClick={() => void handleClearCacheAndRetry()}
+                  className="inline-flex items-center gap-1 rounded-md border border-sky-500/60 bg-sky-900/50 px-2.5 py-1 text-[11px] font-semibold text-sky-100 hover:bg-sky-800/60 disabled:opacity-50"
+                >
+                  {clearingCache ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <RotateCcw className="h-3 w-3" />
+                  )}
+                  <span>
+                    {clearingCache ? t('engines.clearingCache') : t('engines.clearCacheAndRetry')}
+                  </span>
+                </button>
+              )}
+              {analysisError.engineId !== 'wukong-js' && (
+                <button
+                  type="button"
+                  onClick={fallbackToWukong}
+                  className="rounded-md border border-amber-500/60 bg-amber-700/50 px-2.5 py-1 text-[11px] font-semibold text-amber-100 hover:bg-amber-600/60"
+                >
+                  {t('engines.switchToWukong')}
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}

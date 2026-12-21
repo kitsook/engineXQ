@@ -1,4 +1,15 @@
-import { AlertCircle, Bot, Cpu, Pause, Play, SkipForward, Users } from 'lucide-react';
+import { useState } from 'react';
+import {
+  AlertCircle,
+  Bot,
+  Cpu,
+  Loader2,
+  Pause,
+  Play,
+  RotateCcw,
+  SkipForward,
+  Users,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { soundManager } from '@/core/audio/soundEffects';
 import {
@@ -13,7 +24,8 @@ import {
   type DifficultyPresetId,
   type EngineDescriptor,
 } from '@/engines';
-import { MVM_DELAY_OPTIONS, type GameMode, useEngineStore } from '@/store/engineStore';
+import { clearEngineCache, confirmClearEngineCacheIfOffline } from '@/store/engineCacheActions';
+import { MVM_DELAY_OPTIONS, isSideAi, type GameMode, useEngineStore } from '@/store/engineStore';
 import { useGameStore } from '@/store/gameStore';
 import { useUiStore } from '@/store/uiStore';
 
@@ -56,9 +68,37 @@ export function EngineModePanel() {
 
   const statusState = useGameStore((s) => s.status.state);
   const setFlipped = useUiStore((s) => s.setFlipped);
+  const [clearingCache, setClearingCache] = useState(false);
 
   const findEngine = (id: string): EngineDescriptor | undefined =>
     availableEngines.find((e) => e.id === id);
+
+  const errorEngineDesc = engineError ? findEngine(engineError.engineId) : undefined;
+  const canClearCacheAndRetry = Boolean(
+    engineError &&
+      engineError.code !== 'ASSETS_MISSING' &&
+      errorEngineDesc?.transport === 'worker-wasm',
+  );
+
+  const handleClearCacheAndRetry = async () => {
+    if (!confirmClearEngineCacheIfOffline(t('engineSettings.clearCacheOfflineConfirm'))) {
+      return;
+    }
+    setClearingCache(true);
+    try {
+      await clearEngineCache();
+      const latestGame = useGameStore.getState();
+      const latestEngine = useEngineStore.getState();
+      if (
+        latestGame.status.state === 'ongoing' &&
+        isSideAi(latestEngine.gameMode, latestEngine.humanSide, latestGame.board.turn)
+      ) {
+        void latestEngine.requestMachineMove();
+      }
+    } finally {
+      setClearingCache(false);
+    }
+  };
 
   const aiSide = humanSide === 'red' ? 'black' : 'red';
   const aiEngineId = aiSide === 'red' ? redEngineId : blackEngineId;
@@ -468,14 +508,35 @@ export function EngineModePanel() {
                 : engineError.message}
             </span>
           </div>
-          {engineError.engineId !== 'wukong-js' && (
-            <button
-              type="button"
-              onClick={fallbackToWukong}
-              className="self-start rounded-md border border-amber-500/60 bg-amber-700/50 px-2.5 py-1 text-[11px] font-semibold text-amber-100 hover:bg-amber-600/60"
-            >
-              {t('engines.switchToWukong')}
-            </button>
+          {(canClearCacheAndRetry || engineError.engineId !== 'wukong-js') && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {canClearCacheAndRetry && (
+                <button
+                  type="button"
+                  disabled={clearingCache}
+                  onClick={() => void handleClearCacheAndRetry()}
+                  className="inline-flex items-center gap-1 rounded-md border border-sky-500/60 bg-sky-900/50 px-2.5 py-1 text-[11px] font-semibold text-sky-100 hover:bg-sky-800/60 disabled:opacity-50"
+                >
+                  {clearingCache ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <RotateCcw className="h-3 w-3" />
+                  )}
+                  <span>
+                    {clearingCache ? t('engines.clearingCache') : t('engines.clearCacheAndRetry')}
+                  </span>
+                </button>
+              )}
+              {engineError.engineId !== 'wukong-js' && (
+                <button
+                  type="button"
+                  onClick={fallbackToWukong}
+                  className="rounded-md border border-amber-500/60 bg-amber-700/50 px-2.5 py-1 text-[11px] font-semibold text-amber-100 hover:bg-amber-600/60"
+                >
+                  {t('engines.switchToWukong')}
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}

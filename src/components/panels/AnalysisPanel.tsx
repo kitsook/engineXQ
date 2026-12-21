@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Activity,
   AlertCircle,
@@ -5,12 +6,14 @@ import {
   EyeOff,
   Lightbulb,
   Loader2,
+  RotateCcw,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatPvMoves, formatRedScore } from '@/analysis/evalUtils';
 import type { AnalysisSpeed } from '@/analysis/liveAnalyzer';
 import { parseIccsMove, serializeFen } from '@/core/xiangqi';
 import { useAnalysisStore } from '@/store/analysisStore';
+import { clearEngineCache, confirmClearEngineCacheIfOffline } from '@/store/engineCacheActions';
 import { isSideAi, shouldAutoTriggerAi, useEngineStore } from '@/store/engineStore';
 import { useGameStore } from '@/store/gameStore';
 import { useUiStore } from '@/store/uiStore';
@@ -55,6 +58,36 @@ export function AnalysisPanel() {
   const toggleShowArrows = useAnalysisStore((s) => s.toggleShowArrows);
   const requestHint = useAnalysisStore((s) => s.requestHint);
   const fallbackToWukong = useAnalysisStore((s) => s.fallbackToWukong);
+  const [clearingCache, setClearingCache] = useState(false);
+
+  const errorEngineDesc = analysisError
+    ? availableEngines.find((e) => e.id === analysisError.engineId)
+    : undefined;
+  const canClearCacheAndRetry = Boolean(
+    analysisError &&
+      analysisError.code !== 'ASSETS_MISSING' &&
+      errorEngineDesc?.transport === 'worker-wasm',
+  );
+
+  const handleClearCacheAndRetry = async () => {
+    if (!confirmClearEngineCacheIfOffline(t('engineSettings.clearCacheOfflineConfirm'))) {
+      return;
+    }
+    const source = analysisError?.source;
+    setClearingCache(true);
+    try {
+      await clearEngineCache();
+      if (useGameStore.getState().status.state === 'ongoing') {
+        if (source === 'hint') {
+          void useAnalysisStore.getState().requestHint();
+        } else {
+          useAnalysisStore.getState().setEnabled(true);
+        }
+      }
+    } finally {
+      setClearingCache(false);
+    }
+  };
 
   const currentFen = serializeFen(board);
   const visibleLines = linesFen === currentFen ? lines : [];
@@ -226,14 +259,35 @@ export function AnalysisPanel() {
                 : analysisError.message}
             </span>
           </div>
-          {analysisError.engineId !== 'wukong-js' && (
-            <button
-              type="button"
-              onClick={fallbackToWukong}
-              className="self-start rounded border border-amber-500/60 bg-amber-700/50 px-2 py-0.5 text-[11px] font-semibold text-amber-100"
-            >
-              {t('engines.switchToWukong')}
-            </button>
+          {(canClearCacheAndRetry || analysisError.engineId !== 'wukong-js') && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {canClearCacheAndRetry && (
+                <button
+                  type="button"
+                  disabled={clearingCache}
+                  onClick={() => void handleClearCacheAndRetry()}
+                  className="inline-flex items-center gap-1 rounded border border-sky-500/60 bg-sky-900/50 px-2 py-0.5 text-[11px] font-semibold text-sky-100 hover:bg-sky-800/60 disabled:opacity-50"
+                >
+                  {clearingCache ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <RotateCcw className="h-3 w-3" />
+                  )}
+                  <span>
+                    {clearingCache ? t('engines.clearingCache') : t('engines.clearCacheAndRetry')}
+                  </span>
+                </button>
+              )}
+              {analysisError.engineId !== 'wukong-js' && (
+                <button
+                  type="button"
+                  onClick={fallbackToWukong}
+                  className="rounded border border-amber-500/60 bg-amber-700/50 px-2 py-0.5 text-[11px] font-semibold text-amber-100 hover:bg-amber-600/60"
+                >
+                  {t('engines.switchToWukong')}
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}

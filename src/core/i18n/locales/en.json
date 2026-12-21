@@ -57,7 +57,9 @@
     "fairyStockfishWasmDesc": "NNUE WebAssembly Xiangqi engine with Skill Level control (GPL-3.0)",
     "fairyStockfishAssetsMissing": "Fairy-Stockfish WASM files are not installed yet. Run `node scripts/fetch-fairy-stockfish-wasm.mjs` or switch to Wukong JS.",
     "nativeBridgeDesc": "Native UCI/UCCI engine via local WebSocket bridge",
-    "switchToWukong": "Switch to Wukong JS"
+    "switchToWukong": "Switch to Wukong JS",
+    "clearCacheAndRetry": "Clear Cache & Retry",
+    "clearingCache": "Clearing cache..."
   },
   "engineSettings": {
     "title": "Engine Settings & Native Bridge",
@@ -75,6 +77,15 @@
     "hashSize": "Hash Table Size",
     "wasmHashHint": "WASM engines cap Hash at 512 MB. Connect the native bridge for up to 4 GB.",
     "wasmHashClampedNote": "WASM engines cap Hash at 512 MB; native engines use the full {{size}}.",
+    "cacheTitle": "Offline Engine Cache",
+    "cacheDesc": "Clear cached WASM engine scripts and NNUE weights if an engine fails to load or data becomes corrupted. Your saved games and current match are kept intact.",
+    "cacheChecking": "Checking...",
+    "cacheEmpty": "Empty",
+    "cacheCached": "Cached",
+    "clearCache": "Clear Engine Cache",
+    "clearCacheSuccess": "Engine cache cleared. WASM scripts and NNUE weights will re-download on next use.",
+    "clearCacheError": "Failed to clear engine cache.",
+    "clearCacheOfflineConfirm": "You appear to be offline. Clearing the engine cache will make Pikafish and Fairy-Stockfish unavailable until you reconnect (Wukong JS will still work). Continue?",
     "registeredEngines": "Available Engines",
     "transportNative": "Native WS"
   },

@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   Cpu,
+  HardDrive,
   Link2,
   Loader2,
   PlugZap,
   Server,
+  Trash2,
   Unplug,
   X,
 } from 'lucide-react';
@@ -15,8 +17,12 @@ import {
   PIKAFISH_WASM_MAX_HASH_MB,
   WASM_HASH_STEPS_MB,
   findNearestHashIndex,
+  formatCacheBytes,
   formatHashLabel,
+  getEngineCacheStats,
+  type EngineCacheStats,
 } from '@/engines';
+import { clearEngineCache, confirmClearEngineCacheIfOffline } from '@/store/engineCacheActions';
 import { useEngineStore } from '@/store/engineStore';
 
 interface EngineSettingsModalProps {
@@ -39,12 +45,54 @@ export function EngineSettingsModal({ open, onClose }: EngineSettingsModalProps)
   const setGlobalPerformance = useEngineStore((s) => s.setGlobalPerformance);
 
   const [urlDraft, setUrlDraft] = useState(bridgeUrl);
+  const [cacheStats, setCacheStats] = useState<EngineCacheStats | null>(null);
+  const [cacheLoading, setCacheLoading] = useState(false);
+  const [clearingCache, setClearingCache] = useState(false);
+  const [cacheFeedback, setCacheFeedback] = useState<'cleared' | 'error' | null>(null);
 
   useEffect(() => {
     if (open) {
       setUrlDraft(bridgeUrl);
     }
   }, [open, bridgeUrl]);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    setCacheLoading(true);
+    setCacheFeedback(null);
+    void getEngineCacheStats()
+      .then((stats) => {
+        if (!cancelled) {
+          setCacheStats(stats);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setCacheLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
+
+  const handleClearEngineCache = async () => {
+    if (!confirmClearEngineCacheIfOffline(t('engineSettings.clearCacheOfflineConfirm'))) {
+      return;
+    }
+    setClearingCache(true);
+    setCacheFeedback(null);
+    try {
+      await clearEngineCache();
+      setCacheStats(await getEngineCacheStats());
+      setCacheFeedback('cleared');
+    } catch {
+      setCacheFeedback('error');
+    } finally {
+      setClearingCache(false);
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -233,7 +281,61 @@ export function EngineSettingsModal({ open, onClose }: EngineSettingsModalProps)
             </div>
           </section>
 
-          {/* Section 3: Registered Engines */}
+          {/* Section 3: Offline Engine Cache (WASM scripts + NNUE weights) */}
+          <section className="rounded-xl border border-stone-800 bg-stone-950/60 p-3.5">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <HardDrive className="h-4 w-4 text-amber-400" />
+                <h3 className="text-sm font-semibold text-stone-100">
+                  {t('engineSettings.cacheTitle')}
+                </h3>
+              </div>
+              <span className="rounded-full border border-stone-700 bg-stone-800 px-2 py-0.5 font-mono text-[11px] font-medium text-stone-300">
+                {cacheLoading
+                  ? t('engineSettings.cacheChecking')
+                  : !cacheStats?.hasCachedData
+                    ? t('engineSettings.cacheEmpty')
+                    : cacheStats.totalBytes > 0
+                      ? formatCacheBytes(cacheStats.totalBytes)
+                      : t('engineSettings.cacheCached')}
+              </span>
+            </div>
+
+            <p className="mb-3 text-stone-400">{t('engineSettings.cacheDesc')}</p>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={clearingCache || cacheLoading || !cacheStats?.hasCachedData}
+                onClick={() => void handleClearEngineCache()}
+                className="flex items-center gap-1.5 rounded-lg border border-red-700/70 bg-red-950/60 px-3 py-1.5 font-semibold text-red-200 transition hover:bg-red-900/60 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {clearingCache ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {clearingCache
+                    ? t('engines.clearingCache')
+                    : t('engineSettings.clearCache')}
+                </span>
+              </button>
+            </div>
+
+            {cacheFeedback === 'cleared' && (
+              <p className="mt-2 rounded-lg border border-emerald-800/70 bg-emerald-950/40 px-2.5 py-1.5 text-emerald-200">
+                {t('engineSettings.clearCacheSuccess')}
+              </p>
+            )}
+            {cacheFeedback === 'error' && (
+              <p className="mt-2 rounded-lg border border-red-800/70 bg-red-950/50 px-2.5 py-1.5 text-red-200">
+                {t('engineSettings.clearCacheError')}
+              </p>
+            )}
+          </section>
+
+          {/* Section 4: Registered Engines */}
           <section className="rounded-xl border border-stone-800 bg-stone-950/60 p-3.5">
             <h3 className="mb-2.5 text-sm font-semibold text-stone-100">
               {t('engineSettings.registeredEngines')} ({availableEngines.length})

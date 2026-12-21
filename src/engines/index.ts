@@ -30,6 +30,7 @@ export * from './protocol';
 export * from './difficulty';
 export * from './registry';
 export * from './weightsCache';
+export * from './engineCache';
 export * from './adapters/wukongAdapter';
 export * from './adapters/pikafishAdapter';
 export * from './adapters/fairyStockfishAdapter';

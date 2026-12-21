@@ -717,4 +717,121 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
     // Pause MvM cleanly
     await page.getByRole('button', { name: 'Pause', exact: true }).click();
   });
+
+  test('Engine Settings clears cached WASM engine scripts & NNUE weights without touching saved games or library cache', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto('/');
+    await page.getByLabel('Language').selectOption('en');
+
+    // Play a move and persist a saved game so we can verify user data survives cache clearing
+    await clickSquare(page, 7, 2);
+    await clickSquare(page, 4, 2);
+    await page.waitForTimeout(350);
+
+    // Seed fake cached NNUE weight in IndexedDB `weights` + engine & library entries in Cache Storage
+    await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const req = indexedDB.open('enginexq-db', 1);
+        req.onupgradeneeded = () => {
+          const upgradeDb = req.result;
+          if (!upgradeDb.objectStoreNames.contains('activeSession')) {
+            upgradeDb.createObjectStore('activeSession', { keyPath: 'id' });
+          }
+          if (!upgradeDb.objectStoreNames.contains('savedGames')) {
+            const store = upgradeDb.createObjectStore('savedGames', { keyPath: 'id' });
+            store.createIndex('by-updatedAt', 'updatedAt');
+          }
+          if (!upgradeDb.objectStoreNames.contains('weights')) {
+            upgradeDb.createObjectStore('weights', { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction('weights', 'readwrite');
+        tx.objectStore('weights').put({
+          id: 'pikafish-nnue-test',
+          data: new ArrayBuffer(2 * 1024 * 1024),
+          size: 2 * 1024 * 1024,
+          updatedAt: Date.now(),
+        });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+
+      const engineCache = await caches.open('enginexq-engine-assets-v1');
+      await engineCache.put(
+        '/engines/pikafish/pikafish.wasm',
+        new Response(new Uint8Array(512 * 1024), {
+          headers: { 'content-length': String(512 * 1024) },
+        }),
+      );
+
+      const libCache = await caches.open('enginexq-library-v3');
+      await libCache.put('/library/catalog.json', new Response('{"packs":[]}'));
+    });
+
+    // Open Engine Settings and verify Offline Engine Cache shows ~2.5 MB
+    await page.getByRole('button', { name: 'Engines' }).click();
+    await expect(page.getByText('Offline Engine Cache')).toBeVisible();
+    await expect(page.getByText('2.5 MB')).toBeVisible();
+
+    const clearBtn = page.getByRole('button', { name: 'Clear Engine Cache' });
+    await expect(clearBtn).toBeEnabled();
+    // Accept offline confirmation prompt if the test runner has no non-loopback network interface
+    page.on('dialog', (dialog) => {
+      void dialog.accept();
+    });
+    await clearBtn.click();
+
+    await expect(
+      page.getByText(
+        'Engine cache cleared. WASM scripts and NNUE weights will re-download on next use.',
+      ),
+    ).toBeVisible();
+    await expect(page.getByText('Empty', { exact: true })).toBeVisible();
+    await expect(clearBtn).toBeDisabled();
+
+    // Verify storage state directly: engine caches gone, library cache & activeSession preserved
+    const storageCheck = await page.evaluate(async () => {
+      const cacheNames = await caches.keys();
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const req = indexedDB.open('enginexq-db', 1);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      const weightCount = await new Promise<number>((resolve, reject) => {
+        const req = db.transaction('weights', 'readonly').objectStore('weights').count();
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      const session = await new Promise<unknown>((resolve, reject) => {
+        const req = db
+          .transaction('activeSession', 'readonly')
+          .objectStore('activeSession')
+          .get('current');
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      db.close();
+      return {
+        hasEngineCache: cacheNames.some((n) => n.startsWith('enginexq-engine-assets-')),
+        hasLibraryCache: cacheNames.includes('enginexq-library-v3'),
+        weightCount,
+        hasSession: Boolean(session),
+      };
+    });
+
+    expect(storageCheck).toEqual({
+      hasEngineCache: false,
+      hasLibraryCache: true,
+      weightCount: 0,
+      hasSession: true,
+    });
+  });
 });
