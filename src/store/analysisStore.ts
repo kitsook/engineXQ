@@ -14,7 +14,7 @@ import {
 } from '@/analysis/liveAnalyzer';
 import { serializeFen } from '@/core/xiangqi';
 import {
-  PikafishAssetsMissingError,
+  EngineAssetsMissingError,
   engineRegistry,
   type EngineInitProgress,
 } from '@/engines';
@@ -317,7 +317,7 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
     } catch (err) {
       if (myRunId !== liveAnalysisRunId) return;
       const code =
-        err instanceof PikafishAssetsMissingError
+        err instanceof EngineAssetsMissingError
           ? err.code
           : (err as { code?: string })?.code;
       set({
@@ -383,7 +383,7 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
     } catch (err) {
       if (myHintId !== hintRunId) return null;
       const code =
-        err instanceof PikafishAssetsMissingError
+        err instanceof EngineAssetsMissingError
           ? err.code
           : (err as { code?: string })?.code;
       set({
@@ -457,7 +457,7 @@ export const useAnalysisStore = create<AnalysisStoreState>((set, get) => ({
       return report;
     } catch (err) {
       const code =
-        err instanceof PikafishAssetsMissingError
+        err instanceof EngineAssetsMissingError
           ? err.code
           : (err as { code?: string })?.code;
       set({

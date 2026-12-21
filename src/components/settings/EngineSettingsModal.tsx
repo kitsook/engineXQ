@@ -269,6 +269,11 @@ export function EngineSettingsModal({ open, onClose }: EngineSettingsModalProps)
                         Multi-PV
                       </span>
                     )}
+                    {eng.capabilities.skillLevel && (
+                      <span className="rounded bg-amber-950/70 px-1.5 py-0.5 text-amber-300">
+                        Skill Level
+                      </span>
+                    )}
                     {eng.capabilities.threads && (
                       <span className="rounded bg-emerald-950/70 px-1.5 py-0.5 text-emerald-300">
                         Threads

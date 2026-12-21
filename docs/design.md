@@ -7,7 +7,7 @@
 **EngineXQ** is an offline-capable Progressive Web App (PWA) for playing and analyzing Chinese Chess (Xiangqi) on desktop and mobile browsers, with optional local native UCI/UCCI engine integration.
 
 - **Stack:** React 19 · TypeScript (strict) · Vite 6 · Tailwind CSS v4 · Zustand 5 · IndexedDB (`idb`) · `i18next` · `vite-plugin-pwa` (`injectManifest`) · Vitest · Playwright.
-- **License:** EngineXQ source is **MIT** (`LICENSE`). The bundled Xiangqi Library includes CCPD (`public/library/ccpd/`, **CC BY 4.0**) and Ming/Qing Classical Manuals (`public/library/classical/`, **Public Domain** historical works extracted from MIT-licensed `.xqf` archives with commentary stripped). Third-party Pikafish WASM (GPL-3.0) and NNUE weights (non-commercial `NNUE-License`) are **never committed to Git**; they are fetched at build/deploy time. See [`THIRD_PARTY_LICENSES.md`](../THIRD_PARTY_LICENSES.md).
+- **License:** EngineXQ source is **MIT** (`LICENSE`). The bundled Xiangqi Library includes CCPD (`public/library/ccpd/`, **CC BY 4.0**) and Ming/Qing Classical Manuals (`public/library/classical/`, **Public Domain** historical works extracted from MIT-licensed `.xqf` archives with commentary stripped). Third-party Pikafish WASM (GPL-3.0), Fairy-Stockfish WASM (GPL-3.0), and NNUE weights (including Pikafish's non-commercial `NNUE-License`) are **never committed to Git**; they are fetched at build/deploy time. See [`THIRD_PARTY_LICENSES.md`](../THIRD_PARTY_LICENSES.md).
 
 ```mermaid
 flowchart TB
@@ -26,6 +26,7 @@ flowchart TB
     Reg["EngineRegistry + resolveDifficulty()"]
     Wukong["WukongEngineAdapter -> wukong.worker.ts (JS)"]
     Pika["PikafishWasmAdapter -> pikafish.worker.ts (WASM + Pthreads)"]
+    Fairy["FairyStockfishWasmAdapter -> fairyStockfish.worker.ts (WASM + Pthreads)"]
     WS["WsEngineAdapter -> NativeBridgeClient (WebSocket)"]
   end
 
@@ -39,9 +40,10 @@ flowchart TB
   Board & Panels --> Stores
   Stores --> Rules
   Stores --> Reg
-  Reg --> Wukong & Pika & WS
+  Reg --> Wukong & Pika & Fairy & WS
   Stores --> IDB
   Pika --> IDB
+  Fairy --> IDB
   WS --> Bridge
   SW -. "Offline cache + SharedArrayBuffer isolation" .-> AppShell
 ```
@@ -55,7 +57,7 @@ flowchart TB
 | `src/core/xiangqi/` | Pure TS, zero-DOM Xiangqi rules engine: `types.ts`, `board.ts`, `movegen.ts`, `fen.ts`, `rules.ts`, `notation.ts`, `moveTree.ts`, `pgn.ts`. |
 | `src/core/i18n/` | `i18next` setup + `locales/{en,zh-TW,zh-CN}.json` (UI chrome only). |
 | `src/core/audio/` | Procedural Web Audio wood-piece sounds (`soundEffects.ts`). |
-| `src/engines/` | Pluggable engine interface (`types.ts`), UCI/UCCI parser/formatter (`protocol.ts`), `registry.ts`, `difficulty.ts`, IndexedDB NNUE cache (`weightsCache.ts`), adapters (`wukongAdapter.ts`, `pikafishAdapter.ts`, `wsEngineAdapter.ts`), Web Workers (`workers/`), and built-in JS engine (`wukong/searchEngine.ts`). |
+| `src/engines/` | Pluggable engine interface (`types.ts`), UCI/UCCI parser/formatter + 0↔1 rank ICCS translation (`protocol.ts`), `registry.ts`, `difficulty.ts`, IndexedDB NNUE cache (`weightsCache.ts`), adapters (`wukongAdapter.ts`, `pikafishAdapter.ts`, `fairyStockfishAdapter.ts`, `wsEngineAdapter.ts`), Web Workers (`workers/`), and built-in JS engine (`wukong/searchEngine.ts`). |
 | `src/analysis/` | Eval normalization & ΔWP move classification (`evalUtils.ts`), dedicated Live Analysis/Hint runner (`liveAnalyzer.ts`, `useLiveAnalysisController.ts`), and batch Post-Game Blunder Reviewer (`gameReviewer.ts`). |
 | `src/store/` | Zustand state: `gameStore.ts`, `engineStore.ts`, `analysisStore.ts`, `uiStore.ts`, plus `useGameEngineController.ts` (HvM / MvM turn loop). |
 | `src/storage/` | IndexedDB schema (`db.ts`), CRUD + `localStorage` fallback (`sessionPersistence.ts`), debounced auto-save hook (`useSessionAutoSave.ts`). |
@@ -63,10 +65,10 @@ flowchart TB
 | `src/library/` | Built-in Xiangqi Library types (`types.ts`) and lazy pack loader / `MoveTree` reconstructor (`libraryLoader.ts`) backed by sharded JSON under `public/library/`. |
 | `src/themes/` | 4 board themes (`boardThemes.ts`) and 4 piece sets (`pieceThemes.ts`). |
 | `src/assets/fonts/` | Subsetted 8.6 KB `xiangqi-brush-bold.woff2` (14 bold modern brush calligraphy glyphs derived from `Bakudai-Bold` for `Traditional Carved`), 5.0 KB `masafont-river-bold.woff2` (5 bold calligraphy glyphs for board river `楚河 漢界`), and 10.0 KB `huiwen-mincho-xiangqi.woff2` (14 antique letterpress Ming glyphs for `Antique Stone` / `ink-seal`). |
-| `src/sw.ts` | Unified Workbox precache + runtime Pikafish JS/WASM cache + COOP/COEP header injector. |
+| `src/sw.ts` | Unified Workbox precache + lazy runtime WASM engine JS/WASM cache + COOP/COEP header injector. |
 | `server/` | Optional local Node.js WebSocket bridge (`bridgeServer.ts`, `engineProcess.ts`, `protocol.ts`) wrapping native UCI/UCCI executables. |
-| `scripts/` | `fetch-pikafish-wasm.mjs` (downloads Pikafish WASM + verified pinned NNUE into gitignored `public/engines/pikafish/`), `build-ccpd-library.ts` (converts/deduplicates CCPD Big5 PGNs into `public/library/ccpd/*.json`), `build-classical-library.ts` + `lib/xqfParser.ts` (clean-room `.xqf` parser converting Ming/Qing manuals with variation trees into `public/library/classical/*.json` and merging `catalog.json`), and `generate-icons.mjs` (Playwright-rendered PWA PNGs). |
-| `tests/` | `tests/unit/` (Vitest, 10 suites) and `tests/e2e/app.spec.ts` (Playwright Chromium E2E across desktop landscape & mobile portrait). |
+| `scripts/` | `fetch-pikafish-wasm.mjs` (downloads Pikafish WASM + verified pinned NNUE into gitignored `public/engines/pikafish/`), `fetch-fairy-stockfish-wasm.mjs` (downloads Fairy-Stockfish WASM + verified pinned Xiangqi NNUE into gitignored `public/engines/fairy-stockfish/`), `build-ccpd-library.ts` (converts/deduplicates CCPD Big5 PGNs into `public/library/ccpd/*.json`), `build-classical-library.ts` + `lib/xqfParser.ts` (clean-room `.xqf` parser converting Ming/Qing manuals with variation trees into `public/library/classical/*.json` and merging `catalog.json`), and `generate-icons.mjs` (Playwright-rendered PWA PNGs). |
+| `tests/` | `tests/unit/` (Vitest, 12 suites) and `tests/e2e/app.spec.ts` (Playwright Chromium E2E across desktop landscape & mobile portrait). |
 
 ---
 
@@ -106,24 +108,29 @@ All engines implement the `XiangqiEngine` interface (`init`, `setOptions`, `newG
    - Fetches and caches the pinned ~48.4 MB `pikafish.nnue` (`Pikafish.2026-09-06.7z`, key `pikafish-nnue-2026-09-06`) in IndexedDB (`weightsCache.ts`), writes it to `/pikafish.nnue` in Emscripten FS **before** calling `pikafish_initialize()`, then sends `EvalFile` via `pikafish_command()`.
    - Requires `crossOriginIsolated && SharedArrayBuffer` for pthreads; falls back cleanly to single-thread builds (`pikafish-st.js`) if present or reports a clear error.
    - Tracks `appliedThreads`, `appliedHash`, and `appliedMultiPV` so `setoption` is only sent when values actually change (preventing pthread pool teardown and hash wipes on every move).
-3. **Native UCI/UCCI Bridge (`server/`)** — Local WebSocket server (`ws://127.0.0.1:8787`) spawning configured binaries from `server/engines.json` via `NativeEngineProcess` (`server/src/engineProcess.ts`) and registering them dynamically into `engineRegistry`.
+3. **Fairy-Stockfish WASM (`fairy-stockfish-wasm`)** — Runs inside `fairyStockfish.worker.ts`:
+   - Loads `fairy-stockfish-nnue.wasm@1.1.12` (`stockfish.js`, `stockfish.wasm`, `stockfish.worker.js`, Emscripten 2.0.26 with dynamic pthread spawning and 2 GB max shared memory), pre-fetching `stockfish.wasm` into `wasmBinary` and shadowing `importScripts` in the factory loader so `ENVIRONMENT_IS_WORKER` resolves cleanly inside a Vite module worker.
+   - Strictly NNUE-only: fetches and caches the pinned ~10.7 MB `xiangqi-c07e94a5c7cb.nnue` (key `fairy-stockfish-xiangqi-nnue-c07e94a5c7cb`) in IndexedDB (`weightsCache.ts`), writes it to `/xiangqi-c07e94a5c7cb.nnue` in Emscripten FS, sets `UCI_Variant xiangqi`, `Use NNUE true`, `EvalFile`, and probes `eval` on init to verify NNUE activation.
+   - Translates between EngineXQ's 0-based ICCS (`a0..i9`) and Fairy-Stockfish's 1-based Xiangqi UCI ranks (`a1..i10`) via `{ oneBasedRanks: true }` in `src/engines/protocol.ts`.
+   - Supports native `Skill Level` (`0..20`, mapped to presets and Custom slider), tracking `appliedThreads`, `appliedHash`, `appliedMultiPV`, and `appliedSkillLevel` (resetting to `20` when omitted so pooled workers never leak weakened skill into full-strength play, Live Analysis, Hints, or Post-Game Review).
+4. **Native UCI/UCCI Bridge (`server/`)** — Local WebSocket server (`ws://127.0.0.1:8787`) spawning configured binaries from `server/engines.json` via `NativeEngineProcess` (`server/src/engineProcess.ts`) and registering them dynamically into `engineRegistry`.
 
 ### Critical Engine Protocol Invariants
 - **Always forward move history:** Gameplay (`engineStore.ts`), Live Analysis, Hint, and Post-Game Review send `position fen <rootFen> moves <m1 m2 ...>` rather than only the current FEN, enabling built-in Xiangqi repetition and perpetual-check/chase detection.
-- **Preserve scored PV lines against `currmove`:** Both `pikafish.worker.ts` and `server/src/engineProcess.ts` ignore scoreless UCI `info` progress lines (e.g., `info depth 22 currmove h2e2 currmovenumber 1`) and avoid letting aspiration `lowerbound`/`upperbound` lines clobber an exact score at the same depth.
-- **Clean `stop` handshake:** Both `pikafish.worker.ts` and `server/src/engineProcess.ts` await `bestmove` (with a 1.5s timeout) when stopping an active search before starting the next `position` + `go`, preventing stale `bestmove` responses from terminating a new search (essential for `go infinite`).
-- **Always forward `threads` & `hash`:** `resolveDifficulty()` in `src/engines/difficulty.ts` applies configured `threads` and `hashMb` on **all** difficulty presets (`Beginner` → `Grandmaster` as well as `Custom`) whenever the engine declares those capabilities. Pikafish WASM clamps `Threads` to `8` and `Hash` to `512 MB` (safe headroom inside the 1 GB WASM heap), while native bridge engines support power-of-2 Hash sizes up to `4 GB`. Default Hash is device-aware (`128 MB` on desktop, `32 MB` on mobile / ≤4 GB RAM, `16 MB` on ≤2 GB RAM).
+- **Preserve scored PV lines against `currmove`:** `pikafish.worker.ts`, `fairyStockfish.worker.ts`, and `server/src/engineProcess.ts` ignore scoreless UCI `info` progress lines (e.g., `info depth 22 currmove h2e2 currmovenumber 1`) and avoid letting aspiration `lowerbound`/`upperbound` lines clobber an exact score at the same depth.
+- **Clean `stop` handshake:** `pikafish.worker.ts`, `fairyStockfish.worker.ts`, and `server/src/engineProcess.ts` await `bestmove` (with a 1.5s timeout) when stopping an active search before starting the next `position` + `go`, preventing stale `bestmove` responses from terminating a new search (essential for `go infinite`).
+- **Always forward `threads` & `hash`:** `resolveDifficulty()` in `src/engines/difficulty.ts` applies configured `threads` and `hashMb` on **all** difficulty presets (`Beginner` → `Grandmaster` as well as `Custom`) whenever the engine declares those capabilities. Browser WASM engines clamp `Threads` to `8` and `Hash` to `512 MB` (safe headroom inside the WASM linear heap), while native bridge engines support power-of-2 Hash sizes up to `4 GB`. Default Hash is device-aware (`128 MB` on desktop, `32 MB` on mobile / ≤4 GB RAM, `16 MB` on ≤2 GB RAM).
 
 ---
 
 ## 6. Analysis, Hints & Post-Game Review (`src/analysis/`)
 
-- **Isolated Worker / Process (`LiveAnalyzer`):** Live Analysis & Hints use their own dedicated engine instance (separate Web Worker for Wukong/Pikafish, and isolated `instanceId` process handle on the Native WS Bridge) so they never collide with the gameplay worker pool. `useLiveAnalysisController` pauses Live Analysis during HvM AI turns or while a batch review is running, while allowing real-time Multi-PV analysis to run concurrently alongside MvM playback.
-- **4-Tier Live Analysis / Hint Speed (`AnalysisPanel.tsx`):** `Fast`, `Standard` (default), `Deep`, and `∞` (Continuous — sends `go infinite` on Pikafish/Native or stepped deepening on Wukong until a move is made or stopped; Hint uses `Deep` when `∞` is selected).
+- **Isolated Worker / Process (`LiveAnalyzer`):** Live Analysis & Hints use their own dedicated engine instance (separate Web Worker for Wukong/Pikafish/Fairy-Stockfish, and isolated `instanceId` process handle on the Native WS Bridge) so they never collide with the gameplay worker pool. `useLiveAnalysisController` pauses Live Analysis during HvM AI turns or while a batch review is running, while allowing real-time Multi-PV analysis to run concurrently alongside MvM playback.
+- **4-Tier Live Analysis / Hint Speed (`AnalysisPanel.tsx`):** `Fast`, `Standard` (default), `Deep`, and `∞` (Continuous — sends `go infinite` on WASM/Native UCI engines or stepped deepening on Wukong until a move is made or stopped; Hint uses `Deep` when `∞` is selected).
 - **3-Tier Post-Game Review (`ReviewPanel.tsx` & `gameReviewer.ts`):**
-  - `Fast`: Wukong `d2/0.22s` · Pikafish/Native `d8/0.3s`
-  - `Standard`: Wukong `d3/0.55s` · Pikafish/Native `d11/0.8s`
-  - `Deep`: Wukong `d7/2.0s` · Pikafish/Native `d22/2.5s`
+  - `Fast`: Wukong `d2/0.22s` · WASM/Native UCI `d8/0.3s`
+  - `Standard`: Wukong `d3/0.55s` · WASM/Native UCI `d11/0.8s`
+  - `Deep`: Wukong `d7/2.0s` · WASM/Native UCI `d22/2.5s`
   - Shares the Analysis/Review engine selector (visible in both tabs) and configured `threads`/`hash`.
   - Reviews the **active line** (`tree.getActiveLine(currentNodeId)`) rather than only the main line, recording variation divergence metadata (`isVariation`, `branchStartPly`, `branchNodeId`) for graph markers, branch indicators, and inline badges on side-variation pills.
   - Evaluates terminal checkmate/stalemate (`generateLegalMoves(board).length === 0`) and insufficient-material positions directly without calling the engine (which would otherwise return `bestmove (none)` with no score).
@@ -155,12 +162,12 @@ Future changes **must preserve** these product decisions:
 
 ## 8. Storage, PWA & Deployment
 
-- **IndexedDB (`enginexq-db`, v1):** Three object stores: `activeSession` (single key `'current'`), `savedGames` (indexed by `updatedAt`), and `weights` (NNUE `ArrayBuffer` keyed by versioned ID e.g. `pikafish-nnue-2026-09-06`).
+- **IndexedDB (`enginexq-db`, v1):** Three object stores: `activeSession` (single key `'current'`), `savedGames` (indexed by `updatedAt`), and `weights` (NNUE `ArrayBuffer` keyed by versioned ID e.g. `pikafish-nnue-2026-09-06`, `fairy-stockfish-xiangqi-nnue-c07e94a5c7cb`).
 - **Unified Service Worker (`src/sw.ts`):**
   - Built via `vite-plugin-pwa` `injectManifest` (MUST keep literal `self.__WB_MANIFEST` token for Workbox manifest injection).
-  - Precaches app shell + `woff2` + icons (`globPatterns` in `vite.config.ts`, explicitly excluding `library/**` via `globIgnores` so the 14 MB library packs are never eagerly precached).
-  - Runtime CacheFirst for `/engines/pikafish/` JS/WASM assets (explicitly skips `.nnue`, which lives in IndexedDB) and `/library/*.json` packs (stored in versioned `LIBRARY_CACHE`, currently `enginexq-library-v3`, with NetworkFirst + offline cache fallback for `/library/catalog.json`). On `activate`, any older `enginexq-library-*` caches are automatically purged.
-  - Injects `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: credentialless`, and `Cross-Origin-Resource-Policy: cross-origin` onto all same-origin responses so `SharedArrayBuffer` / Pikafish pthreads work on static hosts like GitHub Pages (which cannot set custom HTTP headers). `src/main.tsx` reloads once on first visit if `crossOriginIsolated` is false after SW activation.
+  - Precaches app shell + `woff2` + icons (`globPatterns` in `vite.config.ts`, explicitly excluding `library/**` and `engines/**` via `globIgnores` so the 14 MB library packs and WASM engine binaries are never eagerly precached).
+  - Runtime CacheFirst for `/engines/` JS/WASM/worker assets (`ENGINE_ASSETS_CACHE`, explicitly skips `.nnue`, which lives in IndexedDB) and `/library/*.json` packs (stored in versioned `LIBRARY_CACHE`, currently `enginexq-library-v3`, with NetworkFirst + offline cache fallback for `/library/catalog.json`). On `activate`, any older `enginexq-library-*`, legacy `enginexq-pikafish-assets-*`, or outdated `enginexq-engine-assets-*` caches are automatically purged.
+  - Injects `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: credentialless`, and `Cross-Origin-Resource-Policy: cross-origin` onto all same-origin responses so `SharedArrayBuffer` / WASM pthreads work on static hosts like GitHub Pages (which cannot set custom HTTP headers). `src/main.tsx` reloads once on first visit if `crossOriginIsolated` is false after SW activation.
 - **Built-in Library Regeneration & Cache Invalidation:**
   - **Regenerate CCPD packs:** Clone the upstream dataset (`Yvonne761/Chinese-Chess-Practical-Dataset`) to a temporary folder outside the repo, then run:
     ```bash
@@ -175,7 +182,7 @@ Future changes **must preserve** these product decisions:
   - **Invalidate PWA cache for deployed users:** Because `ccpd/*.json` and `classical/*.json` packs are served `CacheFirst`, **bump `LIBRARY_CACHE`** in `src/sw.ts` (e.g., `enginexq-library-v3` → `enginexq-library-v4`) whenever committed pack contents change. On the next SW activation, `src/sw.ts` deletes all older `enginexq-library-*` caches automatically.
   - **Clear cache locally during dev/debugging:** Delete `enginexq-library-*` in browser DevTools → **Application → Cache Storage** (or run `caches.keys().then(ks => ks.filter(k => k.startsWith('enginexq-library-')).forEach(k => caches.delete(k)))` in the browser console) and reload. In unit tests, call `resetLibraryCache()` from `src/library/libraryLoader.ts` to clear the in-memory promise cache.
 - **GitHub Pages Deployment (`.github/workflows/deploy-pages.yml`):**
-  - Downloads Pikafish WASM + verified pinned NNUE during CI (`node scripts/fetch-pikafish-wasm.mjs`), builds with `VITE_BASE_PATH="/<repo>/"`, and deploys via `actions/deploy-pages`.
+  - Downloads Pikafish WASM + pinned NNUE (`node scripts/fetch-pikafish-wasm.mjs`) and Fairy-Stockfish WASM + pinned Xiangqi NNUE (`node scripts/fetch-fairy-stockfish-wasm.mjs`) during CI, builds with `VITE_BASE_PATH="/<repo>/"`, and deploys via `actions/deploy-pages`.
 
 ---
 
@@ -184,13 +191,13 @@ Future changes **must preserve** these product decisions:
 ```bash
 npm run typecheck   # Strict TypeScript check
 npm run lint        # ESLint (0 errors, 0 warnings expected)
-npm test            # Vitest unit & integration suite (70 tests across 12 files)
+npm test            # Vitest unit & integration suite (87 tests across 12 files)
 npm run build       # TypeScript + Vite bundle + Workbox SW (dist/)
-npm run test:e2e    # Playwright E2E suite (13 tests; runs against dist/ via vite preview)
+npm run test:e2e    # Playwright E2E suite (16 tests; runs against dist/ via vite preview)
 ```
 
 ### Pitfalls to Remember
 1. **Always `npm run build` before `npm run test:e2e`:** `playwright.config.ts` serves `dist/` via `npm run preview`, not the Vite dev server.
-2. **Pikafish assets are gitignored:** `public/engines/pikafish/` is excluded from Git by design. If missing locally, run `node scripts/fetch-pikafish-wasm.mjs`. The Pikafish E2E test auto-skips if assets are absent and runs live when present.
-3. **Never commit engine binaries or weights:** Keep `public/engines/pikafish/*` (except `README.md`) out of Git to preserve the clean MIT source tree.
+2. **WASM engine assets are gitignored:** `public/engines/pikafish/` and `public/engines/fairy-stockfish/` binaries/weights are excluded from Git by design. If missing locally, run `node scripts/fetch-pikafish-wasm.mjs` and `node scripts/fetch-fairy-stockfish-wasm.mjs`. Their respective Playwright E2E tests auto-skip if assets are absent and run live when present.
+3. **Never commit engine binaries or weights:** Keep `public/engines/**/*` (except `README.md`) out of Git to preserve the clean MIT source tree.
 4. **Always bump `LIBRARY_CACHE` when regenerating `public/library/`:** Pack JSONs are served `CacheFirst` by `src/sw.ts`; increment `LIBRARY_CACHE` (`enginexq-library-vN`) so returning PWA users automatically evict stale packs on activation.

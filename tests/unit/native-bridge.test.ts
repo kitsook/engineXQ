@@ -169,6 +169,7 @@ describe('Optional Local Native Engine Bridge (UCI & UCCI)', () => {
     // Built-in browser engines remain registered
     expect(engineRegistry.has('wukong-js')).toBe(true);
     expect(engineRegistry.has('pikafish-wasm')).toBe(true);
+    expect(engineRegistry.has('fairy-stockfish-wasm')).toBe(true);
   });
 
   it('closes promptly even while a client WebSocket is still connected', async () => {

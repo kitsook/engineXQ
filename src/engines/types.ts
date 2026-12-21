@@ -99,6 +99,16 @@ export interface XiangqiEngine {
   dispose(): Promise<void>;
 }
 
+export class EngineAssetsMissingError extends Error {
+  readonly code = 'ASSETS_MISSING';
+  readonly engineId?: string;
+  constructor(message: string, engineId?: string) {
+    super(message);
+    this.name = 'EngineAssetsMissingError';
+    this.engineId = engineId;
+  }
+}
+
 export interface CustomDifficultyConfig {
   depth: number;
   movetimeMs: number;

@@ -1,9 +1,45 @@
 import type { EngineInfo, EngineProtocol, EngineScore, SearchRequest } from './types';
 
-export function formatPositionCommand(fen: string, moves?: string[]): string {
+export interface ProtocolCoordinateOptions {
+  /**
+   * When true, translates between EngineXQ's 0-based ICCS ranks (`a0..i9`) and
+   * 1-based Xiangqi UCI ranks (`a1..i10`, used by Fairy-Stockfish `UCI_Variant xiangqi`).
+   */
+  oneBasedRanks?: boolean;
+}
+
+const ICCS_0_MOVE_RE = /^([a-i])([0-9])([a-i])([0-9])$/;
+const ICCS_1_MOVE_RE = /^([a-i])(10|[1-9])([a-i])(10|[1-9])$/;
+
+/**
+ * Converts a 0-based Xiangqi ICCS move (`a0..i9`, e.g. `h2e2`, `h9g7`) to
+ * 1-based UCI coordinates (`a1..i10`, e.g. `h3e3`, `h10g8`).
+ */
+export function iccs0To1(move: string): string {
+  const m = ICCS_0_MOVE_RE.exec(move);
+  if (!m) return move;
+  return `${m[1]}${Number(m[2]) + 1}${m[3]}${Number(m[4]) + 1}`;
+}
+
+/**
+ * Converts a 1-based Xiangqi UCI move (`a1..i10`, e.g. `h3e3`, `h10g8`) to
+ * EngineXQ's 0-based ICCS coordinates (`a0..i9`, e.g. `h2e2`, `h9g7`).
+ */
+export function iccs1To0(move: string): string {
+  const m = ICCS_1_MOVE_RE.exec(move);
+  if (!m) return move;
+  return `${m[1]}${Number(m[2]) - 1}${m[3]}${Number(m[4]) - 1}`;
+}
+
+export function formatPositionCommand(
+  fen: string,
+  moves?: string[],
+  options?: ProtocolCoordinateOptions,
+): string {
   const base = `position fen ${fen}`;
   if (moves && moves.length > 0) {
-    return `${base} moves ${moves.join(' ')}`;
+    const formatted = options?.oneBasedRanks ? moves.map(iccs0To1) : moves;
+    return `${base} moves ${formatted.join(' ')}`;
   }
   return base;
 }
@@ -46,7 +82,10 @@ export function formatGoCommand(
 /**
  * Parses a UCI or UCCI `info ...` output line into a structured EngineInfo object.
  */
-export function parseInfoLine(line: string): EngineInfo | null {
+export function parseInfoLine(
+  line: string,
+  options?: ProtocolCoordinateOptions,
+): EngineInfo | null {
   const trimmed = line.trim();
   if (!trimmed.startsWith('info ')) return null;
 
@@ -139,7 +178,12 @@ export function parseInfoLine(line: string): EngineInfo | null {
         break;
       }
       case 'pv': {
-        const pvMoves = tokens.slice(i + 1).filter((m) => /^[a-i][0-9][a-i][0-9]$/.test(m));
+        const pvMoves = options?.oneBasedRanks
+          ? tokens
+              .slice(i + 1)
+              .filter((m) => ICCS_1_MOVE_RE.test(m))
+              .map(iccs1To0)
+          : tokens.slice(i + 1).filter((m) => ICCS_0_MOVE_RE.test(m));
         if (pvMoves.length > 0) {
           info.pv = pvMoves;
           hasData = true;
@@ -161,18 +205,28 @@ export interface ParsedBestMove {
 /**
  * Parses UCI `bestmove h2e2 ponder h9g7` or UCCI `bestmove h2e2` / `nobestmove`.
  */
-export function parseBestMoveLine(line: string): ParsedBestMove | null {
+export function parseBestMoveLine(
+  line: string,
+  options?: ProtocolCoordinateOptions,
+): ParsedBestMove | null {
   const trimmed = line.trim();
   if (trimmed === 'nobestmove') {
     return { bestMove: '' };
   }
   if (!trimmed.startsWith('bestmove ')) return null;
   const parts = trimmed.split(/\s+/);
-  const bestMove = parts[1] ?? '';
-  if (!bestMove || bestMove === '(none)') {
+  const rawBestMove = parts[1] ?? '';
+  if (!rawBestMove || rawBestMove === '(none)') {
     return { bestMove: '' };
   }
+  const bestMove = options?.oneBasedRanks ? iccs1To0(rawBestMove) : rawBestMove;
   const ponderIdx = parts.indexOf('ponder');
-  const ponder = ponderIdx !== -1 ? parts[ponderIdx + 1] : undefined;
+  const rawPonder = ponderIdx !== -1 ? parts[ponderIdx + 1] : undefined;
+  const ponder =
+    rawPonder && rawPonder !== '(none)'
+      ? options?.oneBasedRanks
+        ? iccs1To0(rawPonder)
+        : rawPonder
+      : undefined;
   return ponder ? { bestMove, ponder } : { bestMove };
 }

@@ -54,6 +54,8 @@
     "wukongDesc": "Fast built-in JavaScript Xiangqi engine",
     "pikafishWasmDesc": "Strong NNUE WebAssembly Xiangqi engine (GPL-3.0)",
     "pikafishAssetsMissing": "Pikafish WASM files are not installed yet. Run `node scripts/fetch-pikafish-wasm.mjs` or switch to Wukong JS.",
+    "fairyStockfishWasmDesc": "NNUE WebAssembly Xiangqi engine with Skill Level control (GPL-3.0)",
+    "fairyStockfishAssetsMissing": "Fairy-Stockfish WASM files are not installed yet. Run `node scripts/fetch-fairy-stockfish-wasm.mjs` or switch to Wukong JS.",
     "nativeBridgeDesc": "Native UCI/UCCI engine via local WebSocket bridge",
     "switchToWukong": "Switch to Wukong JS"
   },
@@ -71,8 +73,8 @@
     "singleThread": "Single-Thread Fallback",
     "threads": "CPU Threads",
     "hashSize": "Hash Table Size",
-    "wasmHashHint": "Pikafish WASM caps Hash at 512 MB (1 GB WASM heap). Connect the native bridge for up to 4 GB.",
-    "wasmHashClampedNote": "Pikafish WASM caps Hash at 512 MB; native engines use the full {{size}}.",
+    "wasmHashHint": "WASM engines cap Hash at 512 MB. Connect the native bridge for up to 4 GB.",
+    "wasmHashClampedNote": "WASM engines cap Hash at 512 MB; native engines use the full {{size}}.",
     "registeredEngines": "Available Engines",
     "transportNative": "Native WS"
   },

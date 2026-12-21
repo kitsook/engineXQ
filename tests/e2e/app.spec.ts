@@ -450,6 +450,51 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
     await expect(page.getByText('Red to move')).toBeVisible();
   });
 
+  test('Fairy-Stockfish (WASM) initializes with Xiangqi NNUE, exposes Skill Level, plays a legal reply, and runs Live Analysis when assets are installed', async ({
+    page,
+  }) => {
+    const hasFairyStockfish =
+      existsSync(resolve(process.cwd(), 'public/engines/fairy-stockfish/stockfish.js')) &&
+      existsSync(resolve(process.cwd(), 'public/engines/fairy-stockfish/stockfish.wasm')) &&
+      existsSync(resolve(process.cwd(), 'public/engines/fairy-stockfish/stockfish.worker.js')) &&
+      existsSync(
+        resolve(process.cwd(), 'public/engines/fairy-stockfish/xiangqi-c07e94a5c7cb.nnue'),
+      );
+    test.skip(!hasFairyStockfish, 'Fairy-Stockfish WASM assets not downloaded');
+
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto('/');
+    await page.getByLabel('Language').selectOption('en');
+
+    await page.getByRole('button', { name: 'vs AI', exact: true }).click();
+    await page.locator('select[aria-label="Engine"]').selectOption('fairy-stockfish-wasm');
+
+    // Verify Custom difficulty exposes Fairy-Stockfish's Skill Level slider
+    await page.locator('select[aria-label="Difficulty"]').selectOption('custom');
+    await expect(page.getByLabel('Black Skill Level')).toBeVisible();
+
+    await page.locator('select[aria-label="Difficulty"]').selectOption('beginner');
+
+    // Play 炮二平五 (h2e2 -> h3e3) as Red
+    await clickSquare(page, 7, 2);
+    await clickSquare(page, 4, 2);
+
+    // Fairy-Stockfish loads NNUE into WASM FS, translates coordinates, and replies with Ply 2
+    await expect(page.getByText('Ply 2')).toBeVisible({ timeout: 25_000 });
+    await expect(page.getByText('Red to move')).toBeVisible();
+
+    // Switch to Live Analysis with Fairy-Stockfish (WASM) and verify Multi-PV output renders
+    await page.getByRole('button', { name: 'Analysis' }).last().click();
+    await page.getByLabel('Engine').last().selectOption('fairy-stockfish-wasm');
+    await page.getByRole('button', { name: 'Fast', exact: true }).click();
+    await page.getByRole('button', { name: 'Live Analysis' }).click();
+
+    await expect(page.locator('button[title="Click to play this move"]').first()).toBeVisible({
+      timeout: 25_000,
+    });
+    await expect(page.locator('[aria-label^="Evaluation "]')).toBeVisible();
+  });
+
   test('Built-in Xiangqi Library: browse categories, Play vs AI with solution reveal, and Study master games', async ({
     page,
   }) => {

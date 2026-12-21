@@ -39,6 +39,9 @@ jobs:
       - name: Download Pikafish WASM & matching NNUE (not stored in git)
         run: node scripts/fetch-pikafish-wasm.mjs
 
+      - name: Download Fairy-Stockfish WASM & matching Xiangqi NNUE (not stored in git)
+        run: node scripts/fetch-fairy-stockfish-wasm.mjs
+
       - name: Run unit tests & typecheck
         run: npm test && npm run typecheck
 

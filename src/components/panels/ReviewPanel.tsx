@@ -203,7 +203,11 @@ export function ReviewPanel() {
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-400" />
             <span>
               {analysisError.code === 'ASSETS_MISSING'
-                ? t('engines.pikafishAssetsMissing')
+                ? analysisError.engineId === 'fairy-stockfish-wasm'
+                  ? t('engines.fairyStockfishAssetsMissing')
+                  : analysisError.engineId === 'pikafish-wasm'
+                    ? t('engines.pikafishAssetsMissing')
+                    : analysisError.message
                 : analysisError.message}
             </span>
           </div>

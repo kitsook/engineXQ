@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { normalizeScoreToRed, type NormalizedScore } from '@/analysis/evalUtils';
 import {
-  PikafishAssetsMissingError,
+  EngineAssetsMissingError,
   createDefaultCustomDifficulty,
   engineRegistry,
   nativeBridgeClient,
@@ -577,7 +577,7 @@ export const useEngineStore = create<EngineStoreState>((set, get) => ({
     } catch (err) {
       if (searchGeneration !== myGen) return false;
       const code =
-        err instanceof PikafishAssetsMissingError
+        err instanceof EngineAssetsMissingError
           ? err.code
           : (err as { code?: string })?.code;
       set({

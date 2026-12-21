@@ -64,7 +64,7 @@ export default defineConfig({
       },
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,json,wasm,woff2}'],
-        globIgnores: ['library/**'],
+        globIgnores: ['library/**', 'engines/**'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
       },
     }),

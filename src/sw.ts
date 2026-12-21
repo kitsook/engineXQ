@@ -20,7 +20,7 @@ interface SwGlobalScope {
 
 declare const self: SwGlobalScope;
 
-const PIKAFISH_CACHE = 'enginexq-pikafish-assets-v1';
+const ENGINE_ASSETS_CACHE = 'enginexq-engine-assets-v1';
 const LIBRARY_CACHE = 'enginexq-library-v3';
 const precache = new PrecacheController();
 precache.addToCacheList(self.__WB_MANIFEST);
@@ -57,7 +57,12 @@ self.addEventListener('activate', (event) => {
       const cacheNames = await caches.keys();
       await Promise.all(
         cacheNames
-          .filter((name) => name.startsWith('enginexq-library-') && name !== LIBRARY_CACHE)
+          .filter(
+            (name) =>
+              (name.startsWith('enginexq-library-') && name !== LIBRARY_CACHE) ||
+              name.startsWith('enginexq-pikafish-assets-') ||
+              (name.startsWith('enginexq-engine-assets-') && name !== ENGINE_ASSETS_CACHE),
+          )
           .map((name) => caches.delete(name)),
       );
       await precache.activate(event);
@@ -75,9 +80,10 @@ async function handleSameOriginGet(request: Request): Promise<Response> {
     return withCoiHeaders(precached);
   }
 
-  // 2. Runtime CacheFirst for Pikafish JS/WASM assets (NNUE weights are cached in IndexedDB)
-  if (url.pathname.includes('/engines/pikafish/') && !url.pathname.endsWith('.nnue')) {
-    const cache = await caches.open(PIKAFISH_CACHE);
+  // 2. Runtime CacheFirst for lazy-loaded WASM engine JS/WASM assets
+  //    (NNUE weights are cached separately in IndexedDB)
+  if (url.pathname.includes('/engines/') && !url.pathname.endsWith('.nnue')) {
+    const cache = await caches.open(ENGINE_ASSETS_CACHE);
     const cached = await cache.match(request);
     if (cached) {
       return withCoiHeaders(cached);

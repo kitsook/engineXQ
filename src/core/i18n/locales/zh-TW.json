@@ -54,6 +54,8 @@
     "wukongDesc": "內建高速 JavaScript 象棋引擎",
     "pikafishWasmDesc": "強大 NNUE WebAssembly 象棋引擎 (GPL-3.0)",
     "pikafishAssetsMissing": "尚未安裝 Pikafish WASM 檔案。請執行 `node scripts/fetch-pikafish-wasm.mjs`，或先切換使用 Wukong JS。",
+    "fairyStockfishWasmDesc": "支援棋力等級調整的 NNUE WebAssembly 象棋引擎 (GPL-3.0)",
+    "fairyStockfishAssetsMissing": "尚未安裝 Fairy-Stockfish WASM 檔案。請執行 `node scripts/fetch-fairy-stockfish-wasm.mjs`，或先切換使用 Wukong JS。",
     "nativeBridgeDesc": "透過本機 WebSocket 橋接執行的原生 UCI／UCCI 引擎",
     "switchToWukong": "切換至 Wukong JS"
   },
@@ -71,8 +73,8 @@
     "singleThread": "單執行緒相容模式",
     "threads": "CPU 執行緒數",
     "hashSize": "置換表大小 (Hash)",
-    "wasmHashHint": "Pikafish WASM 置換表上限為 512 MB（受 1 GB 記憶體上限約束）；連線原生橋接最高支援 4 GB。",
-    "wasmHashClampedNote": "Pikafish WASM 將自動限制為 512 MB，原生引擎將使用完整的 {{size}}。",
+    "wasmHashHint": "WASM 引擎置換表上限為 512 MB；連線原生橋接最高支援 4 GB。",
+    "wasmHashClampedNote": "WASM 引擎將自動限制為 512 MB，原生引擎將使用完整的 {{size}}。",
     "registeredEngines": "可用引擎清單",
     "transportNative": "原生 WS"
   },

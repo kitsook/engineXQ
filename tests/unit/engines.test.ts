@@ -8,8 +8,10 @@ import {
   parseIccsMove,
 } from '@/core/xiangqi';
 import {
+  EngineAssetsMissingError,
   NATIVE_HASH_STEPS_MB,
   PIKAFISH_WASM_MAX_HASH_MB,
+  PikafishAssetsMissingError,
   WASM_HASH_STEPS_MB,
   WukongEngineAdapter,
   clampHashForEngine,
@@ -25,6 +27,8 @@ import {
   getCustomThinkTimeSteps,
   getHashStepsForEngine,
   getMaxCustomThinkTimeMs,
+  iccs0To1,
+  iccs1To0,
   parseBestMoveLine,
   parseInfoLine,
   resolveDifficulty,
@@ -92,13 +96,82 @@ describe('UCI & UCCI Protocol Formatting and Parsing', () => {
     expect(parseBestMoveLine('nobestmove')).toEqual({ bestMove: '' });
     expect(parseBestMoveLine('readyok')).toBeNull();
   });
+
+  it('translates 0-based ICCS (a0..i9) to/from 1-based Xiangqi UCI ranks (a1..i10)', () => {
+    expect(iccs0To1('a0i9')).toBe('a1i10');
+    expect(iccs0To1('h2e2')).toBe('h3e3');
+    expect(iccs0To1('h9g7')).toBe('h10g8');
+    expect(iccs0To1('h0g2')).toBe('h1g3');
+    expect(iccs0To1('(none)')).toBe('(none)');
+
+    expect(iccs1To0('a1i10')).toBe('a0i9');
+    expect(iccs1To0('h3e3')).toBe('h2e2');
+    expect(iccs1To0('h10g8')).toBe('h9g7');
+    expect(iccs1To0('h1g3')).toBe('h0g2');
+    expect(iccs1To0('(none)')).toBe('(none)');
+
+    expect(
+      formatPositionCommand(INITIAL_FEN, ['h2e2', 'h9g7', 'h0g2'], { oneBasedRanks: true }),
+    ).toBe(`position fen ${INITIAL_FEN} moves h3e3 h10g8 h1g3`);
+
+    const fsfInfo = parseInfoLine(
+      'info depth 6 seldepth 8 multipv 1 score cp -17 nodes 10370 nps 414800 time 25 pv g10e8 e3e7 f10e9 i1i2',
+      { oneBasedRanks: true },
+    );
+    expect(fsfInfo).toMatchObject({
+      depth: 6,
+      multipv: 1,
+      score: { type: 'cp', value: -17 },
+      pv: ['g9e7', 'e2e6', 'f9e8', 'i0i1'],
+    });
+
+    expect(parseBestMoveLine('bestmove h10g8 ponder h1g3', { oneBasedRanks: true })).toEqual({
+      bestMove: 'h9g7',
+      ponder: 'h0g2',
+    });
+    expect(parseBestMoveLine('bestmove (none)', { oneBasedRanks: true })).toEqual({
+      bestMove: '',
+    });
+  });
+
+  it('supports shared EngineAssetsMissingError hierarchy', () => {
+    const genericErr = new EngineAssetsMissingError('Missing WASM', 'fairy-stockfish-wasm');
+    expect(genericErr).toBeInstanceOf(Error);
+    expect(genericErr).toBeInstanceOf(EngineAssetsMissingError);
+    expect(genericErr.code).toBe('ASSETS_MISSING');
+    expect(genericErr.engineId).toBe('fairy-stockfish-wasm');
+
+    const pikaErr = new PikafishAssetsMissingError('Missing Pikafish');
+    expect(pikaErr).toBeInstanceOf(EngineAssetsMissingError);
+    expect(pikaErr).toBeInstanceOf(PikafishAssetsMissingError);
+    expect(pikaErr.code).toBe('ASSETS_MISSING');
+    expect(pikaErr.engineId).toBe('pikafish-wasm');
+  });
 });
 
 describe('Engine Registry & Difficulty Mapping', () => {
-  it('registers Wukong JS and Pikafish WASM by default and allows dynamic pluggable engines', () => {
+  it('registers Wukong JS, Pikafish WASM, and Fairy-Stockfish WASM by default and allows dynamic pluggable engines', () => {
     const ids = engineRegistry.listDescriptors().map((d) => d.id);
     expect(ids).toContain('wukong-js');
     expect(ids).toContain('pikafish-wasm');
+    expect(ids).toContain('fairy-stockfish-wasm');
+
+    const fsfDesc = engineRegistry.getDescriptor('fairy-stockfish-wasm');
+    expect(fsfDesc).toMatchObject({
+      id: 'fairy-stockfish-wasm',
+      transport: 'worker-wasm',
+      protocol: 'uci',
+      capabilities: {
+        multiPV: true,
+        skillLevel: true,
+        eloLimit: false,
+        threads: true,
+        hash: true,
+        nodesLimit: true,
+        noiseCp: false,
+        maxDepth: 30,
+      },
+    });
 
     engineRegistry.register(
       {
@@ -123,6 +196,75 @@ describe('Engine Registry & Difficulty Mapping', () => {
     expect(engineRegistry.has('mock-custom')).toBe(true);
     engineRegistry.unregister('mock-custom');
     expect(engineRegistry.has('mock-custom')).toBe(false);
+  });
+
+  it('maps Fairy-Stockfish WASM presets and custom Skill Level, threads, and WASM-clamped hash', () => {
+    const fsfDesc = engineRegistry.getDescriptor('fairy-stockfish-wasm')!;
+    const fsfCaps = fsfDesc.capabilities;
+
+    const begFsf = resolveDifficulty(
+      'beginner',
+      fsfDesc.id,
+      fsfCaps,
+      {
+        depth: 6,
+        movetimeMs: 1000,
+        skillLevel: 12,
+        noiseCp: 0,
+        nodesLimit: 0,
+        threads: 4,
+        hashMb: 128,
+      },
+      fsfDesc.transport,
+    );
+    expect(begFsf.options).toEqual({ skillLevel: 0, threads: 4, hash: 128 });
+    expect(begFsf.searchParams.skillLevel).toBe(0);
+
+    const maxFsf = resolveDifficulty(
+      'max',
+      fsfDesc.id,
+      fsfCaps,
+      {
+        depth: 6,
+        movetimeMs: 1000,
+        skillLevel: 5,
+        noiseCp: 0,
+        nodesLimit: 0,
+        threads: 2,
+        hashMb: 2048,
+      },
+      fsfDesc.transport,
+    );
+    expect(maxFsf.options).toEqual({
+      skillLevel: 20,
+      threads: 2,
+      hash: PIKAFISH_WASM_MAX_HASH_MB,
+    });
+    expect(maxFsf.searchParams.skillLevel).toBe(20);
+
+    const customFsf = resolveDifficulty(
+      'custom',
+      fsfDesc.id,
+      fsfCaps,
+      {
+        depth: 18,
+        movetimeMs: 3000,
+        skillLevel: 7,
+        noiseCp: 100,
+        nodesLimit: 50_000,
+        threads: 4,
+        hashMb: 256,
+      },
+      fsfDesc.transport,
+    );
+    expect(customFsf.options).toEqual({ skillLevel: 7, threads: 4, hash: 256 });
+    expect(customFsf.searchParams).toEqual({
+      depth: 18,
+      movetimeMs: 3000,
+      nodes: 50_000,
+      skillLevel: 7,
+      noiseCp: 0,
+    });
   });
 
   it('maps beginner, max, and engine-specific custom difficulty options cleanly', () => {

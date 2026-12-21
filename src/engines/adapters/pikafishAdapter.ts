@@ -1,11 +1,12 @@
-import type {
-  EngineDescriptor,
-  EngineInfo,
-  EngineInitProgress,
-  EngineOptions,
-  SearchRequest,
-  SearchResult,
-  XiangqiEngine,
+import {
+  EngineAssetsMissingError,
+  type EngineDescriptor,
+  type EngineInfo,
+  type EngineInitProgress,
+  type EngineOptions,
+  type SearchRequest,
+  type SearchResult,
+  type XiangqiEngine,
 } from '../types';
 
 export const PIKAFISH_WASM_DESCRIPTOR: EngineDescriptor = {
@@ -28,10 +29,9 @@ export const PIKAFISH_WASM_DESCRIPTOR: EngineDescriptor = {
   },
 };
 
-export class PikafishAssetsMissingError extends Error {
-  readonly code = 'ASSETS_MISSING';
+export class PikafishAssetsMissingError extends EngineAssetsMissingError {
   constructor(message: string) {
-    super(message);
+    super(message, PIKAFISH_WASM_DESCRIPTOR.id);
     this.name = 'PikafishAssetsMissingError';
   }
 }

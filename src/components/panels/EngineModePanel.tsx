@@ -453,14 +453,18 @@ export function EngineModePanel() {
         </div>
       )}
 
-      {/* Engine Error / Missing Pikafish Assets Helper */}
+      {/* Engine Error / Missing WASM Assets Helper */}
       {engineError && (
         <div className="flex flex-col gap-1.5 rounded-lg border border-red-700/60 bg-red-950/50 p-2.5 text-xs text-red-200">
           <div className="flex items-start gap-1.5">
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-400" />
             <span>
               {engineError.code === 'ASSETS_MISSING'
-                ? t('engines.pikafishAssetsMissing')
+                ? engineError.engineId === 'fairy-stockfish-wasm'
+                  ? t('engines.fairyStockfishAssetsMissing')
+                  : engineError.engineId === 'pikafish-wasm'
+                    ? t('engines.pikafishAssetsMissing')
+                    : engineError.message
                 : engineError.message}
             </span>
           </div>
