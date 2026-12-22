@@ -113,8 +113,34 @@ export interface DeviceMemoryProbe {
   userAgent?: string;
   maxTouchPoints?: number;
   deviceMemory?: number;
+  hardwareConcurrency?: number;
   coarsePointer?: boolean;
   viewportWidth?: number;
+}
+
+/**
+ * Picks a default CPU thread count equal to 0.5 of available logical CPU cores
+ * (floored), clamped to [1, PIKAFISH_WASM_MAX_THREADS] (1..8).
+ * Falls back to 1 when hardwareConcurrency is unavailable or invalid.
+ */
+export function detectDefaultThreads(
+  probe?: Pick<DeviceMemoryProbe, 'hardwareConcurrency'>,
+): number {
+  if (!probe && typeof navigator === 'undefined') {
+    return 1;
+  }
+
+  const nav = typeof navigator !== 'undefined' ? navigator : undefined;
+  const cores =
+    probe && 'hardwareConcurrency' in probe
+      ? probe.hardwareConcurrency
+      : nav?.hardwareConcurrency;
+
+  if (typeof cores !== 'number' || !Number.isFinite(cores) || cores < 1) {
+    return 1;
+  }
+
+  return Math.max(1, Math.min(PIKAFISH_WASM_MAX_THREADS, Math.floor(cores * 0.5)));
 }
 
 /**
@@ -174,6 +200,7 @@ export const DEFAULT_CUSTOM_DIFFICULTY: CustomDifficultyConfig = {
 export function createDefaultCustomDifficulty(probe?: DeviceMemoryProbe): CustomDifficultyConfig {
   return {
     ...DEFAULT_CUSTOM_DIFFICULTY,
+    threads: detectDefaultThreads(probe),
     hashMb: detectDefaultHashMb(probe),
   };
 }

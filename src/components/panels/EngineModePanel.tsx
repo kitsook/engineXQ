@@ -249,7 +249,7 @@ export function EngineModePanel() {
                   }
                   className="rounded border border-stone-700 bg-stone-950 px-1.5 py-1 text-[11px] text-stone-100 focus:border-amber-500 focus:outline-none"
                 >
-                  {[1, 2, 3, 4, 6, 8].map((n) => (
+                  {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
                     <option key={n} value={n}>
                       {n}
                     </option>

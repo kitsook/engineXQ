@@ -11,11 +11,14 @@ import {
   EngineAssetsMissingError,
   NATIVE_HASH_STEPS_MB,
   PIKAFISH_WASM_MAX_HASH_MB,
+  PIKAFISH_WASM_MAX_THREADS,
   PikafishAssetsMissingError,
   WASM_HASH_STEPS_MB,
   WukongEngineAdapter,
   clampHashForEngine,
+  createDefaultCustomDifficulty,
   detectDefaultHashMb,
+  detectDefaultThreads,
   engineRegistry,
   findNearestHashIndex,
   findNearestThinkTimeIndex,
@@ -478,6 +481,34 @@ describe('Engine Registry & Difficulty Mapping', () => {
         viewportWidth: 1440,
       }),
     ).toBe(128);
+
+    // Device-aware default CPU threads (0.5 of logical cores, clamped to 1..8)
+    expect(detectDefaultThreads({ hardwareConcurrency: undefined })).toBe(1);
+    expect(detectDefaultThreads({ hardwareConcurrency: 0 })).toBe(1);
+    expect(detectDefaultThreads({ hardwareConcurrency: Number.NaN })).toBe(1);
+    expect(detectDefaultThreads({ hardwareConcurrency: 1 })).toBe(1);
+    expect(detectDefaultThreads({ hardwareConcurrency: 2 })).toBe(1);
+    expect(detectDefaultThreads({ hardwareConcurrency: 3 })).toBe(1);
+    expect(detectDefaultThreads({ hardwareConcurrency: 4 })).toBe(2);
+    expect(detectDefaultThreads({ hardwareConcurrency: 8 })).toBe(4);
+    expect(detectDefaultThreads({ hardwareConcurrency: 10 })).toBe(5);
+    expect(detectDefaultThreads({ hardwareConcurrency: 12 })).toBe(6);
+    expect(detectDefaultThreads({ hardwareConcurrency: 14 })).toBe(7);
+    expect(detectDefaultThreads({ hardwareConcurrency: 16 })).toBe(PIKAFISH_WASM_MAX_THREADS);
+    expect(detectDefaultThreads({ hardwareConcurrency: 32 })).toBe(PIKAFISH_WASM_MAX_THREADS);
+
+    expect(
+      createDefaultCustomDifficulty({
+        userAgent: 'Mozilla/5.0 (X11; Linux x86_64)',
+        maxTouchPoints: 0,
+        coarsePointer: false,
+        viewportWidth: 1440,
+        hardwareConcurrency: 12,
+      }),
+    ).toMatchObject({
+      threads: 6,
+      hashMb: 128,
+    });
   });
 });
 
