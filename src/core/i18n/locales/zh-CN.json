@@ -31,6 +31,8 @@
   },
   "engines": {
     "human": "玩家",
+    "you": "我方",
+    "ai": "AI",
     "yourSide": "执棋方",
     "selectEngine": "选择引擎",
     "selectDifficulty": "难度等级",

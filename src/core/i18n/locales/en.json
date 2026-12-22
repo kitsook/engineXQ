@@ -31,6 +31,8 @@
   },
   "engines": {
     "human": "Human",
+    "you": "You",
+    "ai": "AI",
     "yourSide": "Play as",
     "selectEngine": "Engine",
     "selectDifficulty": "Difficulty",

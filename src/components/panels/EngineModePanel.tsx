@@ -8,6 +8,7 @@ import {
   Play,
   RotateCcw,
   SkipForward,
+  User,
   Users,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -319,15 +320,24 @@ export function EngineModePanel() {
       {/* Human vs Machine Settings */}
       {gameMode === 'hvm' && (
         <div className="space-y-2 rounded-lg border border-stone-800 bg-stone-950/50 p-2 text-xs">
-          <div className="flex items-center justify-between gap-2">
-            <span className="shrink-0 text-stone-400">{t('engines.yourSide')}</span>
-            <div className="inline-flex rounded-md border border-stone-700 bg-stone-900 p-0.5">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-1.5 gap-y-2 sm:gap-x-2">
+            <span className="flex items-center gap-1 font-medium text-stone-300">
+              <User className="h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
+              <span>{t('engines.you')}</span>
+            </span>
+
+            <div
+              role="group"
+              aria-label={t('engines.yourSide')}
+              className="inline-flex justify-self-start rounded-md border border-stone-700 bg-stone-900 p-0.5"
+            >
               <button
                 type="button"
+                aria-pressed={humanSide === 'red'}
                 onClick={() => handleSelectHumanSide('red')}
-                className={`rounded px-2.5 py-0.5 font-semibold transition ${
+                className={`min-w-[3.25rem] rounded px-2.5 py-0.5 font-semibold transition ${
                   humanSide === 'red'
-                    ? 'bg-red-700 text-white'
+                    ? 'bg-red-700 text-white shadow-sm'
                     : 'text-stone-400 hover:text-stone-200'
                 }`}
               >
@@ -335,42 +345,63 @@ export function EngineModePanel() {
               </button>
               <button
                 type="button"
+                aria-pressed={humanSide === 'black'}
                 onClick={() => handleSelectHumanSide('black')}
-                className={`rounded px-2.5 py-0.5 font-semibold transition ${
+                className={`min-w-[3.25rem] rounded px-2.5 py-0.5 font-semibold transition ${
                   humanSide === 'black'
-                    ? 'bg-stone-700 text-white'
+                    ? 'bg-stone-700 text-white shadow-sm'
                     : 'text-stone-400 hover:text-stone-200'
                 }`}
               >
                 {t('sides.black')}
               </button>
             </div>
-          </div>
 
-          <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,0.85fr)] gap-1.5">
-            <EngineSelect
-              ariaLabel={t('engines.selectEngine')}
-              value={aiEngineId}
-              engines={availableEngines}
-              onChange={(id) => setSideEngine(aiSide, id)}
-            />
+            <span className="flex items-center gap-0.5 font-medium text-stone-300 sm:gap-1">
+              <Bot className="h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
+              <span>{t('engines.ai')}</span>
+              <span
+                className={`inline-block min-w-[2.15rem] rounded border px-1 py-px text-center text-[10px] font-semibold leading-tight sm:min-w-[2.3rem] ${
+                  aiSide === 'red'
+                    ? 'border-red-700/60 bg-red-950/70 text-red-200'
+                    : 'border-stone-600/70 bg-stone-800/90 text-stone-200'
+                }`}
+              >
+                {t(aiSide === 'red' ? 'sides.red' : 'sides.black')}
+              </span>
+            </span>
 
-            <select
-              aria-label={t('engines.selectDifficulty')}
-              value={aiDifficulty}
-              onChange={(e) => setSideDifficulty(aiSide, e.target.value as DifficultyPresetId)}
-              className="min-w-0 rounded-md border border-stone-700 bg-stone-900 px-2 py-1.5 text-xs text-stone-100 focus:border-amber-500 focus:outline-none"
-            >
-              {DIFFICULTY_LIST.map((preset) => (
-                <option key={preset.id} value={preset.id}>
-                  {t(preset.labelKey)}
-                </option>
-              ))}
-            </select>
+            <div className="grid min-w-0 grid-cols-[minmax(0,1.25fr)_minmax(0,0.9fr)] gap-1 sm:gap-1.5">
+              <EngineSelect
+                ariaLabel={t('engines.selectEngine')}
+                value={aiEngineId}
+                engines={availableEngines}
+                onChange={(id) => setSideEngine(aiSide, id)}
+                compact
+              />
+
+              <select
+                aria-label={t('engines.selectDifficulty')}
+                value={aiDifficulty}
+                onChange={(e) => setSideDifficulty(aiSide, e.target.value as DifficultyPresetId)}
+                className="min-w-0 rounded-md border border-stone-700 bg-stone-900 px-1 py-1 text-xs text-stone-100 focus:border-amber-500 focus:outline-none sm:px-1.5"
+              >
+                {DIFFICULTY_LIST.map((preset) => (
+                  <option key={preset.id} value={preset.id}>
+                    {t(preset.labelKey)}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           {aiDifficulty === 'custom' &&
-            renderCustomControls(aiSide, aiEngineId, aiCustomDifficulty)}
+            renderCustomControls(
+              aiSide,
+              aiEngineId,
+              aiCustomDifficulty,
+              aiSide === 'red' ? 'border-red-900/60' : 'border-stone-700',
+            )}
         </div>
       )}
 
