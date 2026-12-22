@@ -64,7 +64,6 @@
     "strengthTier1": "Fast & Light",
     "strengthRanking": "Pikafish > Fairy-Stockfish > Wukong",
     "strengthTooltip": "Strength: {{tier}} ({{ranking}})",
-    "strengthNative": "Native",
     "strengthNativeTooltip": "Native local engine (via WebSocket bridge)",
     "switchToWukong": "Switch to Wukong JS",
     "clearCacheAndRetry": "Clear Cache & Retry",

@@ -835,7 +835,7 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
     });
   });
 
-  test('Engine dropdowns show relative strength emojis and adjacent strength indicators (Pikafish > Fairy-Stockfish > Wukong)', async ({
+  test('Engine dropdowns show relative strength emojis and tooltips (Pikafish > Fairy-Stockfish > Wukong)', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 860 });
@@ -851,40 +851,40 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
       '🥉 Wukong JS',
     ]);
 
-    const indicator = page.getByTestId('engine-strength-indicator').first();
-    await expect(indicator).toHaveAttribute('data-strength-tier', '1');
-    await expect(indicator).toHaveAttribute(
+    await expect(page.getByTestId('engine-strength-indicator')).toHaveCount(0);
+    await expect(engineSelect).toHaveAttribute(
       'title',
       'Strength: Fast & Light (Pikafish > Fairy-Stockfish > Wukong)',
     );
 
     await engineSelect.selectOption('fairy-stockfish-wasm');
-    await expect(indicator).toHaveAttribute('data-strength-tier', '2');
-    await expect(indicator).toHaveAttribute(
+    await expect(engineSelect).toHaveAttribute(
       'title',
       'Strength: Strong (Pikafish > Fairy-Stockfish > Wukong)',
     );
 
     await engineSelect.selectOption('pikafish-wasm');
-    await expect(indicator).toHaveAttribute('data-strength-tier', '3');
-    await expect(indicator).toHaveAttribute(
+    await expect(engineSelect).toHaveAttribute(
       'title',
       'Strength: Strongest (Pikafish > Fairy-Stockfish > Wukong)',
     );
 
-    // Verify Analysis and Review dropdowns also render the strength indicator cleanly
+    // Verify Analysis and Review dropdowns also expose strength tooltips without redundant badges
     await page.getByRole('button', { name: 'Analysis' }).last().click();
-    await page.getByLabel('Engine').last().selectOption('pikafish-wasm');
-    await expect(page.getByTestId('engine-strength-indicator').last()).toHaveAttribute(
-      'data-strength-tier',
-      '3',
+    const analysisEngineSelect = page.getByLabel('Engine').last();
+    await analysisEngineSelect.selectOption('pikafish-wasm');
+    await expect(analysisEngineSelect).toHaveAttribute(
+      'title',
+      'Strength: Strongest (Pikafish > Fairy-Stockfish > Wukong)',
     );
+    await expect(page.getByTestId('engine-strength-indicator')).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Review' }).click();
-    await expect(page.getByTestId('engine-strength-indicator').last()).toHaveAttribute(
-      'data-strength-tier',
-      '3',
+    await expect(page.getByLabel('Engine').last()).toHaveAttribute(
+      'title',
+      'Strength: Strongest (Pikafish > Fairy-Stockfish > Wukong)',
     );
+    await expect(page.getByTestId('engine-strength-indicator')).toHaveCount(0);
 
     // Verify Engine Settings modal shows strength badges and ranking
     await page.getByRole('button', { name: 'Engines' }).click();

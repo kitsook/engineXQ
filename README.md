@@ -2,7 +2,7 @@
 
 **EngineXQ** is an offline-capable Progressive Web App (PWA) for playing, studying, and analyzing Chinese Chess (Xiangqi) on desktop and mobile browsers. It supports adding as a mobile home-screen app shortcut, ships with a built-in pure JavaScript engine alongside optional browser Pikafish (WASM + NNUE), Fairy-Stockfish (WASM + NNUE), and local native UCI/UCCI engine support, and includes live Multi-PV analysis, post-game blunder review, a custom board editor, and a built-in library of 33,000+ practical games, puzzles, and Ming/Qing classical manuals.
 
-**EngineXQ** 是一款支援離線使用的漸進式網頁應用程式（PWA），專為桌面與行動裝置瀏覽器打造的中國象棋對弈、打譜與分析工具。支援將網頁加入手機主畫面作為應用程式捷徑，內建純 JavaScript 棋力引擎並可搭配瀏覽器端 Pikafish（WASM + NNUE）、Fairy-Stockfish（WASM + NNUE）或本機原生 UCI／UCCI 引擎，同時提供即時多路線局面分析、局後失誤複盤、自訂擺盤，以及內建超過三萬局的實戰棋譜與明清古譜庫。
+**EngineXQ** 是一款支援離線使用的漸進式網頁應用程式（PWA），專為桌面與行動裝置瀏覽器打造的中國象棋對弈、打譜與分析工具。支援將網頁加入手機主畫面作為應用程式捷徑，內建純 JavaScript 棋力引擎並可搭配瀏覽器端 Pikafish（WASM + NNUE）、Fairy-Stockfish（WASM + NNUE）或本機原生 UCI／UCCI 引擎，同時提供即時多路線局面分析、局後失誤復盤、自訂擺盤，以及內建超過三萬局的實戰棋譜與明清古譜庫。
 
 ## Features
 

@@ -64,7 +64,6 @@
     "strengthTier1": "轻量快速",
     "strengthRanking": "Pikafish > Fairy-Stockfish > Wukong",
     "strengthTooltip": "棋力：{{tier}}（{{ranking}}）",
-    "strengthNative": "原生",
     "strengthNativeTooltip": "本地原生引擎（通过 WebSocket 桥接）",
     "switchToWukong": "切换至 Wukong JS",
     "clearCacheAndRetry": "清除缓存并重试",
