@@ -135,6 +135,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const piece = board.squares[sq];
     if (piece && piece.side === board.turn) {
       const legal = generateLegalMoves(board).filter((m) => m.from === sq);
+      if (legal.length > 0) {
+        soundManager.warmUp(useUiStore.getState().soundEnabled);
+      }
       set({ selectedSquare: sq, legalMovesForSelected: legal });
     } else {
       set({ selectedSquare: null, legalMovesForSelected: [] });

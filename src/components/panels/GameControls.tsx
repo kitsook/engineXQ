@@ -143,6 +143,7 @@ export function GameControls({ compact = false }: GameControlsProps) {
             type="button"
             onClick={() => {
               soundManager.unlock();
+              soundManager.warmUp(useUiStore.getState().soundEnabled);
               void requestMachineMove();
             }}
             title={t('engines.playAiMoveTitle')}

@@ -2,6 +2,9 @@ export type SoundKind = 'move' | 'capture' | 'check' | 'gameOver';
 
 const UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'click', 'touchend', 'keydown'] as const;
 const RESUME_STALE_MS = 400;
+const IDLE_COOLDOWN_MS = 6000;
+const UNLOCK_IDLE_MS = 1500;
+const KEEPALIVE_FADE_S = 0.015;
 
 export class SoundManager {
   private ctx: AudioContext | null = null;
@@ -10,6 +13,8 @@ export class SoundManager {
   private keepaliveOsc: OscillatorNode | null = null;
   private keepaliveGain: GainNode | null = null;
   private keepaliveCtx: AudioContext | null = null;
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  private keepWarm = false;
   private muted = false;
   private unlockListenersAttached = false;
   private visibilityListenerAttached = false;
@@ -26,9 +31,20 @@ export class SoundManager {
   private readonly handleVisibilityChange = (): void => {
     if (typeof document === 'undefined') return;
     if (document.visibilityState === 'hidden') {
+      this.clearIdleTimer();
       this.teardownKeepalive();
-    } else if (!this.muted && this.ctx && this.ctx.state === 'running') {
-      this.ensureKeepalive(this.ctx);
+      this.suspendContext(this.ctx);
+    } else {
+      if (this.ctx && this.ctx.state !== 'running') {
+        this.attachUnlockListeners();
+      }
+      if (this.keepWarm && !this.muted && this.ctx && this.ctx.state !== 'closed') {
+        if (this.ctx.state === 'running') {
+          this.ensureKeepalive(this.ctx);
+        } else {
+          this.setKeepWarm(true);
+        }
+      }
     }
   };
 
@@ -39,10 +55,56 @@ export class SoundManager {
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
   }
 
+  private clearIdleTimer(): void {
+    if (this.idleTimer !== null) {
+      globalThis.clearTimeout(this.idleTimer);
+      this.idleTimer = null;
+    }
+  }
+
+  private scheduleIdleSuspend(delayMs: number): void {
+    this.clearIdleTimer();
+    if (this.keepWarm) return;
+    this.idleTimer = globalThis.setTimeout(() => {
+      this.idleTimer = null;
+      if (
+        this.keepWarm &&
+        !this.muted &&
+        (typeof document === 'undefined' || document.visibilityState !== 'hidden')
+      ) {
+        return;
+      }
+      this.teardownKeepalive();
+      this.suspendContext(this.ctx);
+    }, delayMs);
+  }
+
+  private refreshIdleCooldown(): void {
+    if (this.keepWarm) {
+      this.clearIdleTimer();
+      return;
+    }
+    this.scheduleIdleSuspend(IDLE_COOLDOWN_MS);
+  }
+
+  private suspendContext(ctx: AudioContext | null): void {
+    if (!ctx || ctx.state !== 'running' || typeof ctx.suspend !== 'function') return;
+    try {
+      const suspendPromise = ctx.suspend();
+      if (suspendPromise && typeof suspendPromise.catch === 'function') {
+        void suspendPromise.catch(() => undefined);
+      }
+    } catch {
+      // Ignore suspend errors
+    }
+  }
+
   /**
-   * Keeps the OS/Bluetooth/HDMI audio output stream continuously warm with a
-   * sub-audible (-60 dBFS, 20 Hz) signal while the tab is visible and sound is
-   * active, preventing hardware wake-up gates from swallowing short wood taps.
+   * Keeps the OS/Bluetooth/HDMI audio output stream warm with a sub-audible
+   * (-56.5 dBFS, 20 Hz) signal only during active play windows (short cooldown
+   * after piece selection/moves or during continuous MvM playback), preventing
+   * hardware wake-up gates from swallowing short wood taps without draining
+   * mobile battery while idle.
    */
   private ensureKeepalive(ctx: AudioContext): void {
     if (this.muted) return;
@@ -58,8 +120,14 @@ export class SoundManager {
       const gain = ctx.createGain();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(20, ctx.currentTime);
-      // ~ -60 dBFS: inaudible and below browser tab-speaker threshold, yet non-zero in 16-bit PCM
-      gain.gain.setValueAtTime(0.0015, ctx.currentTime);
+      // ~ -56.5 dBFS: inaudible and below browser tab-speaker threshold, yet non-zero in 16-bit PCM.
+      // Fade in smoothly over 15 ms so waking the stream never clicks in headphones.
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      if (typeof gain.gain.linearRampToValueAtTime === 'function') {
+        gain.gain.linearRampToValueAtTime(0.0015, ctx.currentTime + KEEPALIVE_FADE_S);
+      } else {
+        gain.gain.setValueAtTime(0.0015, ctx.currentTime);
+      }
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(ctx.currentTime);
@@ -94,15 +162,119 @@ export class SoundManager {
 
   stopKeepalive(): void {
     this.muted = true;
+    this.clearIdleTimer();
     this.teardownKeepalive();
+    this.suspendContext(this.ctx);
   }
 
   setMuted(muted: boolean): void {
     this.muted = muted;
     if (muted) {
+      this.clearIdleTimer();
       this.teardownKeepalive();
-    } else if (this.ctx && this.ctx.state === 'running') {
-      this.ensureKeepalive(this.ctx);
+      this.suspendContext(this.ctx);
+    } else if (this.keepWarm && this.ctx && this.ctx.state !== 'closed') {
+      this.setKeepWarm(true);
+    }
+  }
+
+  /**
+   * Briefly warms the audio output stream right before an expected sound
+   * (e.g. picking up a piece or requesting an AI move), then cools down and
+   * suspends automatically after IDLE_COOLDOWN_MS of inactivity.
+   */
+  warmUp(enabled = true): void {
+    if (!enabled) return;
+    this.muted = false;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    const ctx = this.getOrCreateContext();
+    if (!ctx) return;
+
+    if (ctx.state === 'running') {
+      this.detachUnlockListeners();
+      this.ensureKeepalive(ctx);
+      this.refreshIdleCooldown();
+      return;
+    }
+
+    this.attachUnlockListeners();
+    const requestedAt = Date.now();
+    try {
+      const resumePromise = ctx.resume();
+      if (resumePromise && typeof resumePromise.then === 'function') {
+        void resumePromise
+          .then(() => {
+            if (this.ctx !== ctx || ctx.state !== 'running') return;
+            if (
+              this.muted ||
+              (typeof document !== 'undefined' && document.visibilityState === 'hidden')
+            ) {
+              this.suspendContext(ctx);
+              return;
+            }
+            this.detachUnlockListeners();
+            if (Date.now() - requestedAt > RESUME_STALE_MS) {
+              if (!this.keepWarm && !this.keepaliveOsc && this.idleTimer === null) {
+                this.scheduleIdleSuspend(UNLOCK_IDLE_MS);
+              }
+              return;
+            }
+            this.ensureKeepalive(ctx);
+            this.refreshIdleCooldown();
+          })
+          .catch(() => undefined);
+      }
+    } catch {
+      // Ignore autoplay errors until a valid gesture unlocks audio
+    }
+  }
+
+  /**
+   * Keeps the audio output stream warm strictly during continuous active
+   * playback (such as AI vs AI auto-play), then releases it to the standard
+   * idle cooldown and auto-suspend once playback pauses or ends.
+   */
+  setKeepWarm(active: boolean): void {
+    this.keepWarm = active;
+    if (active) {
+      this.clearIdleTimer();
+      if (this.muted) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      const ctx = this.ctx;
+      if (!ctx || ctx.state === 'closed') return;
+      if (ctx.state === 'running') {
+        this.ensureKeepalive(ctx);
+        return;
+      }
+      try {
+        const resumePromise = ctx.resume();
+        if (resumePromise && typeof resumePromise.then === 'function') {
+          void resumePromise
+            .then(() => {
+              if (this.ctx !== ctx || ctx.state !== 'running') return;
+              if (
+                !this.keepWarm ||
+                this.muted ||
+                (typeof document !== 'undefined' && document.visibilityState === 'hidden')
+              ) {
+                if (!this.keepaliveOsc && this.idleTimer === null) {
+                  this.suspendContext(ctx);
+                }
+                return;
+              }
+              this.detachUnlockListeners();
+              this.ensureKeepalive(ctx);
+            })
+            .catch(() => undefined);
+        }
+      } catch {
+        // Ignore resume errors
+      }
+      return;
+    }
+
+    if (this.keepaliveOsc || (this.ctx && this.ctx.state === 'running')) {
+      this.refreshIdleCooldown();
     }
   }
 
@@ -139,14 +311,20 @@ export class SoundManager {
   /**
    * Synchronously creates and resumes the Web Audio context during a user gesture
    * so subsequent asynchronous engine moves (HvM / MvM) play reliably.
+   * Does not start continuous audio; suspends cleanly if no sound is triggered.
    */
   unlock(): void {
+    if (this.muted) return;
     const ctx = this.getOrCreateContext();
     if (!ctx) return;
 
     if (ctx.state === 'running') {
       this.detachUnlockListeners();
-      this.ensureKeepalive(ctx);
+      if (this.keepWarm) {
+        this.ensureKeepalive(ctx);
+      } else if (!this.keepaliveOsc && this.idleTimer === null) {
+        this.scheduleIdleSuspend(UNLOCK_IDLE_MS);
+      }
       return;
     }
 
@@ -171,9 +349,16 @@ export class SoundManager {
       if (resumePromise && typeof resumePromise.then === 'function') {
         void resumePromise
           .then(() => {
-            if (this.ctx === ctx && ctx.state === 'running') {
-              this.detachUnlockListeners();
+            if (this.ctx !== ctx || ctx.state !== 'running') return;
+            if (this.muted) {
+              this.suspendContext(ctx);
+              return;
+            }
+            this.detachUnlockListeners();
+            if (this.keepWarm) {
               this.ensureKeepalive(ctx);
+            } else if (!this.keepaliveOsc && this.idleTimer === null) {
+              this.scheduleIdleSuspend(UNLOCK_IDLE_MS);
             }
           })
           .catch(() => undefined);
@@ -194,6 +379,7 @@ export class SoundManager {
 
     if (ctx.state === 'running') {
       this.ensureKeepalive(ctx);
+      this.refreshIdleCooldown();
       this.schedule(ctx, kind);
       return;
     }
@@ -208,10 +394,23 @@ export class SoundManager {
         void resumePromise
           .then(() => {
             if (this.ctx !== ctx || ctx.state !== 'running') return;
+            if (
+              this.muted ||
+              (typeof document !== 'undefined' && document.visibilityState === 'hidden')
+            ) {
+              this.suspendContext(ctx);
+              return;
+            }
             this.detachUnlockListeners();
-            this.ensureKeepalive(ctx);
             // Do not burst queued sounds if resume only resolved much later on another click.
-            if (Date.now() - requestedAt > RESUME_STALE_MS) return;
+            if (Date.now() - requestedAt > RESUME_STALE_MS) {
+              if (!this.keepWarm && !this.keepaliveOsc && this.idleTimer === null) {
+                this.scheduleIdleSuspend(UNLOCK_IDLE_MS);
+              }
+              return;
+            }
+            this.ensureKeepalive(ctx);
+            this.refreshIdleCooldown();
             this.schedule(ctx, kind);
           })
           .catch(() => undefined);

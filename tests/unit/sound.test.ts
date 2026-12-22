@@ -25,6 +25,7 @@ class FakeAudioContext {
   bufferSourcesStarted: number[] = [];
   filtersCreated = 0;
   resumeCalls = 0;
+  suspendCalls = 0;
   private resumeResolver: (() => void) | null = null;
   autoResolveResume = true;
 
@@ -91,6 +92,12 @@ class FakeAudioContext {
     });
   });
 
+  suspend = vi.fn(() => {
+    this.suspendCalls += 1;
+    this.state = 'suspended';
+    return Promise.resolve();
+  });
+
   resolvePendingResume(): void {
     this.resumeResolver?.();
     this.resumeResolver = null;
@@ -100,10 +107,14 @@ class FakeAudioContext {
 describe('SoundManager', () => {
   let fakeCtx: FakeAudioContext | null = null;
   let listeners = new Map<string, Set<EventListener>>();
+  let docListeners = new Map<string, Set<EventListener>>();
+  let visibilityState: DocumentVisibilityState = 'visible';
 
   beforeEach(() => {
     fakeCtx = null;
     listeners = new Map();
+    docListeners = new Map();
+    visibilityState = 'visible';
 
     const mockWindow = {
       AudioContext: class {
@@ -121,7 +132,21 @@ describe('SoundManager', () => {
       }),
     };
 
+    const mockDocument = {
+      get visibilityState() {
+        return visibilityState;
+      },
+      addEventListener: vi.fn((type: string, cb: EventListener) => {
+        if (!docListeners.has(type)) docListeners.set(type, new Set());
+        docListeners.get(type)!.add(cb);
+      }),
+      removeEventListener: vi.fn((type: string, cb: EventListener) => {
+        docListeners.get(type)?.delete(cb);
+      }),
+    };
+
     vi.stubGlobal('window', mockWindow);
+    vi.stubGlobal('document', mockDocument);
   });
 
   afterEach(() => {
@@ -129,11 +154,12 @@ describe('SoundManager', () => {
     vi.useRealTimers();
   });
 
-  it('unlocks AudioContext on first user gesture so later async AI moves play immediately', async () => {
+  it('unlocks AudioContext on first user gesture without continuous idle audio, then auto-suspends', async () => {
+    vi.useFakeTimers();
     const sm = new SoundManager();
     expect(listeners.get('click')?.size).toBe(1);
 
-    // Simulate user clicking "Play" in AI vs AI
+    // Simulate user clicking anywhere in the UI
     for (const cb of listeners.get('click') ?? []) {
       cb(new Event('click'));
     }
@@ -143,24 +169,121 @@ describe('SoundManager', () => {
     expect(fakeCtx!.state).toBe('running');
     expect(fakeCtx!.bufferSourcesStarted).toEqual([0]);
     expect(listeners.get('click')?.size).toBe(0);
-    // Keepalive oscillator started once context is running
-    expect(fakeCtx!.oscillators).toHaveLength(1);
-    const keepaliveOsc = fakeCtx!.oscillators[0]!;
-    expect(keepaliveOsc.type).toBe('sine');
+    // No keepalive oscillator started for an unrelated UI tap
+    expect(fakeCtx!.oscillators).toHaveLength(0);
 
-    // Later async AI move plays immediately with impact + settle wood taps and filtered click transients
+    // Auto-suspends cleanly if no sound is played shortly after unlock
+    vi.advanceTimersByTime(1600);
+    expect(fakeCtx!.state).toBe('suspended');
+    expect(fakeCtx!.suspendCalls).toBe(1);
+
+    // Later async AI move resumes context, plays wood tap, warms briefly, then suspends after cooldown
     fakeCtx!.currentTime = 1.25;
     sm.play('move', true);
-    expect(fakeCtx!.oscillators).toHaveLength(3);
-    expect(fakeCtx!.oscillators[1]!.start).toHaveBeenCalledWith(1.255);
-    expect(fakeCtx!.oscillators[2]!.start).toHaveBeenCalledWith(1.255 + 0.018);
+    await Promise.resolve();
+
+    const sineOscs = fakeCtx!.oscillators.filter((o) => o.type === 'sine');
+    const tapOscs = fakeCtx!.oscillators.filter((o) => o.type === 'triangle');
+    expect(sineOscs).toHaveLength(1);
+    expect(tapOscs).toHaveLength(2);
+    expect(tapOscs[0]!.start).toHaveBeenCalledWith(1.255);
+    expect(tapOscs[1]!.start).toHaveBeenCalledWith(1.255 + 0.018);
     expect(fakeCtx!.filtersCreated).toBe(2);
     expect(fakeCtx!.bufferSourcesStarted).toEqual([0, 1.255, 1.255 + 0.018]);
 
-    // Muting stops and disconnects the keepalive oscillator
+    // Still warm during short cooldown (e.g. waiting for AI reply)
+    vi.advanceTimersByTime(3000);
+    expect(fakeCtx!.state).toBe('running');
+    expect(sineOscs[0]!.stop).not.toHaveBeenCalled();
+
+    // After 6s idle cooldown expires, keepalive stops and AudioContext suspends
+    vi.advanceTimersByTime(3500);
+    expect(sineOscs[0]!.stop).toHaveBeenCalledTimes(1);
+    expect(sineOscs[0]!.disconnect).toHaveBeenCalledTimes(1);
+    expect(fakeCtx!.state).toBe('suspended');
+    expect(fakeCtx!.suspendCalls).toBe(2);
+  });
+
+  it('warms the audio stream on piece selection before the move lands, then cools down', async () => {
+    vi.useFakeTimers();
+    const sm = new SoundManager();
+    sm.unlock();
+    await Promise.resolve();
+    vi.advanceTimersByTime(2000);
+    expect(fakeCtx!.state).toBe('suspended');
+
+    // User picks up a piece -> stream warms before drop
+    sm.warmUp(true);
+    await Promise.resolve();
+    expect(fakeCtx!.state).toBe('running');
+    expect(fakeCtx!.oscillators.filter((o) => o.type === 'sine')).toHaveLength(1);
+
+    // 400ms later user drops the piece -> schedules synchronously with no extra resume call
+    const resumeBeforeDrop = fakeCtx!.resumeCalls;
+    vi.advanceTimersByTime(400);
+    fakeCtx!.currentTime = 2.0;
+    sm.play('move', true);
+    expect(fakeCtx!.resumeCalls).toBe(resumeBeforeDrop);
+    const tapOscs = fakeCtx!.oscillators.filter((o) => o.type === 'triangle');
+    expect(tapOscs).toHaveLength(2);
+    expect(tapOscs[0]!.start).toHaveBeenCalledWith(2.005);
+
+    // Muting immediately tears down keepalive and suspends context
     sm.setMuted(true);
+    expect(fakeCtx!.state).toBe('suspended');
+    expect(fakeCtx!.oscillators[0]!.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps audio warm only while setKeepWarm(true) is active (e.g. MvM playback) and suspends on visibility hide', async () => {
+    vi.useFakeTimers();
+    const sm = new SoundManager();
+    sm.unlock();
+    await Promise.resolve();
+
+    sm.setKeepWarm(true);
+    await Promise.resolve();
+    expect(fakeCtx!.state).toBe('running');
+    const keepaliveOsc = fakeCtx!.oscillators[0]!;
+    expect(keepaliveOsc.type).toBe('sine');
+
+    // Remains warm past normal 6s cooldown while MvM playback is active
+    vi.advanceTimersByTime(15000);
+    expect(fakeCtx!.state).toBe('running');
+    expect(keepaliveOsc.stop).not.toHaveBeenCalled();
+
+    // Hiding the tab tears down keepalive and suspends AudioContext immediately
+    visibilityState = 'hidden';
+    for (const cb of docListeners.get('visibilitychange') ?? []) {
+      cb(new Event('visibilitychange'));
+    }
     expect(keepaliveOsc.stop).toHaveBeenCalledTimes(1);
-    expect(keepaliveOsc.disconnect).toHaveBeenCalledTimes(1);
+    expect(fakeCtx!.state).toBe('suspended');
+
+    // Returning while keepWarm is still active resumes keepalive
+    visibilityState = 'visible';
+    for (const cb of docListeners.get('visibilitychange') ?? []) {
+      cb(new Event('visibilitychange'));
+    }
+    await Promise.resolve();
+    expect(fakeCtx!.state).toBe('running');
+    expect(fakeCtx!.oscillators.filter((o) => o.type === 'sine')).toHaveLength(2);
+
+    // Pausing MvM releases keepWarm -> cools down and auto-suspends after 6s
+    sm.setKeepWarm(false);
+    vi.advanceTimersByTime(6100);
+    expect(fakeCtx!.state).toBe('suspended');
+
+    // Hiding and returning while idle keeps AudioContext suspended (no restart)
+    visibilityState = 'hidden';
+    for (const cb of docListeners.get('visibilitychange') ?? []) {
+      cb(new Event('visibilitychange'));
+    }
+    visibilityState = 'visible';
+    for (const cb of docListeners.get('visibilitychange') ?? []) {
+      cb(new Event('visibilitychange'));
+    }
+    await Promise.resolve();
+    expect(fakeCtx!.state).toBe('suspended');
   });
 
   it('waits for AudioContext.resume() before scheduling instead of clipping at time 0', async () => {
@@ -204,13 +327,17 @@ describe('SoundManager', () => {
     fakeCtx!.resolvePendingResume();
     await Promise.resolve();
 
-    // Keepalive may start once resumed, but the stale wood-tap move sound must be dropped
-    const tapOscs = fakeCtx!.oscillators.slice(oscBefore).filter((o) => o.type === 'triangle');
-    expect(tapOscs).toHaveLength(0);
+    // Neither stale wood-tap move sound nor a fresh keepalive should start
+    expect(fakeCtx!.oscillators.slice(oscBefore)).toHaveLength(0);
+    // And the context auto-suspends cleanly if still idle
+    vi.advanceTimersByTime(1600);
+    expect(fakeCtx!.state).toBe('suspended');
   });
 
   it('does not create an AudioContext or play sound when muted', () => {
     const sm = new SoundManager();
+    sm.setMuted(true);
+    sm.unlock();
     sm.play('move', false);
     expect(fakeCtx).toBeNull();
   });
@@ -341,5 +468,24 @@ describe('Move log & history navigation sounds', () => {
       ['move', true],
       ['gameOver', true],
     ]);
+  });
+
+  it('warms up audio when selecting a movable piece, but not on empty squares', () => {
+    const warmUpSpy = vi.spyOn(soundManager, 'warmUp').mockImplementation(() => undefined);
+
+    // Empty square e4 -> no warmUp
+    useGameStore.getState().selectSquare(fromIccsSquare('e4')!);
+    expect(warmUpSpy).not.toHaveBeenCalled();
+
+    // Movable Red cannon h2 -> calls warmUp(true)
+    useGameStore.getState().selectSquare(fromIccsSquare('h2')!);
+    expect(warmUpSpy).toHaveBeenCalledTimes(1);
+    expect(warmUpSpy).toHaveBeenCalledWith(true);
+
+    // Respects muted soundEnabled state
+    useUiStore.getState().toggleSound();
+    warmUpSpy.mockClear();
+    useGameStore.getState().selectSquare(fromIccsSquare('b2')!);
+    expect(warmUpSpy).toHaveBeenCalledWith(false);
   });
 });

@@ -468,6 +468,7 @@ export function EngineModePanel() {
               disabled={mvmPlaying || isThinking || statusState !== 'ongoing'}
               onClick={() => {
                 soundManager.unlock();
+                soundManager.warmUp(useUiStore.getState().soundEnabled);
                 void requestMachineMove();
               }}
               className="flex items-center justify-center gap-1 rounded-md border border-stone-700 bg-stone-800 px-2.5 py-1.5 font-medium text-stone-200 hover:bg-stone-700 disabled:opacity-40"
