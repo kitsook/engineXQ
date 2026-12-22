@@ -56,7 +56,7 @@ flowchart TB
 | --- | --- |
 | `src/core/xiangqi/` | Pure TS, zero-DOM Xiangqi rules engine: `types.ts`, `board.ts`, `movegen.ts`, `fen.ts`, `rules.ts`, `notation.ts`, `moveTree.ts`, `pgn.ts`. |
 | `src/core/i18n/` | `i18next` setup + `locales/{en,zh-TW,zh-CN}.json` (UI chrome only). |
-| `src/core/audio/` | Procedural Web Audio wood-piece sounds (`soundEffects.ts`) with event-driven warm-up, 6s idle cooldown, and automatic `AudioContext.suspend()` when idle/muted/hidden. |
+| `src/core/audio/` | Procedural Web Audio wood-piece sounds (`soundEffects.ts`) using `latencyHint: 'playback'`, iOS `navigator.audioSession.type = 'ambient'` mixing, gesture unlock, and `AudioContext.suspend()` on mute/background hide (no keepalive oscillator or aggressive idle suspend cycling). |
 | `src/engines/` | Pluggable engine interface (`types.ts`), UCI/UCCI parser/formatter + 0↔1 rank ICCS translation (`protocol.ts`), `registry.ts`, `difficulty.ts`, IndexedDB NNUE cache (`weightsCache.ts`), WASM script/weight cache stats & clearing (`engineCache.ts`), adapters (`wukongAdapter.ts`, `pikafishAdapter.ts`, `fairyStockfishAdapter.ts`, `wsEngineAdapter.ts`), Web Workers (`workers/`), and built-in JS engine (`wukong/searchEngine.ts`). |
 | `src/analysis/` | Eval normalization & ΔWP move classification (`evalUtils.ts`), dedicated Live Analysis/Hint runner (`liveAnalyzer.ts`, `useLiveAnalysisController.ts`), and batch Post-Game Blunder Reviewer (`gameReviewer.ts`). |
 | `src/store/` | Zustand state: `gameStore.ts`, `engineStore.ts`, `analysisStore.ts`, `uiStore.ts`, `useGameEngineController.ts` (HvM / MvM turn loop), plus `engineCacheActions.ts` (coordinated engine worker teardown & WASM/NNUE cache reset). |

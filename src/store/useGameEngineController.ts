@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { soundManager } from '@/core/audio/soundEffects';
 import { shouldAutoTriggerAi, useEngineStore } from './engineStore';
 import { useGameStore } from './gameStore';
 
@@ -29,16 +28,6 @@ export function useGameEngineController(): void {
   const redEngineId = useEngineStore((s) => s.redEngineId);
   const blackEngineId = useEngineStore((s) => s.blackEngineId);
   const engineError = useEngineStore((s) => s.engineError);
-
-  // Keep the audio stream warm strictly while MvM auto-play is actively running,
-  // releasing it to the short idle cooldown + auto-suspend when paused or ended.
-  useEffect(() => {
-    const activeMvm = gameMode === 'mvm' && mvmPlaying && statusState === 'ongoing';
-    soundManager.setKeepWarm(activeMvm);
-    return () => {
-      soundManager.setKeepWarm(false);
-    };
-  }, [gameMode, mvmPlaying, statusState]);
 
   // Cancel any in-flight search (and pause MvM playback) when the position changes
   // externally via navigation, loading, or reset rather than an active move.
