@@ -6,11 +6,18 @@ interface NavigatorWithAudioSession extends Navigator {
 
 const UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'click', 'touchend', 'keydown'] as const;
 const RESUME_STALE_MS = 400;
+const COLD_START_GAP_MS = 1200;
+const PRIMER_LEAD_S = 0.075;
+const PRIMER_FADE_IN_S = 0.01;
+const PRIMER_FADE_OUT_S = 0.015;
+const PRIMER_GAIN = 0.003;
 
 export class SoundManager {
   private ctx: AudioContext | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private noiseBufferCtx: AudioContext | null = null;
+  private lastSoundAt = 0;
+  private primerLeadUntilCtxTime = 0;
   private muted = false;
   private unlockListenersAttached = false;
   private visibilityListenerAttached = false;
@@ -27,11 +34,17 @@ export class SoundManager {
   private readonly handleVisibilityChange = (): void => {
     if (typeof document === 'undefined') return;
     if (document.visibilityState === 'hidden') {
+      this.resetColdStartTracking();
       this.suspendContext(this.ctx);
     } else if (this.ctx && this.ctx.state !== 'running') {
       this.attachUnlockListeners();
     }
   };
+
+  private resetColdStartTracking(): void {
+    this.lastSoundAt = 0;
+    this.primerLeadUntilCtxTime = 0;
+  }
 
   private attachVisibilityListener(): void {
     if (this.visibilityListenerAttached || typeof document === 'undefined') return;
@@ -70,6 +83,7 @@ export class SoundManager {
   setMuted(muted: boolean): void {
     this.muted = muted;
     if (muted) {
+      this.resetColdStartTracking();
       this.suspendContext(this.ctx);
     }
   }
@@ -100,6 +114,7 @@ export class SoundManager {
     if (!AudioCtx) return null;
     this.configureAudioSession();
     if (!this.ctx || this.ctx.state === 'closed') {
+      this.resetColdStartTracking();
       try {
         // Use 'playback' latency so mobile OSes stay on the standard media-playback
         // mixer path with larger buffers (preventing crackles over background music
@@ -216,7 +231,20 @@ export class SoundManager {
   }
 
   private schedule(ctx: AudioContext, kind: SoundKind): void {
-    const now = ctx.currentTime + 0.005;
+    const nowMs = Date.now();
+    const isColdStart = this.lastSoundAt === 0 || nowMs - this.lastSoundAt > COLD_START_GAP_MS;
+    this.lastSoundAt = nowMs;
+
+    const baseTime = ctx.currentTime + 0.005;
+    let now = baseTime;
+    if (isColdStart) {
+      this.playWakePrimer(ctx, baseTime);
+      now = baseTime + PRIMER_LEAD_S;
+      this.primerLeadUntilCtxTime = now;
+    } else if (this.primerLeadUntilCtxTime > baseTime) {
+      now = this.primerLeadUntilCtxTime;
+    }
+
     switch (kind) {
       case 'move':
         // Thick, low hardwood knock + warm hollow-board settle resonance
@@ -261,6 +289,36 @@ export class SoundManager {
     this.noiseBuffer = buffer;
     this.noiseBufferCtx = ctx;
     return buffer;
+  }
+
+  /**
+   * Plays a brief sub-audible (~-50 dBFS, 22 Hz) smoothly faded pulse right
+   * before a cold-start sound to wake desktop DAC/HDMI/Bluetooth silence gates
+   * without running a continuous keepalive or cycling AudioContext.suspend().
+   */
+  private playWakePrimer(ctx: AudioContext, startTime: number): void {
+    if (typeof ctx.createOscillator !== 'function' || typeof ctx.createGain !== 'function') return;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const fadeOutStart = startTime + PRIMER_LEAD_S;
+    const endTime = fadeOutStart + PRIMER_FADE_OUT_S;
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(22, startTime);
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    if (typeof gain.gain.linearRampToValueAtTime === 'function') {
+      gain.gain.linearRampToValueAtTime(PRIMER_GAIN, startTime + PRIMER_FADE_IN_S);
+      gain.gain.setValueAtTime(PRIMER_GAIN, fadeOutStart);
+      gain.gain.linearRampToValueAtTime(0.0001, endTime);
+    } else {
+      gain.gain.setValueAtTime(PRIMER_GAIN, startTime);
+    }
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(startTime);
+    osc.stop(endTime + 0.005);
   }
 
   private playWoodTap(
