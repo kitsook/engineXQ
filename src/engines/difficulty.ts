@@ -101,8 +101,8 @@ export const DIFFICULTY_LIST: DifficultyPreset[] = [
   DIFFICULTY_PRESETS.custom,
 ];
 
-export const PIKAFISH_WASM_MAX_HASH_MB = 512;
-export const PIKAFISH_WASM_MAX_THREADS = 8;
+export const WASM_MAX_HASH_MB = 512;
+export const WASM_MAX_THREADS = 8;
 
 export const WASM_HASH_STEPS_MB: readonly number[] = [16, 32, 64, 128, 256, 512];
 export const NATIVE_HASH_STEPS_MB: readonly number[] = [
@@ -120,7 +120,7 @@ export interface DeviceMemoryProbe {
 
 /**
  * Picks a default CPU thread count equal to 0.5 of available logical CPU cores
- * (floored), clamped to [1, PIKAFISH_WASM_MAX_THREADS] (1..8).
+ * (floored), clamped to [1, WASM_MAX_THREADS] (1..8).
  * Falls back to 1 when hardwareConcurrency is unavailable or invalid.
  */
 export function detectDefaultThreads(
@@ -140,7 +140,7 @@ export function detectDefaultThreads(
     return 1;
   }
 
-  return Math.max(1, Math.min(PIKAFISH_WASM_MAX_THREADS, Math.floor(cores * 0.5)));
+  return Math.max(1, Math.min(WASM_MAX_THREADS, Math.floor(cores * 0.5)));
 }
 
 /**
@@ -206,7 +206,11 @@ export function createDefaultCustomDifficulty(probe?: DeviceMemoryProbe): Custom
 }
 
 export function isWasmEngine(engineId: string, transport?: EngineTransport): boolean {
-  return transport === 'worker-wasm' || engineId === 'pikafish-wasm';
+  return (
+    transport === 'worker-wasm' ||
+    engineId === 'pikafish-wasm' ||
+    engineId === 'fairy-stockfish-wasm'
+  );
 }
 
 export function getHashStepsForEngine(
@@ -218,7 +222,7 @@ export function getHashStepsForEngine(
 
 export function getMaxHashMbForEngine(engineId: string, transport?: EngineTransport): number {
   const steps = getHashStepsForEngine(engineId, transport);
-  return steps[steps.length - 1] ?? PIKAFISH_WASM_MAX_HASH_MB;
+  return steps[steps.length - 1] ?? WASM_MAX_HASH_MB;
 }
 
 export function clampHashForEngine(

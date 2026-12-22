@@ -1,4 +1,4 @@
-import { PIKAFISH_WASM_MAX_HASH_MB, PIKAFISH_WASM_MAX_THREADS } from '../difficulty';
+import { WASM_MAX_HASH_MB, WASM_MAX_THREADS } from '../difficulty';
 import {
   formatGoCommand,
   formatPositionCommand,
@@ -21,8 +21,6 @@ import {
 
 export const FAIRY_STOCKFISH_NNUE_FILENAME = 'xiangqi-c07e94a5c7cb.nnue';
 export const FAIRY_STOCKFISH_NNUE_CACHE_KEY = 'fairy-stockfish-xiangqi-nnue-c07e94a5c7cb';
-const FAIRY_STOCKFISH_WASM_MAX_THREADS = PIKAFISH_WASM_MAX_THREADS;
-const FAIRY_STOCKFISH_WASM_MAX_HASH_MB = PIKAFISH_WASM_MAX_HASH_MB;
 const COORD_OPTS = { oneBasedRanks: true } as const;
 
 interface FairyStockfishModule {
@@ -412,11 +410,11 @@ async function handleMessage(msg: WorkerInMessage): Promise<void> {
         const opts = msg.options;
         const nextThreads =
           opts.threads !== undefined
-            ? Math.max(1, Math.min(FAIRY_STOCKFISH_WASM_MAX_THREADS, opts.threads))
+            ? Math.max(1, Math.min(WASM_MAX_THREADS, opts.threads))
             : null;
         const nextHash =
           opts.hash !== undefined
-            ? Math.max(8, Math.min(FAIRY_STOCKFISH_WASM_MAX_HASH_MB, opts.hash))
+            ? Math.max(8, Math.min(WASM_MAX_HASH_MB, opts.hash))
             : null;
         const nextMultiPV = opts.multiPV !== undefined ? Math.max(1, opts.multiPV) : null;
         const nextSkillLevel =

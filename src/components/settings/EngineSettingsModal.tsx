@@ -14,8 +14,9 @@ import {
 import { useTranslation } from 'react-i18next';
 import {
   NATIVE_HASH_STEPS_MB,
-  PIKAFISH_WASM_MAX_HASH_MB,
   WASM_HASH_STEPS_MB,
+  WASM_MAX_HASH_MB,
+  WASM_MAX_THREADS,
   findNearestHashIndex,
   formatCacheBytes,
   formatHashLabel,
@@ -112,12 +113,12 @@ export function EngineSettingsModal({ open, onClose }: EngineSettingsModalProps)
   const nativeCount = availableEngines.filter((e) => e.transport === 'websocket').length;
   const hasNativeEngines = bridgeConnected && nativeCount > 0;
   const hashSteps =
-    hasNativeEngines || redCustomDifficulty.hashMb > PIKAFISH_WASM_MAX_HASH_MB
+    hasNativeEngines || redCustomDifficulty.hashMb > WASM_MAX_HASH_MB
       ? NATIVE_HASH_STEPS_MB
       : WASM_HASH_STEPS_MB;
   const hashStepIdx = findNearestHashIndex(hashSteps, redCustomDifficulty.hashMb);
   const displayHashMb = hashSteps[hashStepIdx] ?? redCustomDifficulty.hashMb;
-  const exceedsWasmCap = displayHashMb > PIKAFISH_WASM_MAX_HASH_MB;
+  const exceedsWasmCap = displayHashMb > WASM_MAX_HASH_MB;
 
   return (
     <div
@@ -246,7 +247,7 @@ export function EngineSettingsModal({ open, onClose }: EngineSettingsModalProps)
                 <input
                   type="range"
                   min={1}
-                  max={8}
+                  max={WASM_MAX_THREADS}
                   value={redCustomDifficulty.threads}
                   onChange={(e) => setGlobalPerformance({ threads: Number(e.target.value) })}
                   className="accent-amber-500"

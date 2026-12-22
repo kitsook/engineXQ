@@ -10,10 +10,10 @@ import {
 import {
   EngineAssetsMissingError,
   NATIVE_HASH_STEPS_MB,
-  PIKAFISH_WASM_MAX_HASH_MB,
-  PIKAFISH_WASM_MAX_THREADS,
   PikafishAssetsMissingError,
   WASM_HASH_STEPS_MB,
+  WASM_MAX_HASH_MB,
+  WASM_MAX_THREADS,
   WukongEngineAdapter,
   clampHashForEngine,
   createDefaultCustomDifficulty,
@@ -276,7 +276,7 @@ describe('Engine Registry & Difficulty Mapping', () => {
     expect(maxFsf.options).toEqual({
       skillLevel: 20,
       threads: 2,
-      hash: PIKAFISH_WASM_MAX_HASH_MB,
+      hash: WASM_MAX_HASH_MB,
     });
     expect(maxFsf.searchParams.skillLevel).toBe(20);
 
@@ -411,9 +411,7 @@ describe('Engine Registry & Difficulty Mapping', () => {
 
     expect(getHashStepsForEngine('pikafish-wasm', 'worker-wasm')).toEqual(WASM_HASH_STEPS_MB);
     expect(getHashStepsForEngine('native-pikafish', 'websocket')).toEqual(NATIVE_HASH_STEPS_MB);
-    expect(clampHashForEngine(2048, 'pikafish-wasm', 'worker-wasm')).toBe(
-      PIKAFISH_WASM_MAX_HASH_MB,
-    );
+    expect(clampHashForEngine(2048, 'pikafish-wasm', 'worker-wasm')).toBe(WASM_MAX_HASH_MB);
     expect(clampHashForEngine(2048, 'native-pikafish', 'websocket')).toBe(2048);
     expect(clampHashForEngine(8192, 'native-pikafish', 'websocket')).toBe(4096);
     expect(clampHashForEngine(4, 'pikafish-wasm', 'worker-wasm')).toBe(16);
@@ -494,8 +492,8 @@ describe('Engine Registry & Difficulty Mapping', () => {
     expect(detectDefaultThreads({ hardwareConcurrency: 10 })).toBe(5);
     expect(detectDefaultThreads({ hardwareConcurrency: 12 })).toBe(6);
     expect(detectDefaultThreads({ hardwareConcurrency: 14 })).toBe(7);
-    expect(detectDefaultThreads({ hardwareConcurrency: 16 })).toBe(PIKAFISH_WASM_MAX_THREADS);
-    expect(detectDefaultThreads({ hardwareConcurrency: 32 })).toBe(PIKAFISH_WASM_MAX_THREADS);
+    expect(detectDefaultThreads({ hardwareConcurrency: 16 })).toBe(WASM_MAX_THREADS);
+    expect(detectDefaultThreads({ hardwareConcurrency: 32 })).toBe(WASM_MAX_THREADS);
 
     expect(
       createDefaultCustomDifficulty({
