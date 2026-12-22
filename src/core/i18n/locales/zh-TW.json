@@ -57,6 +57,13 @@
     "fairyStockfishWasmDesc": "支援棋力等級調整的 NNUE WebAssembly 象棋引擎 (GPL-3.0)",
     "fairyStockfishAssetsMissing": "尚未安裝 Fairy-Stockfish WASM 檔案。請執行 `node scripts/fetch-fairy-stockfish-wasm.mjs`，或先切換使用 Wukong JS。",
     "nativeBridgeDesc": "透過本機 WebSocket 橋接執行的原生 UCI／UCCI 引擎",
+    "strengthTier3": "最強",
+    "strengthTier2": "強勁",
+    "strengthTier1": "輕量快速",
+    "strengthRanking": "Pikafish > Fairy-Stockfish > Wukong",
+    "strengthTooltip": "棋力：{{tier}}（{{ranking}}）",
+    "strengthNative": "原生",
+    "strengthNativeTooltip": "本機原生引擎（透過 WebSocket 橋接）",
     "switchToWukong": "切換至 Wukong JS",
     "clearCacheAndRetry": "清除快取並重試",
     "clearingCache": "正在清除快取..."

@@ -2,6 +2,9 @@ export type EngineTransport = 'worker-js' | 'worker-wasm' | 'websocket';
 
 export type EngineProtocol = 'uci' | 'ucci';
 
+/** Relative playing strength tier for built-in engines (3 = strongest, 2 = strong, 1 = light). */
+export type EngineStrengthTier = 1 | 2 | 3;
+
 export type DifficultyPresetId =
   | 'beginner'
   | 'casual'
@@ -30,6 +33,7 @@ export interface EngineDescriptor {
   transport: EngineTransport;
   protocol: EngineProtocol;
   descriptionKey: string;
+  strengthTier?: EngineStrengthTier;
   capabilities: EngineCapabilities;
 }
 

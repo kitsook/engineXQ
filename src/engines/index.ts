@@ -15,12 +15,12 @@ export function registerDefaultEngines(): void {
   if (defaultsRegistered) return;
   defaultsRegistered = true;
 
-  engineRegistry.register(WUKONG_DESCRIPTOR, () => new WukongEngineAdapter());
   engineRegistry.register(PIKAFISH_WASM_DESCRIPTOR, () => new PikafishWasmAdapter());
   engineRegistry.register(
     FAIRY_STOCKFISH_WASM_DESCRIPTOR,
     () => new FairyStockfishWasmAdapter(),
   );
+  engineRegistry.register(WUKONG_DESCRIPTOR, () => new WukongEngineAdapter());
 }
 
 registerDefaultEngines();
@@ -28,6 +28,7 @@ registerDefaultEngines();
 export * from './types';
 export * from './protocol';
 export * from './difficulty';
+export * from './strength';
 export * from './registry';
 export * from './weightsCache';
 export * from './engineCache';

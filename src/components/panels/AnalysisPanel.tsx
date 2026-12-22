@@ -17,6 +17,7 @@ import { clearEngineCache, confirmClearEngineCacheIfOffline } from '@/store/engi
 import { isSideAi, shouldAutoTriggerAi, useEngineStore } from '@/store/engineStore';
 import { useGameStore } from '@/store/gameStore';
 import { useUiStore } from '@/store/uiStore';
+import { EngineSelect } from './EngineSelect';
 
 const ANALYSIS_SPEEDS: readonly AnalysisSpeed[] = ['fast', 'standard', 'deep', 'infinite'];
 
@@ -153,19 +154,13 @@ export function AnalysisPanel() {
       </div>
 
       {/* Engine, Multi-PV & Arrow Settings */}
-      <div className="grid grid-cols-[1fr_auto_auto] items-center gap-1.5 text-xs">
-        <select
-          aria-label={t('engines.selectEngine')}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1.5 text-xs">
+        <EngineSelect
+          ariaLabel={t('engines.selectEngine')}
           value={engineId}
-          onChange={(e) => setEngineId(e.target.value)}
-          className="rounded-md border border-stone-700 bg-stone-900 px-2 py-1.5 text-xs text-stone-100 focus:border-amber-500 focus:outline-none"
-        >
-          {availableEngines.map((eng) => (
-            <option key={eng.id} value={eng.id}>
-              {eng.name}
-            </option>
-          ))}
-        </select>
+          engines={availableEngines}
+          onChange={setEngineId}
+        />
 
         <select
           aria-label={t('analysis.multiPv')}

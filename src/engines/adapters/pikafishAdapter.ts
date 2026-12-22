@@ -27,6 +27,7 @@ export const PIKAFISH_WASM_DESCRIPTOR: EngineDescriptor = {
   transport: 'worker-wasm',
   protocol: 'uci',
   descriptionKey: 'engines.pikafishWasmDesc',
+  strengthTier: 3,
   capabilities: {
     multiPV: true,
     skillLevel: false,

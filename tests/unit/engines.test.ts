@@ -19,12 +19,14 @@ import {
   engineRegistry,
   findNearestHashIndex,
   findNearestThinkTimeIndex,
+  formatEngineOptionLabel,
   formatGoCommand,
   formatHashLabel,
   formatPositionCommand,
   formatSetOptionCommand,
   formatThinkTimeLabel,
   getCustomThinkTimeSteps,
+  getEngineStrengthMeta,
   getHashStepsForEngine,
   getMaxCustomThinkTimeMs,
   iccs0To1,
@@ -196,6 +198,39 @@ describe('Engine Registry & Difficulty Mapping', () => {
     expect(engineRegistry.has('mock-custom')).toBe(true);
     engineRegistry.unregister('mock-custom');
     expect(engineRegistry.has('mock-custom')).toBe(false);
+  });
+
+  it('orders built-in engines by strength (Pikafish > Fairy-Stockfish > Wukong) and formats strength indicators', () => {
+    const builtInIds = engineRegistry.listDescriptors().map((d) => d.id);
+    expect(builtInIds.slice(0, 3)).toEqual([
+      'pikafish-wasm',
+      'fairy-stockfish-wasm',
+      'wukong-js',
+    ]);
+
+    const pikafish = engineRegistry.getDescriptor('pikafish-wasm')!;
+    const fairy = engineRegistry.getDescriptor('fairy-stockfish-wasm')!;
+    const wukong = engineRegistry.getDescriptor('wukong-js')!;
+
+    expect(pikafish.strengthTier).toBe(3);
+    expect(fairy.strengthTier).toBe(2);
+    expect(wukong.strengthTier).toBe(1);
+    expect(pikafish.strengthTier!).toBeGreaterThan(fairy.strengthTier!);
+    expect(fairy.strengthTier!).toBeGreaterThan(wukong.strengthTier!);
+
+    expect(getEngineStrengthMeta(pikafish)?.emoji).toBe('🥇');
+    expect(getEngineStrengthMeta(fairy)?.emoji).toBe('🥈');
+    expect(getEngineStrengthMeta(wukong)?.emoji).toBe('🥉');
+
+    expect(formatEngineOptionLabel(pikafish)).toBe('🥇 Pikafish (WASM)');
+    expect(formatEngineOptionLabel(fairy)).toBe('🥈 Fairy-Stockfish (WASM)');
+    expect(formatEngineOptionLabel(wukong)).toBe('🥉 Wukong JS');
+    expect(
+      formatEngineOptionLabel({
+        name: 'Native Pikafish',
+        transport: 'websocket',
+      }),
+    ).toBe('🖥️ Native Pikafish');
   });
 
   it('maps Fairy-Stockfish WASM presets and custom Skill Level, threads, and WASM-clamped hash', () => {

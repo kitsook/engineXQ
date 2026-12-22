@@ -28,6 +28,7 @@ import { clearEngineCache, confirmClearEngineCacheIfOffline } from '@/store/engi
 import { MVM_DELAY_OPTIONS, isSideAi, type GameMode, useEngineStore } from '@/store/engineStore';
 import { useGameStore } from '@/store/gameStore';
 import { useUiStore } from '@/store/uiStore';
+import { EngineSelect } from './EngineSelect';
 
 const NODE_LIMIT_OPTIONS = [
   { value: 0, labelKey: 'engines.unlimited' },
@@ -346,25 +347,19 @@ export function EngineModePanel() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-1.5">
-            <select
-              aria-label={t('engines.selectEngine')}
+          <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,0.85fr)] gap-1.5">
+            <EngineSelect
+              ariaLabel={t('engines.selectEngine')}
               value={aiEngineId}
-              onChange={(e) => setSideEngine(aiSide, e.target.value)}
-              className="rounded-md border border-stone-700 bg-stone-900 px-2 py-1.5 text-xs text-stone-100 focus:border-amber-500 focus:outline-none"
-            >
-              {availableEngines.map((eng) => (
-                <option key={eng.id} value={eng.id}>
-                  {eng.name}
-                </option>
-              ))}
-            </select>
+              engines={availableEngines}
+              onChange={(id) => setSideEngine(aiSide, id)}
+            />
 
             <select
               aria-label={t('engines.selectDifficulty')}
               value={aiDifficulty}
               onChange={(e) => setSideDifficulty(aiSide, e.target.value as DifficultyPresetId)}
-              className="rounded-md border border-stone-700 bg-stone-900 px-2 py-1.5 text-xs text-stone-100 focus:border-amber-500 focus:outline-none"
+              className="min-w-0 rounded-md border border-stone-700 bg-stone-900 px-2 py-1.5 text-xs text-stone-100 focus:border-amber-500 focus:outline-none"
             >
               {DIFFICULTY_LIST.map((preset) => (
                 <option key={preset.id} value={preset.id}>
@@ -383,25 +378,20 @@ export function EngineModePanel() {
       {gameMode === 'mvm' && (
         <div className="space-y-2 rounded-lg border border-stone-800 bg-stone-950/50 p-2 text-xs">
           {/* Red AI */}
-          <div className="grid grid-cols-[2.7rem_1fr_1fr] items-center gap-1.5">
+          <div className="grid grid-cols-[2.7rem_minmax(0,1.35fr)_minmax(0,0.85fr)] items-center gap-1.5">
             <span className="font-semibold text-red-300">{t('sides.red')}</span>
-            <select
-              aria-label={`${t('sides.red')} ${t('engines.selectEngine')}`}
+            <EngineSelect
+              ariaLabel={`${t('sides.red')} ${t('engines.selectEngine')}`}
               value={redEngineId}
-              onChange={(e) => setSideEngine('red', e.target.value)}
-              className="rounded-md border border-stone-700 bg-stone-900 px-1.5 py-1 text-xs text-stone-100 focus:border-amber-500 focus:outline-none"
-            >
-              {availableEngines.map((eng) => (
-                <option key={eng.id} value={eng.id}>
-                  {eng.name}
-                </option>
-              ))}
-            </select>
+              engines={availableEngines}
+              onChange={(id) => setSideEngine('red', id)}
+              compact
+            />
             <select
               aria-label={`${t('sides.red')} ${t('engines.selectDifficulty')}`}
               value={redDifficulty}
               onChange={(e) => setSideDifficulty('red', e.target.value as DifficultyPresetId)}
-              className="rounded-md border border-stone-700 bg-stone-900 px-1.5 py-1 text-xs text-stone-100 focus:border-amber-500 focus:outline-none"
+              className="min-w-0 rounded-md border border-stone-700 bg-stone-900 px-1.5 py-1 text-xs text-stone-100 focus:border-amber-500 focus:outline-none"
             >
               {DIFFICULTY_LIST.map((preset) => (
                 <option key={preset.id} value={preset.id}>
@@ -414,25 +404,20 @@ export function EngineModePanel() {
             renderCustomControls('red', redEngineId, redCustomDifficulty, 'border-red-900/60')}
 
           {/* Black AI */}
-          <div className="grid grid-cols-[2.7rem_1fr_1fr] items-center gap-1.5">
+          <div className="grid grid-cols-[2.7rem_minmax(0,1.35fr)_minmax(0,0.85fr)] items-center gap-1.5">
             <span className="font-semibold text-stone-300">{t('sides.black')}</span>
-            <select
-              aria-label={`${t('sides.black')} ${t('engines.selectEngine')}`}
+            <EngineSelect
+              ariaLabel={`${t('sides.black')} ${t('engines.selectEngine')}`}
               value={blackEngineId}
-              onChange={(e) => setSideEngine('black', e.target.value)}
-              className="rounded-md border border-stone-700 bg-stone-900 px-1.5 py-1 text-xs text-stone-100 focus:border-amber-500 focus:outline-none"
-            >
-              {availableEngines.map((eng) => (
-                <option key={eng.id} value={eng.id}>
-                  {eng.name}
-                </option>
-              ))}
-            </select>
+              engines={availableEngines}
+              onChange={(id) => setSideEngine('black', id)}
+              compact
+            />
             <select
               aria-label={`${t('sides.black')} ${t('engines.selectDifficulty')}`}
               value={blackDifficulty}
               onChange={(e) => setSideDifficulty('black', e.target.value as DifficultyPresetId)}
-              className="rounded-md border border-stone-700 bg-stone-900 px-1.5 py-1 text-xs text-stone-100 focus:border-amber-500 focus:outline-none"
+              className="min-w-0 rounded-md border border-stone-700 bg-stone-900 px-1.5 py-1 text-xs text-stone-100 focus:border-amber-500 focus:outline-none"
             >
               {DIFFICULTY_LIST.map((preset) => (
                 <option key={preset.id} value={preset.id}>

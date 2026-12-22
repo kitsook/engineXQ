@@ -17,6 +17,7 @@ export const WUKONG_DESCRIPTOR: EngineDescriptor = {
   transport: 'worker-js',
   protocol: 'uci',
   descriptionKey: 'engines.wukongDesc',
+  strengthTier: 1,
   capabilities: {
     multiPV: true,
     skillLevel: false,

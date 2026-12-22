@@ -57,6 +57,13 @@
     "fairyStockfishWasmDesc": "NNUE WebAssembly Xiangqi engine with Skill Level control (GPL-3.0)",
     "fairyStockfishAssetsMissing": "Fairy-Stockfish WASM files are not installed yet. Run `node scripts/fetch-fairy-stockfish-wasm.mjs` or switch to Wukong JS.",
     "nativeBridgeDesc": "Native UCI/UCCI engine via local WebSocket bridge",
+    "strengthTier3": "Strongest",
+    "strengthTier2": "Strong",
+    "strengthTier1": "Fast & Light",
+    "strengthRanking": "Pikafish > Fairy-Stockfish > Wukong",
+    "strengthTooltip": "Strength: {{tier}} ({{ranking}})",
+    "strengthNative": "Native",
+    "strengthNativeTooltip": "Native local engine (via WebSocket bridge)",
     "switchToWukong": "Switch to Wukong JS",
     "clearCacheAndRetry": "Clear Cache & Retry",
     "clearingCache": "Clearing cache..."

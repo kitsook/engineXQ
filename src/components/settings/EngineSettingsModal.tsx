@@ -20,6 +20,7 @@ import {
   formatCacheBytes,
   formatHashLabel,
   getEngineCacheStats,
+  getEngineStrengthMeta,
   type EngineCacheStats,
 } from '@/engines';
 import { clearEngineCache, confirmClearEngineCacheIfOffline } from '@/store/engineCacheActions';
@@ -337,58 +338,79 @@ export function EngineSettingsModal({ open, onClose }: EngineSettingsModalProps)
 
           {/* Section 4: Registered Engines */}
           <section className="rounded-xl border border-stone-800 bg-stone-950/60 p-3.5">
-            <h3 className="mb-2.5 text-sm font-semibold text-stone-100">
-              {t('engineSettings.registeredEngines')} ({availableEngines.length})
-            </h3>
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-stone-100">
+                {t('engineSettings.registeredEngines')} ({availableEngines.length})
+              </h3>
+              <span className="text-[11px] text-stone-400">
+                {t('engines.strengthRanking')}
+              </span>
+            </div>
             <div className="space-y-2">
-              {availableEngines.map((eng) => (
-                <div
-                  key={eng.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-800 bg-stone-900/70 px-3 py-2"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-stone-100">{eng.name}</span>
-                      <span className="rounded bg-stone-800 px-1.5 py-0.5 font-mono text-[10px] uppercase text-amber-300">
-                        {eng.protocol}
-                      </span>
-                      <span className="rounded bg-stone-800 px-1.5 py-0.5 text-[10px] text-stone-300">
-                        {eng.transport === 'websocket'
-                          ? t('engineSettings.transportNative')
-                          : eng.transport === 'worker-wasm'
-                            ? 'WASM'
-                            : 'JS'}
-                      </span>
+              {availableEngines.map((eng) => {
+                const strength = getEngineStrengthMeta(eng);
+                return (
+                  <div
+                    key={eng.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-800 bg-stone-900/70 px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-semibold text-stone-100">{eng.name}</span>
+                        {strength && (
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                              strength.tier === 3
+                                ? 'bg-amber-950/80 text-amber-200 border border-amber-600/40'
+                                : strength.tier === 2
+                                  ? 'bg-sky-950/70 text-sky-200 border border-sky-600/40'
+                                  : 'bg-stone-800 text-stone-300 border border-stone-700'
+                            }`}
+                          >
+                            {strength.emoji} {t(strength.labelKey)}
+                          </span>
+                        )}
+                        <span className="rounded bg-stone-800 px-1.5 py-0.5 font-mono text-[10px] uppercase text-amber-300">
+                          {eng.protocol}
+                        </span>
+                        <span className="rounded bg-stone-800 px-1.5 py-0.5 text-[10px] text-stone-300">
+                          {eng.transport === 'websocket'
+                            ? t('engineSettings.transportNative')
+                            : eng.transport === 'worker-wasm'
+                              ? 'WASM'
+                              : 'JS'}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-stone-400">
+                        {eng.author} · {eng.license}
+                      </p>
                     </div>
-                    <p className="mt-0.5 text-[11px] text-stone-400">
-                      {eng.author} · {eng.license}
-                    </p>
-                  </div>
 
-                  <div className="flex flex-wrap gap-1 text-[10px]">
-                    {eng.capabilities.multiPV && (
-                      <span className="rounded bg-sky-950/70 px-1.5 py-0.5 text-sky-300">
-                        Multi-PV
-                      </span>
-                    )}
-                    {eng.capabilities.skillLevel && (
-                      <span className="rounded bg-amber-950/70 px-1.5 py-0.5 text-amber-300">
-                        Skill Level
-                      </span>
-                    )}
-                    {eng.capabilities.threads && (
-                      <span className="rounded bg-emerald-950/70 px-1.5 py-0.5 text-emerald-300">
-                        Threads
-                      </span>
-                    )}
-                    {eng.capabilities.hash && (
-                      <span className="rounded bg-stone-800 px-1.5 py-0.5 text-stone-300">
-                        Hash
-                      </span>
-                    )}
+                    <div className="flex flex-wrap gap-1 text-[10px]">
+                      {eng.capabilities.multiPV && (
+                        <span className="rounded bg-sky-950/70 px-1.5 py-0.5 text-sky-300">
+                          Multi-PV
+                        </span>
+                      )}
+                      {eng.capabilities.skillLevel && (
+                        <span className="rounded bg-amber-950/70 px-1.5 py-0.5 text-amber-300">
+                          Skill Level
+                        </span>
+                      )}
+                      {eng.capabilities.threads && (
+                        <span className="rounded bg-emerald-950/70 px-1.5 py-0.5 text-emerald-300">
+                          Threads
+                        </span>
+                      )}
+                      {eng.capabilities.hash && (
+                        <span className="rounded bg-stone-800 px-1.5 py-0.5 text-stone-300">
+                          Hash
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         </div>

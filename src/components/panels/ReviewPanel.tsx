@@ -25,6 +25,7 @@ import { clearEngineCache, confirmClearEngineCacheIfOffline } from '@/store/engi
 import { useEngineStore } from '@/store/engineStore';
 import { useGameStore } from '@/store/gameStore';
 import { useUiStore } from '@/store/uiStore';
+import { EngineSelect } from './EngineSelect';
 
 const CLASS_COLORS: Record<MoveClassification, string> = {
   best: '#10b981',
@@ -162,19 +163,14 @@ export function ReviewPanel() {
     <div className="flex h-full min-h-0 flex-col gap-2.5 overflow-y-auto pr-0.5">
       {/* Engine & Speed Selector Row */}
       <div className="flex items-center gap-1.5">
-        <select
-          aria-label={t('engines.selectEngine')}
+        <EngineSelect
+          ariaLabel={t('engines.selectEngine')}
           disabled={reviewRunning}
           value={engineId}
-          onChange={(e) => setEngineId(e.target.value)}
-          className="min-w-0 flex-1 rounded-md border border-stone-700 bg-stone-900 px-2 py-1.5 text-xs text-stone-100 focus:border-amber-500 focus:outline-none disabled:opacity-50"
-        >
-          {availableEngines.map((eng) => (
-            <option key={eng.id} value={eng.id}>
-              {eng.name}
-            </option>
-          ))}
-        </select>
+          engines={availableEngines}
+          onChange={setEngineId}
+          className="flex-1"
+        />
 
         <div className="inline-flex shrink-0 rounded-lg border border-stone-700 bg-stone-950/70 p-0.5 text-[11px]">
           {SPEEDS.map((sp) => (

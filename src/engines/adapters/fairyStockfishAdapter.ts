@@ -28,6 +28,7 @@ export const FAIRY_STOCKFISH_WASM_DESCRIPTOR: EngineDescriptor = {
   transport: 'worker-wasm',
   protocol: 'uci',
   descriptionKey: 'engines.fairyStockfishWasmDesc',
+  strengthTier: 2,
   capabilities: {
     multiPV: true,
     skillLevel: true,
