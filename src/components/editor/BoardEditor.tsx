@@ -60,7 +60,7 @@ interface EditorDrag {
 }
 
 const PIECE_ORDER: readonly PieceType[] = ['k', 'a', 'b', 'n', 'r', 'c', 'p'];
-const KINGS_ONLY_FEN = '3k5/9/9/9/9/9/9/9/9/4K4 w - - 0 1';
+const KINGS_ONLY_FEN = '4k4/9/9/9/9/9/9/9/9/4K4 w - - 0 1';
 
 interface BoardEditorProps {
   initialFen: string;

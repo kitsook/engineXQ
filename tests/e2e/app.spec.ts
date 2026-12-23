@@ -340,8 +340,17 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
     await expect(page.getByText('Board Editor')).toBeVisible();
     await expect(page.getByText('Valid Xiangqi position — ready to play.')).toBeVisible();
 
-    // Switch to Kings Only preset -> still valid, start game from position
+    // Switch to Kings Only preset -> both kings on default squares (e9/e0), flagging facing generals
     await page.getByRole('button', { name: 'Kings Only' }).click();
+    await expect(page.locator('input[type="text"]')).toHaveValue('4k4/9/9/9/9/9/9/9/9/4K4 w - - 0 1');
+    await expect(
+      page.getByText('Red and Black Generals cannot face each other directly.'),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Play Position' })).toBeDisabled();
+
+    // Move Black King off file e -> valid insufficient-material position, start game from position
+    await page.locator('input[type="text"]').fill('3k5/9/9/9/9/9/9/9/9/4K4 w - - 0 1');
+    await page.getByRole('button', { name: 'Apply' }).click();
     await expect(page.getByText('Valid Xiangqi position — ready to play.')).toBeVisible();
     await page.getByRole('button', { name: 'Play Position' }).click();
     await expect(page.getByText('Draw — Insufficient material')).toBeVisible();
