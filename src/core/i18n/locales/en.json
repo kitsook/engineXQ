@@ -145,6 +145,7 @@
     "appearance": "Themes",
     "controls": "Controls",
     "noMovesYet": "No moves yet. Red moves first.",
+    "startPosition": "Start Position",
     "variations": "Variations",
     "siblingVariations": "Alternatives at this move",
     "nextVariations": "Next move branches",

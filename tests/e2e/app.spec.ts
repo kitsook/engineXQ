@@ -133,6 +133,26 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
     await expect(switcher.getByText('Next move branches')).toBeVisible();
     await expect(switcher.getByRole('button', { name: '馬8進7', exact: true })).toBeVisible();
     await expect(switcher.getByRole('button', { name: '傌八進七', exact: true })).toBeVisible();
+
+    // Row 0 (Start Position) jumps directly back before Move 1, highlights active state, and allows root branching
+    const startRowBtn = page.getByTestId('move-log-start');
+    await expect(startRowBtn).toBeVisible();
+    await expect(startRowBtn).toHaveText('Start Position');
+    await startRowBtn.click();
+    await expect(page.getByText('Ply 0')).toBeVisible();
+    await expect(startRowBtn).toHaveClass(/bg-amber-600/);
+    await expect(sidePanel).toBeHidden();
+
+    // Play an alternative first move (1. 相三進五: g0->e2) and return to Ply 0 via Row 0
+    await clickSquare(page, 6, 0);
+    await clickSquare(page, 4, 2);
+    await expect(page.getByText('Ply 1')).toBeVisible();
+    await expect(sidePanel).toBeVisible();
+    await startRowBtn.click();
+    await expect(page.getByText('Ply 0')).toBeVisible();
+    await expect(sidePanel).toBeHidden();
+    await expect(switcher.getByRole('button', { name: '炮二平五', exact: true })).toBeVisible();
+    await expect(switcher.getByRole('button', { name: '相三進五', exact: true })).toBeVisible();
   });
 
   test('Mobile Portrait (390x844): fits cleanly without horizontal overflow and switches tabs', async ({

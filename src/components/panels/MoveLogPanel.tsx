@@ -89,6 +89,7 @@ export function MoveLogPanel() {
 
   const canGoBack = currentNode.parentId !== null;
   const canGoForward = currentNode.children.length > 0;
+  const isAtRoot = currentNodeId === tree.rootId;
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2.5">
@@ -214,6 +215,23 @@ export function MoveLogPanel() {
           </div>
         ) : (
           <div className="space-y-0.5">
+            {/* Row 0: Initial / Start Position */}
+            <div className="grid grid-cols-[2.2rem_1fr_1fr] items-center gap-1 text-sm">
+              <span className="text-right font-mono text-xs text-stone-500">0.</span>
+              <button
+                ref={isAtRoot ? activeButtonRef : undefined}
+                type="button"
+                data-testid="move-log-start"
+                onClick={goToStart}
+                className={`col-span-2 flex items-center justify-between rounded px-2 py-1 text-left font-medium transition ${
+                  isAtRoot
+                    ? 'bg-amber-600 text-white shadow-sm'
+                    : 'text-stone-400 hover:bg-stone-800 hover:text-stone-200'
+                }`}
+              >
+                <span className="truncate">{t('panels.startPosition')}</span>
+              </button>
+            </div>
             {rows.map((row) => (
               <div
                 key={`row-${row.moveNumber}`}

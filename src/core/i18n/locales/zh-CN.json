@@ -145,6 +145,7 @@
     "appearance": "外观",
     "controls": "对局控制",
     "noMovesYet": "尚无走法，红方先行。",
+    "startPosition": "起始局面",
     "variations": "变着分支",
     "siblingVariations": "此步变着",
     "nextVariations": "后续分支",
