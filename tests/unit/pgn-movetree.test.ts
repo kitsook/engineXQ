@@ -199,4 +199,57 @@ describe('MoveTree & PGN Import/Export', () => {
     expect(tree.getMoveNumberPrefix(n3Sub)).toBe('2.');
     expect(tree.getMoveNumberPrefix(n4Sub)).toBe('2...');
   });
+
+  it('aggregates captured pieces per side grouped by type in descending material order across undo and branches', () => {
+    const tree = new MoveTree();
+    const play = (iccs: string) => tree.addMove(parseIccsMove(tree.getCurrentBoard(), iccs)!);
+
+    // Initial position has no captures
+    expect(tree.getCapturedPieces()).toEqual({ red: [], black: [] });
+
+    play('b2e2');
+    play('b9c7');
+    const nCapturePawn1 = play('e2e6'); // Red captures 1st Black Pawn
+    expect(tree.getCapturedPieces()).toEqual({
+      red: [{ type: 'p', count: 1 }],
+      black: [],
+    });
+
+    play('a9a8');
+    play('e6a6'); // Red captures 2nd Black Pawn
+    play('a8a6'); // Black captures Red Cannon
+    play('h2h9'); // Red captures Black Horse (ordered before Pawns)
+
+    expect(tree.getCapturedPieces()).toEqual({
+      red: [
+        { type: 'n', count: 1 },
+        { type: 'p', count: 2 },
+      ],
+      black: [{ type: 'c', count: 1 }],
+    });
+
+    // Undo / navigating back updates captured counts accurately
+    tree.goBack();
+    expect(tree.getCapturedPieces()).toEqual({
+      red: [{ type: 'p', count: 2 }],
+      black: [{ type: 'c', count: 1 }],
+    });
+
+    // Branching from an earlier node only counts captures on that branch's path
+    tree.goTo(nCapturePawn1.id);
+    play('h9g7');
+    expect(tree.getCapturedPieces()).toEqual({
+      red: [{ type: 'p', count: 1 }],
+      black: [],
+    });
+
+    // Custom FEN starts with zero captures at root and tracks captures made from root onward
+    const customTree = new MoveTree('3k5/9/9/9/9/9/9/9/3r5/3R1K3 w - - 0 1');
+    expect(customTree.getCapturedPieces()).toEqual({ red: [], black: [] });
+    customTree.addMove(parseIccsMove(customTree.getCurrentBoard(), 'd0d1')!);
+    expect(customTree.getCapturedPieces()).toEqual({
+      red: [{ type: 'r', count: 1 }],
+      black: [],
+    });
+  });
 });

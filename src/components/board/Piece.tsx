@@ -14,7 +14,7 @@ interface PieceProps {
   idPrefix?: string;
 }
 
-function SymbolicGlyph({ type, color }: { type: PieceType; color: string }) {
+export function SymbolicGlyph({ type, color }: { type: PieceType; color: string }) {
   switch (type) {
     case 'k': // General: Crown + star
       return (
@@ -501,6 +501,64 @@ export function Piece({
         </>
       )}
     </g>
+  );
+}
+
+export interface MiniPieceIconProps {
+  piece: XiangqiPiece;
+  theme: PieceTheme;
+  className?: string;
+}
+
+/**
+ * Compact, theme-aware mini piece icon for PlayerBar captured trays.
+ * Uses solid fills without SVG <defs> IDs so repeated instances never collide
+ * and characters remain crisp at 18–22px while preserving `lang="en"`.
+ */
+export function MiniPieceIcon({ piece, theme, className = 'h-5 w-5' }: MiniPieceIconProps) {
+  const isRed = piece.side === 'red';
+  const inkColor = isRed ? theme.redText : theme.blackText;
+  const ringColor = isRed ? theme.redRing : theme.blackRing;
+  const label = theme.labels[piece.side][piece.type];
+  const radius = 24;
+
+  return (
+    <svg viewBox="-26 -26 52 52" className={`shrink-0 ${className}`} aria-hidden="true">
+      <circle cx={0} cy={0} r={radius} fill={theme.discBorder} />
+      <circle cx={0} cy={0} r={radius - 2} fill={theme.discHighlight} />
+      <circle
+        cx={0}
+        cy={0}
+        r={radius - 5}
+        fill="none"
+        stroke={ringColor}
+        strokeWidth={2.2}
+        opacity={0.9}
+      />
+      {theme.renderMode === 'symbolic' ? (
+        <g transform="scale(0.68)">
+          <SymbolicGlyph type={piece.type} color={inkColor} />
+        </g>
+      ) : (
+        <text
+          x={0}
+          y={radius * (theme.textYScale ?? 0.055)}
+          lang="en"
+          textAnchor="middle"
+          dominantBaseline="central"
+          fill={inkColor}
+          stroke={theme.textStrokeScale ? inkColor : undefined}
+          strokeWidth={theme.textStrokeScale ? radius * theme.textStrokeScale : undefined}
+          strokeLinejoin={theme.textStrokeScale ? 'round' : undefined}
+          fontFamily={theme.fontFamily}
+          fontSize={radius * (theme.fontSizeScale ?? 1.12)}
+          fontWeight={theme.fontWeight ?? 700}
+          style={{ userSelect: 'none' }}
+        >
+          {label}
+        </text>
+      )}
+    </svg>
   );
 }
 

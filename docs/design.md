@@ -81,6 +81,7 @@ flowchart TB
 - **MoveTree & Row Pairing (`moveTree.ts`):**
   - Branching tree of `MoveNode`s storing canonical FEN, Zobrist `bigint` hash, ICCS, and Traditional/Simplified Chinese notation.
   - `buildMoveRows(mainLine)` pairs moves into Red/Black rows using the root FEN's starting `turn` and `fullMoveNumber`, so custom Black-to-move setups and mid-game FENs render properly (`10. ... | B`, `11. R | B`).
+  - `getCapturedPieces(nodeId)` / `getCapturedPiecesFromPath(path)` aggregates opponent pieces captured by each side along the path from root to `nodeId`, grouped by type in descending material value order (`r, c, n, b, a, p`) so standard games, custom FEN setups, undo/redo, and variations stay synchronized.
 
 ---
 
@@ -145,7 +146,7 @@ Future changes **must preserve** these product decisions:
 
 1. **UI-Only Trilingual i18n (`zh-TW`, `zh-CN`, `en`):**
    - Language switching translates **UI chrome only** via a compact header `<select>` displaying `EN` / `繁` / `简` (`appearance-none`, no icon/arrow).
-   - Board piece glyphs, river calligraphy (`楚河 漢界`), board coordinates, player badges, and editor palette pins MUST keep `lang="en"` so browser CJK font fallback / OpenType `locl` shaping never alters piece characters when switching UI language.
+   - Board piece glyphs, river calligraphy (`楚河 漢界`), board coordinates, player badges, captured-piece mini icons (`MiniPieceIcon`), and editor palette pins MUST keep `lang="en"` so browser CJK font fallback / OpenType `locl` shaping never alters piece characters when switching UI language.
 2. **Notation Toggle:** Only **Traditional / ICCS** in the UI (`MoveLogPanel.tsx`), while PGN import still accepts Simplified Chinese files.
 3. **Piece Themes (`pieceThemes.ts` & `Piece.tsx`):**
    - Board river calligraphy (`楚河 漢界` in `BoardGridSvg.tsx`) uses bundled `src/assets/fonts/masafont-river-bold.woff2` (`@font-face 'MasaFont'` in `src/index.css`, `fontWeight: 700`, `fontSize: 72`) with true 180° physical board orientation: `楚河` always faces Black and `漢界` always faces Red (the left-half label is rotated 180° to face the top player and swaps with the right-half label on board flip).
@@ -155,6 +156,7 @@ Future changes **must preserve** these product decisions:
    - `Antique Stone` (`id: 'ink-seal'`, default & first in list) uses bundled `src/assets/fonts/huiwen-mincho-xiangqi.woff2` (`@font-face 'Huiwen Mincho'` in `src/index.css`, precached by Workbox), with `fontWeight: 400`, `fontSizeScale: 1.08`, subtle rounded SVG stroke (`textStrokeScale: 0.012`), `textYScale: 0`, pure-SVG veined marble / chiseled-stone bevel / incised-groove rendering (`surfaceTexture: 'stone'`), and `TRADITIONAL_LABELS`.
 4. **Zero-Jitter & Responsive Layout Rules:**
    - **Status bar (`GameControls.tsx`):** Engine loading/NNUE download progress and live `Engine thinking...` telemetry render **in-place** inside the fixed-height (`h-9`) status bar—never mount/unmount a separate banner above it.
+   - **Player bars (`PlayerBar.tsx`):** Captured opponent piece icons (`MiniPieceIcon`, grouped by type with inline `×N` counts when `N > 1`) render inline inside the single-row `PlayerBar` at `18px` (mobile) / `21px` (desktop)—shorter than the `24px` `帥`/`將` badge—so bar height never shifts when pieces are captured or undone.
    - **Desktop EvalBar (`AppShell.tsx`):** In landscape, `EvalBar` renders out-of-flow (`absolute right-full`) inside a reserved `pl-10` gutter on the board stage so showing/hiding it never resizes or shifts the board. Review-driven `EvalBar` visibility is scoped to `activeTab === 'review'` on nodes present in `reviewReport`.
    - **Move Log scrolling (`MoveLogPanel.tsx`):** Scroll the active move using container-local `listContainerRef.scrollTop` math—**never** `scrollIntoView()` (which scrolls the outer `window` on mobile portrait when Move Log is below the fold).
    - **Board Editor (`BoardEditor.tsx`):** In landscape (`lg:flex-row`), the board wrapper MUST use `lg:flex-1 lg:min-w-0 lg:min-h-0` with explicit `width: min(100%, calc((100dvh - 104px) * 0.8968))` (never `lg:w-auto`).

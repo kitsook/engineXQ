@@ -81,6 +81,8 @@ export function AppShell() {
   const [practiceItem, setPracticeItem] = useState<LibraryItem | null>(null);
   const { canInstall, promptInstall } = usePwaInstall();
 
+  const tree = useGameStore((s) => s.tree);
+  const treeVersion = useGameStore((s) => s.version);
   const board = useGameStore((s) => s.board);
   const currentNodeId = useGameStore((s) => s.currentNodeId);
   const lastAction = useGameStore((s) => s.lastAction);
@@ -230,6 +232,11 @@ export function AppShell() {
 
   const boardInputDisabled = isThinking || isSideAi(gameMode, humanSide, board.turn);
   const currentFen = useMemo(() => serializeFen(board), [board]);
+  const capturedBySide = useMemo(
+    () => tree.getCapturedPieces(currentNodeId),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tree mutates in-place; treeVersion tracks updates
+    [tree, currentNodeId, treeVersion],
+  );
   const aiAutoMovePending = shouldAutoTriggerAi({
     hydrated,
     statusState: status.state,
@@ -598,6 +605,8 @@ export function AppShell() {
                 isWinner={winner === topSide}
                 controllerBadge={getControllerBadge(topSide)}
                 isThinking={isThinking && thinkingSide === topSide}
+                capturedPieces={capturedBySide[topSide]}
+                pieceTheme={pieceTheme}
               />
               <div className="relative w-full">
                 {showEvalBar && (
@@ -615,6 +624,8 @@ export function AppShell() {
                 moveCount={board.fullMoveNumber}
                 controllerBadge={getControllerBadge(bottomSide)}
                 isThinking={isThinking && thinkingSide === bottomSide}
+                capturedPieces={capturedBySide[bottomSide]}
+                pieceTheme={pieceTheme}
               />
             </div>
           </section>
@@ -642,6 +653,8 @@ export function AppShell() {
                 isWinner={winner === topSide}
                 controllerBadge={getControllerBadge(topSide)}
                 isThinking={isThinking && thinkingSide === topSide}
+                capturedPieces={capturedBySide[topSide]}
+                pieceTheme={pieceTheme}
               />
               {showEvalBar && (
                 <EvalBar score={evalBarScore} orientation="horizontal" flipped={flipped} />
@@ -655,6 +668,8 @@ export function AppShell() {
                 moveCount={board.fullMoveNumber}
                 controllerBadge={getControllerBadge(bottomSide)}
                 isThinking={isThinking && thinkingSide === bottomSide}
+                capturedPieces={capturedBySide[bottomSide]}
+                pieceTheme={pieceTheme}
               />
             </div>
           </section>

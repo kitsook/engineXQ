@@ -110,7 +110,28 @@
     "drawRepetition": "Draw — Threefold repetition",
     "plyCount": "Ply {{count}}",
     "totalPlies": "{{count}} plies",
-    "moveNumber": "Move {{count}}"
+    "moveNumber": "Move {{count}}",
+    "capturedPieces": "Captured pieces"
+  },
+  "pieces": {
+    "red": {
+      "k": "General",
+      "a": "Advisor",
+      "b": "Elephant",
+      "n": "Horse",
+      "r": "Chariot",
+      "c": "Cannon",
+      "p": "Soldier"
+    },
+    "black": {
+      "k": "General",
+      "a": "Advisor",
+      "b": "Elephant",
+      "n": "Horse",
+      "r": "Chariot",
+      "c": "Cannon",
+      "p": "Soldier"
+    }
   },
   "actions": {
     "newGame": "New Game",

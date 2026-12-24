@@ -110,7 +110,28 @@
     "drawRepetition": "和棋 — 三次重複局面",
     "plyCount": "第 {{count}} 步",
     "totalPlies": "{{count}} 步",
-    "moveNumber": "第 {{count}} 回合"
+    "moveNumber": "第 {{count}} 回合",
+    "capturedPieces": "已吃棋子"
+  },
+  "pieces": {
+    "red": {
+      "k": "帥",
+      "a": "仕",
+      "b": "相",
+      "n": "傌",
+      "r": "俥",
+      "c": "炮",
+      "p": "兵"
+    },
+    "black": {
+      "k": "將",
+      "a": "士",
+      "b": "象",
+      "n": "馬",
+      "r": "車",
+      "c": "砲",
+      "p": "卒"
+    }
   },
   "actions": {
     "newGame": "新對局",

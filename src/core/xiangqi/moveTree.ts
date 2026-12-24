@@ -1,7 +1,7 @@
 import { applyMove } from './board';
 import { parseFen, serializeFen } from './fen';
 import { type ChineseScript, moveToChinese, moveToIccs } from './notation';
-import { type BoardState, INITIAL_FEN, type Move } from './types';
+import { type BoardState, INITIAL_FEN, type Move, type PieceType, type Side } from './types';
 
 export interface MoveEvaluation {
   /** Centipawns from Red's perspective (positive = Red advantage) */
@@ -282,6 +282,13 @@ export class MoveTree {
     return this.getPathTo(this.currentId).map((n) => n.hash);
   }
 
+  /**
+   * Returns opponent pieces captured by each side along the path from root to `nodeId`.
+   */
+  getCapturedPieces(nodeId: string = this.currentId): CapturedPiecesBySide {
+    return getCapturedPiecesFromPath(this.getPathTo(nodeId));
+  }
+
   getMoveLabel(node: MoveNode, format: 'iccs' | ChineseScript): string {
     if (format === 'iccs') return node.iccs;
     return format === 'traditional' ? node.chineseTrad : node.chineseSimp;
@@ -353,6 +360,54 @@ export class MoveTree {
     tree.currentId = tree.nodes.has(data.currentId) ? data.currentId : tree.rootId;
     return tree;
   }
+}
+
+export const CAPTURED_PIECE_ORDER: readonly PieceType[] = ['r', 'c', 'n', 'b', 'a', 'p'];
+
+export interface CapturedPieceGroup {
+  type: PieceType;
+  count: number;
+}
+
+export interface CapturedPiecesBySide {
+  /** Black pieces captured by Red */
+  red: CapturedPieceGroup[];
+  /** Red pieces captured by Black */
+  black: CapturedPieceGroup[];
+}
+
+/**
+ * Aggregates opponent pieces captured along a path from root to a target node,
+ * grouped by piece type in descending material value order (`r, c, n, b, a, p`).
+ */
+export function getCapturedPiecesFromPath(path: readonly MoveNode[]): CapturedPiecesBySide {
+  const counts: Record<Side, Record<PieceType, number>> = {
+    red: { k: 0, a: 0, b: 0, n: 0, r: 0, c: 0, p: 0 },
+    black: { k: 0, a: 0, b: 0, n: 0, r: 0, c: 0, p: 0 },
+  };
+
+  for (const node of path) {
+    const move = node.move;
+    if (move?.captured) {
+      counts[move.piece.side][move.captured.type] += 1;
+    }
+  }
+
+  const toGroups = (side: Side): CapturedPieceGroup[] => {
+    const groups: CapturedPieceGroup[] = [];
+    for (const type of CAPTURED_PIECE_ORDER) {
+      const count = counts[side][type];
+      if (count > 0) {
+        groups.push({ type, count });
+      }
+    }
+    return groups;
+  };
+
+  return {
+    red: toGroups('red'),
+    black: toGroups('black'),
+  };
 }
 
 export interface MoveRow {

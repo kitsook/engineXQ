@@ -1055,4 +1055,92 @@ test.describe('engineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
       .poll(async () => preview.evaluate((img) => (img as HTMLImageElement).naturalWidth))
       .toBe(452);
   });
+
+  test('PlayerBar displays grouped captured mini icons with counts, zero jitter, flip & i18n invariance', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await page.getByLabel('Language').selectOption('en');
+    await page.getByRole('button', { name: '2 Players', exact: true }).click();
+
+    const redBar = page.getByTestId('player-bar-red');
+    const blackBar = page.getByTestId('player-bar-black');
+    await expect(redBar).toBeVisible();
+    await expect(blackBar).toBeVisible();
+
+    // Record baseline PlayerBar heights before any capture (zero-jitter check)
+    const redHeightBefore = (await redBar.boundingBox())!.height;
+    const blackHeightBefore = (await blackBar.boundingBox())!.height;
+    await expect(page.getByTestId('captured-pieces-red')).toHaveCount(0);
+    await expect(page.getByTestId('captured-pieces-black')).toHaveCount(0);
+
+    // 1. b2e2 (1,2 -> 4,2), 1... b9c7 (1,9 -> 2,7)
+    await clickSquare(page, 1, 2);
+    await clickSquare(page, 4, 2);
+    await clickSquare(page, 1, 9);
+    await clickSquare(page, 2, 7);
+
+    // 2. e2e6 (4,2 -> 4,6): Red captures 1st Black Pawn (卒) -> icon shown, no count badge
+    await clickSquare(page, 4, 2);
+    await clickSquare(page, 4, 6);
+    await expect(page.getByTestId('captured-piece-red-p')).toBeVisible();
+    await expect(page.getByTestId('captured-count-red-p')).toHaveCount(0);
+
+    // 2... a9a8 (0,9 -> 0,8), 3. e6a6 (4,6 -> 0,6): Red captures 2nd Black Pawn -> shows ×2
+    await clickSquare(page, 0, 9);
+    await clickSquare(page, 0, 8);
+    await clickSquare(page, 4, 6);
+    await clickSquare(page, 0, 6);
+    await expect(page.getByTestId('captured-count-red-p')).toHaveText('×2');
+
+    // 3... a8a6 (0,8 -> 0,6): Black captures Red Cannon (炮) -> shown in Black's bar
+    await clickSquare(page, 0, 8);
+    await clickSquare(page, 0, 6);
+    await expect(page.getByTestId('captured-piece-black-c')).toBeVisible();
+    await expect(page.getByTestId('captured-count-black-c')).toHaveCount(0);
+
+    // 4. h2h9 (7,2 -> 7,9): Red captures Black Horse (馬) -> ordered before Pawns (n, p)
+    await clickSquare(page, 7, 2);
+    await clickSquare(page, 7, 9);
+    const redCapturedIds = await page
+      .locator('[data-testid="captured-pieces-red"] > span')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('data-testid')));
+    expect(redCapturedIds).toEqual(['captured-piece-red-n', 'captured-piece-red-p']);
+
+    // Verify PlayerBar heights remained identical (zero layout shift)
+    expect((await redBar.boundingBox())!.height).toBeCloseTo(redHeightBefore, 0);
+    expect((await blackBar.boundingBox())!.height).toBeCloseTo(blackHeightBefore, 0);
+
+    // Trilingual switch keeps mini piece SVG text identical with lang="en"
+    const getMiniGlyphs = () =>
+      page
+        .locator('[data-testid^="captured-pieces-"] svg text[lang="en"]')
+        .allTextContents();
+    expect(await getMiniGlyphs()).toEqual(['炮', '馬', '卒']);
+    await page.getByLabel('Language').selectOption('zh-CN');
+    expect(await getMiniGlyphs()).toEqual(['炮', '馬', '卒']);
+    await page.getByLabel('Language').selectOption('en');
+
+    // Flipping board keeps captured icons attached to each player's bar
+    await page.getByRole('button', { name: 'Flip' }).click();
+    await expect(redBar.getByTestId('captured-count-red-p')).toHaveText('×2');
+    await expect(blackBar.getByTestId('captured-piece-black-c')).toBeVisible();
+
+    // Undo removes the Horse capture; Redo restores it
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByTestId('captured-piece-red-n')).toHaveCount(0);
+    await expect(page.getByTestId('captured-count-red-p')).toHaveText('×2');
+    await page.getByRole('button', { name: 'Redo' }).click();
+    await expect(page.getByTestId('captured-piece-red-n')).toBeVisible();
+
+    // Mobile portrait viewport still fits with zero horizontal overflow
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByTestId('captured-piece-red-n')).toBeVisible();
+    await expect(page.getByTestId('captured-count-red-p')).toHaveText('×2');
+    const mobileOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(mobileOverflow).toBe(false);
+  });
 });
