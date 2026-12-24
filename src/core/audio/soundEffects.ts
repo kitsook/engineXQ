@@ -1,21 +1,56 @@
 export type SoundKind = 'move' | 'capture' | 'check' | 'gameOver';
 
-interface NavigatorWithAudioSession extends Navigator {
+interface NavigatorWithAudioHints extends Navigator {
   audioSession?: { type: string };
+  userAgentData?: { mobile?: boolean };
 }
 
 const UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'click', 'touchend', 'keydown'] as const;
 const RESUME_STALE_MS = 400;
-const COLD_START_GAP_MS = 1200;
-const PRIMER_LEAD_S = 0.075;
+const MIN_SCHEDULE_LEAD_S = 0.02;
+const MAX_SCHEDULE_LEAD_S = 0.06;
+const SCHEDULE_LEAD_MARGIN_S = 0.01;
+const COLD_START_GAP_MS = 800;
+const PRIMER_LEAD_S = 0.09;
 const PRIMER_FADE_IN_S = 0.01;
 const PRIMER_FADE_OUT_S = 0.015;
 const PRIMER_GAIN = 0.003;
+const PRIMER_FREQ_HZ = 32;
+const KEEPALIVE_FREQ_HZ = 20;
+const KEEPALIVE_GAIN = 0.0015;
+const KEEPALIVE_FADE_S = 0.015;
+const KEEP_WARM_READY_MS = 150;
+
+function isMobilePlatform(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const nav = navigator as NavigatorWithAudioHints;
+  if (typeof nav.userAgentData?.mobile === 'boolean') {
+    return nav.userAgentData.mobile;
+  }
+  const ua = navigator.userAgent ?? '';
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) {
+    return true;
+  }
+  // iPadOS Safari reports a Macintosh UA with multi-touch support.
+  if (
+    /Macintosh/i.test(ua) &&
+    typeof navigator.maxTouchPoints === 'number' &&
+    navigator.maxTouchPoints > 1
+  ) {
+    return true;
+  }
+  return false;
+}
 
 export class SoundManager {
   private ctx: AudioContext | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private noiseBufferCtx: AudioContext | null = null;
+  private keepaliveOsc: OscillatorNode | null = null;
+  private keepaliveGain: GainNode | null = null;
+  private keepaliveCtx: AudioContext | null = null;
+  private keepaliveStartedAt = 0;
+  private keepWarm = false;
   private lastSoundAt = 0;
   private primerLeadUntilCtxTime = 0;
   private muted = false;
@@ -34,10 +69,22 @@ export class SoundManager {
   private readonly handleVisibilityChange = (): void => {
     if (typeof document === 'undefined') return;
     if (document.visibilityState === 'hidden') {
+      this.teardownKeepalive();
       this.resetColdStartTracking();
       this.suspendContext(this.ctx);
-    } else if (this.ctx && this.ctx.state !== 'running') {
-      this.attachUnlockListeners();
+    } else {
+      if (this.ctx && this.ctx.state !== 'running') {
+        this.attachUnlockListeners();
+      }
+      if (
+        this.keepWarm &&
+        !this.muted &&
+        !isMobilePlatform() &&
+        this.ctx &&
+        this.ctx.state !== 'closed'
+      ) {
+        this.setKeepWarm(true);
+      }
     }
   };
 
@@ -71,7 +118,7 @@ export class SoundManager {
    */
   private configureAudioSession(): void {
     if (typeof navigator === 'undefined') return;
-    const audioSession = (navigator as NavigatorWithAudioSession).audioSession;
+    const audioSession = (navigator as NavigatorWithAudioHints).audioSession;
     if (!audioSession || audioSession.type === 'ambient') return;
     try {
       audioSession.type = 'ambient';
@@ -80,11 +127,118 @@ export class SoundManager {
     }
   }
 
+  /**
+   * Keeps desktop OS/DAC/HDMI audio pipelines from entering silence-gate sleep
+   * between automatic MvM moves using a sub-audible (-56.5 dBFS, 20 Hz) signal.
+   * Intentionally skipped on mobile platforms so background music playback and
+   * battery usage remain completely untouched.
+   */
+  private ensureKeepalive(ctx: AudioContext): void {
+    if (this.muted || isMobilePlatform()) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    if (ctx.state !== 'running') return;
+    if (this.keepaliveOsc && this.keepaliveCtx === ctx) return;
+
+    this.teardownKeepalive();
+    if (typeof ctx.createOscillator !== 'function' || typeof ctx.createGain !== 'function') return;
+
+    try {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const startTime = ctx.currentTime;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(KEEPALIVE_FREQ_HZ, startTime);
+      gain.gain.setValueAtTime(0.0001, startTime);
+      if (typeof gain.gain.linearRampToValueAtTime === 'function') {
+        gain.gain.linearRampToValueAtTime(KEEPALIVE_GAIN, startTime + KEEPALIVE_FADE_S);
+      } else {
+        gain.gain.setValueAtTime(KEEPALIVE_GAIN, startTime);
+      }
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(startTime);
+      this.keepaliveOsc = osc;
+      this.keepaliveGain = gain;
+      this.keepaliveCtx = ctx;
+      this.keepaliveStartedAt = Date.now();
+    } catch {
+      this.teardownKeepalive();
+    }
+  }
+
+  private teardownKeepalive(): void {
+    if (this.keepaliveOsc) {
+      try {
+        this.keepaliveOsc.stop();
+        this.keepaliveOsc.disconnect();
+      } catch {
+        // Ignore already-stopped nodes
+      }
+      this.keepaliveOsc = null;
+    }
+    if (this.keepaliveGain) {
+      try {
+        this.keepaliveGain.disconnect();
+      } catch {
+        // Ignore disconnect errors
+      }
+      this.keepaliveGain = null;
+    }
+    this.keepaliveCtx = null;
+    this.keepaliveStartedAt = 0;
+  }
+
+  /**
+   * Keeps the desktop audio stream continuously warm strictly during active
+   * auto-play (such as MvM) without cycling AudioContext.suspend() when paused.
+   * No-op on mobile platforms so background music mixing stays undisturbed.
+   */
+  setKeepWarm(active: boolean): void {
+    this.keepWarm = active;
+    if (!active) {
+      this.teardownKeepalive();
+      return;
+    }
+    if (this.muted || isMobilePlatform()) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    const ctx = this.ctx;
+    if (!ctx || ctx.state === 'closed') return;
+    if (ctx.state === 'running') {
+      this.ensureKeepalive(ctx);
+      return;
+    }
+    try {
+      const resumePromise = ctx.resume();
+      if (resumePromise && typeof resumePromise.then === 'function') {
+        void resumePromise
+          .then(() => {
+            if (this.ctx !== ctx || ctx.state !== 'running') return;
+            if (
+              !this.keepWarm ||
+              this.muted ||
+              isMobilePlatform() ||
+              (typeof document !== 'undefined' && document.visibilityState === 'hidden')
+            ) {
+              return;
+            }
+            this.detachUnlockListeners();
+            this.ensureKeepalive(ctx);
+          })
+          .catch(() => undefined);
+      }
+    } catch {
+      // Ignore autoplay errors until a valid gesture unlocks audio
+    }
+  }
+
   setMuted(muted: boolean): void {
     this.muted = muted;
     if (muted) {
+      this.teardownKeepalive();
       this.resetColdStartTracking();
       this.suspendContext(this.ctx);
+    } else if (this.keepWarm && !isMobilePlatform() && this.ctx && this.ctx.state !== 'closed') {
+      this.setKeepWarm(true);
     }
   }
 
@@ -114,6 +268,7 @@ export class SoundManager {
     if (!AudioCtx) return null;
     this.configureAudioSession();
     if (!this.ctx || this.ctx.state === 'closed') {
+      this.teardownKeepalive();
       this.resetColdStartTracking();
       try {
         // Use 'playback' latency so mobile OSes stay on the standard media-playback
@@ -142,6 +297,9 @@ export class SoundManager {
 
     if (ctx.state === 'running') {
       this.detachUnlockListeners();
+      if (this.keepWarm) {
+        this.ensureKeepalive(ctx);
+      }
       return;
     }
 
@@ -175,6 +333,9 @@ export class SoundManager {
               return;
             }
             this.detachUnlockListeners();
+            if (this.keepWarm) {
+              this.ensureKeepalive(ctx);
+            }
           })
           .catch(() => undefined);
       }
@@ -195,6 +356,9 @@ export class SoundManager {
 
     if (ctx.state === 'running') {
       this.detachUnlockListeners();
+      if (this.keepWarm) {
+        this.ensureKeepalive(ctx);
+      }
       this.schedule(ctx, kind);
       return;
     }
@@ -217,6 +381,9 @@ export class SoundManager {
               return;
             }
             this.detachUnlockListeners();
+            if (this.keepWarm) {
+              this.ensureKeepalive(ctx);
+            }
             // Do not burst queued sounds if resume only resolved much later on another click.
             if (Date.now() - requestedAt > RESUME_STALE_MS) {
               return;
@@ -230,12 +397,33 @@ export class SoundManager {
     }
   }
 
+  /**
+   * Computes a safe scheduling lookahead ahead of `ctx.currentTime` that accounts
+   * for larger render buffers under `latencyHint: 'playback'` (commonly 20-50 ms),
+   * preventing attacks, noise transients, and wake primers from landing in the past.
+   */
+  private getScheduleLeadS(ctx: AudioContext): number {
+    const baseLatency =
+      typeof ctx.baseLatency === 'number' && Number.isFinite(ctx.baseLatency) && ctx.baseLatency > 0
+        ? ctx.baseLatency
+        : 0;
+    return Math.min(
+      MAX_SCHEDULE_LEAD_S,
+      Math.max(MIN_SCHEDULE_LEAD_S, baseLatency + SCHEDULE_LEAD_MARGIN_S),
+    );
+  }
+
   private schedule(ctx: AudioContext, kind: SoundKind): void {
     const nowMs = Date.now();
-    const isColdStart = this.lastSoundAt === 0 || nowMs - this.lastSoundAt > COLD_START_GAP_MS;
+    const isStreamWarm =
+      this.keepaliveOsc !== null &&
+      this.keepaliveCtx === ctx &&
+      nowMs - this.keepaliveStartedAt >= KEEP_WARM_READY_MS;
+    const isColdStart =
+      !isStreamWarm && (this.lastSoundAt === 0 || nowMs - this.lastSoundAt > COLD_START_GAP_MS);
     this.lastSoundAt = nowMs;
 
-    const baseTime = ctx.currentTime + 0.005;
+    const baseTime = ctx.currentTime + this.getScheduleLeadS(ctx);
     let now = baseTime;
     if (isColdStart) {
       this.playWakePrimer(ctx, baseTime);
@@ -292,9 +480,9 @@ export class SoundManager {
   }
 
   /**
-   * Plays a brief sub-audible (~-50 dBFS, 22 Hz) smoothly faded pulse right
+   * Plays a brief sub-audible (~-50 dBFS, 32 Hz) smoothly faded pulse right
    * before a cold-start sound to wake desktop DAC/HDMI/Bluetooth silence gates
-   * without running a continuous keepalive or cycling AudioContext.suspend().
+   * when no continuous desktop MvM keep-warm stream is active.
    */
   private playWakePrimer(ctx: AudioContext, startTime: number): void {
     if (typeof ctx.createOscillator !== 'function' || typeof ctx.createGain !== 'function') return;
@@ -304,7 +492,7 @@ export class SoundManager {
     const endTime = fadeOutStart + PRIMER_FADE_OUT_S;
 
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(22, startTime);
+    osc.frequency.setValueAtTime(PRIMER_FREQ_HZ, startTime);
 
     gain.gain.setValueAtTime(0.0001, startTime);
     if (typeof gain.gain.linearRampToValueAtTime === 'function') {

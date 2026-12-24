@@ -19,6 +19,7 @@ interface MockOscillator {
 class FakeAudioContext {
   state: AudioContextState = 'suspended';
   currentTime = 0;
+  baseLatency = 0;
   sampleRate = 44100;
   destination = {};
   options: AudioContextOptions | undefined;
@@ -187,7 +188,7 @@ describe('SoundManager', () => {
     expect(fakeCtx!.state).toBe('running');
     expect(fakeCtx!.suspendCalls).toBe(0);
 
-    // First (cold-start) move prepends a brief 75ms sub-audible wake primer,
+    // First (cold-start) move prepends a brief 90ms sub-audible wake primer,
     // then plays the move tap without extra resume calls
     const resumeBeforeMove = fakeCtx!.resumeCalls;
     fakeCtx!.currentTime = 1.25;
@@ -197,34 +198,144 @@ describe('SoundManager', () => {
     const primerOscs = fakeCtx!.oscillators.filter((o) => o.type === 'sine');
     const tapOscs = fakeCtx!.oscillators.filter((o) => o.type === 'triangle');
     expect(primerOscs).toHaveLength(1);
-    expect(primerOscs[0]!.start).toHaveBeenCalledWith(1.255);
-    expect(primerOscs[0]!.stop).toHaveBeenCalledWith(1.255 + 0.075 + 0.015 + 0.005);
+    expect(primerOscs[0]!.start.mock.calls[0]?.[0]).toBeCloseTo(1.27, 6);
+    expect(primerOscs[0]!.stop.mock.calls[0]?.[0]).toBeCloseTo(1.27 + 0.09 + 0.015 + 0.005, 6);
     expect(tapOscs).toHaveLength(2);
-    expect(tapOscs[0]!.start).toHaveBeenCalledWith(1.255 + 0.075);
-    expect(tapOscs[1]!.start).toHaveBeenCalledWith(1.255 + 0.075 + 0.018);
+    expect(tapOscs[0]!.start.mock.calls[0]?.[0]).toBeCloseTo(1.27 + 0.09, 6);
+    expect(tapOscs[1]!.start.mock.calls[0]?.[0]).toBeCloseTo(1.27 + 0.09 + 0.018, 6);
     expect(fakeCtx!.filtersCreated).toBe(2);
-    expect(fakeCtx!.bufferSourcesStarted).toEqual([0, 1.255 + 0.075, 1.255 + 0.075 + 0.018]);
+    expect(fakeCtx!.bufferSourcesStarted[0]).toBe(0);
+    expect(fakeCtx!.bufferSourcesStarted[1]).toBeCloseTo(1.27 + 0.09, 6);
+    expect(fakeCtx!.bufferSourcesStarted[2]).toBeCloseTo(1.27 + 0.09 + 0.018, 6);
 
-    // Rapid follow-up move (within 1.2s) skips the wake primer for zero extra delay
+    // Rapid follow-up move (within 800ms) skips the wake primer for zero extra delay
     vi.advanceTimersByTime(300);
     fakeCtx!.currentTime = 1.55;
     sm.play('move', true);
     expect(fakeCtx!.oscillators.filter((o) => o.type === 'sine')).toHaveLength(1);
     const allTapOscs = fakeCtx!.oscillators.filter((o) => o.type === 'triangle');
     expect(allTapOscs).toHaveLength(4);
-    expect(allTapOscs[2]!.start).toHaveBeenCalledWith(1.555);
+    expect(allTapOscs[2]!.start.mock.calls[0]?.[0]).toBeCloseTo(1.57, 6);
 
-    // After a pause (>1.2s), next slow move prepends a fresh cold-start primer
+    // After a pause (>800ms), next slow move prepends a fresh cold-start primer
     // while keeping the AudioContext open (no suspend cycling)
-    vi.advanceTimersByTime(2000);
+    vi.advanceTimersByTime(1000);
     expect(fakeCtx!.state).toBe('running');
     expect(fakeCtx!.suspendCalls).toBe(0);
-    fakeCtx!.currentTime = 3.55;
+    fakeCtx!.currentTime = 2.55;
     sm.play('move', true);
     expect(fakeCtx!.oscillators.filter((o) => o.type === 'sine')).toHaveLength(2);
     const latestTapOscs = fakeCtx!.oscillators.filter((o) => o.type === 'triangle');
     expect(latestTapOscs).toHaveLength(6);
-    expect(latestTapOscs[4]!.start.mock.calls[0]?.[0]).toBeCloseTo(3.63, 6);
+    expect(latestTapOscs[4]!.start.mock.calls[0]?.[0]).toBeCloseTo(2.55 + 0.02 + 0.09, 6);
+  });
+
+  it('scales scheduling lookahead with AudioContext.baseLatency (capped at 60ms)', async () => {
+    vi.useFakeTimers();
+    const sm = new SoundManager();
+    sm.unlock();
+    await Promise.resolve();
+
+    // Prime lastSoundAt so the next move is a rapid follow-up without cold-start primer
+    fakeCtx!.baseLatency = 0.04;
+    fakeCtx!.currentTime = 1.0;
+    sm.play('move', true);
+
+    vi.advanceTimersByTime(200);
+    fakeCtx!.currentTime = 1.2;
+    sm.play('move', true);
+    // baseLatency 0.04 + margin 0.01 = 0.05s lookahead
+    const tapOscs = fakeCtx!.oscillators.filter((o) => o.type === 'triangle');
+    expect(tapOscs[2]!.start.mock.calls[0]?.[0]).toBeCloseTo(1.25, 6);
+
+    // Very large baseLatency is capped at 0.06s so clicks remain responsive
+    vi.advanceTimersByTime(200);
+    fakeCtx!.baseLatency = 0.12;
+    fakeCtx!.currentTime = 1.4;
+    sm.play('move', true);
+    const allTapOscs = fakeCtx!.oscillators.filter((o) => o.type === 'triangle');
+    expect(allTapOscs[4]!.start.mock.calls[0]?.[0]).toBeCloseTo(1.46, 6);
+  });
+
+  it('keeps desktop stream warm during active MvM without suspending on pause', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('navigator', { audioSession, userAgentData: { mobile: false } });
+    const sm = new SoundManager();
+    sm.unlock();
+    await Promise.resolve();
+
+    // Activate desktop MvM keep-warm
+    fakeCtx!.currentTime = 1.0;
+    sm.setKeepWarm(true);
+    const keepaliveOscs = fakeCtx!.oscillators.filter((o) => o.type === 'sine');
+    expect(keepaliveOscs).toHaveLength(1);
+    expect(keepaliveOscs[0]!.frequency.setValueAtTime).toHaveBeenCalledWith(20, 1.0);
+    expect(keepaliveOscs[0]!.start).toHaveBeenCalledWith(1.0);
+
+    // Once keepalive has warmed the stream (>=150ms), even slow MvM moves (>800ms)
+    // skip the cold-start primer and play cleanly at baseTime
+    vi.advanceTimersByTime(1500);
+    fakeCtx!.currentTime = 2.5;
+    sm.play('move', true);
+    expect(fakeCtx!.oscillators.filter((o) => o.type === 'sine')).toHaveLength(1);
+    const tapOscs = fakeCtx!.oscillators.filter((o) => o.type === 'triangle');
+    expect(tapOscs).toHaveLength(2);
+    expect(tapOscs[0]!.start.mock.calls[0]?.[0]).toBeCloseTo(2.52, 6);
+
+    // Hiding the tab tears down keepalive and suspends; returning visible resumes & re-warms
+    visibilityState = 'hidden';
+    for (const cb of docListeners.get('visibilitychange') ?? []) {
+      cb(new Event('visibilitychange'));
+    }
+    expect(keepaliveOscs[0]!.stop).toHaveBeenCalledTimes(1);
+    expect(fakeCtx!.state).toBe('suspended');
+
+    visibilityState = 'visible';
+    fakeCtx!.currentTime = 5.0;
+    for (const cb of docListeners.get('visibilitychange') ?? []) {
+      cb(new Event('visibilitychange'));
+    }
+    await Promise.resolve();
+    expect(fakeCtx!.state).toBe('running');
+    expect(fakeCtx!.oscillators.filter((o) => o.type === 'sine')).toHaveLength(2);
+
+    // Pausing MvM tears down keepalive WITHOUT calling AudioContext.suspend()
+    const suspendCountBeforePause = fakeCtx!.suspendCalls;
+    sm.setKeepWarm(false);
+    const secondKeepalive = fakeCtx!.oscillators.filter((o) => o.type === 'sine')[1]!;
+    expect(secondKeepalive.stop).toHaveBeenCalledTimes(1);
+    expect(fakeCtx!.state).toBe('running');
+    expect(fakeCtx!.suspendCalls).toBe(suspendCountBeforePause);
+  });
+
+  it('skips keep-warm oscillator on mobile platforms to protect background music', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('navigator', {
+      audioSession,
+      userAgentData: { mobile: true },
+      userAgent: 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobile',
+    });
+    const sm = new SoundManager();
+    sm.unlock();
+    await Promise.resolve();
+
+    sm.setKeepWarm(true);
+    expect(fakeCtx!.oscillators).toHaveLength(0);
+
+    // Returning visible on mobile does NOT auto-resume AudioContext even while keepWarm is flagged
+    visibilityState = 'hidden';
+    for (const cb of docListeners.get('visibilitychange') ?? []) {
+      cb(new Event('visibilitychange'));
+    }
+    expect(fakeCtx!.state).toBe('suspended');
+
+    visibilityState = 'visible';
+    for (const cb of docListeners.get('visibilitychange') ?? []) {
+      cb(new Event('visibilitychange'));
+    }
+    await Promise.resolve();
+    expect(fakeCtx!.state).toBe('suspended');
+    expect(fakeCtx!.oscillators).toHaveLength(0);
   });
 
   it('suspends on mute and visibility hide, and waits for a gesture or sound after returning visible', async () => {
@@ -273,12 +384,12 @@ describe('SoundManager', () => {
     sm.play('move', true);
     sm.play('gameOver', true);
 
-    // 1 primer sine (22 Hz) + 2 gameOver sines (392 Hz, 523.25 Hz)
+    // 1 primer sine (32 Hz) + 2 gameOver sines (392 Hz, 523.25 Hz)
     const sineOscs = fakeCtx!.oscillators.filter((o) => o.type === 'sine');
     expect(sineOscs).toHaveLength(3);
-    expect(sineOscs[0]!.start).toHaveBeenCalledWith(4.005);
-    expect(sineOscs[1]!.start).toHaveBeenCalledWith(4.005 + 0.075);
-    expect(sineOscs[2]!.start).toHaveBeenCalledWith(4.005 + 0.075 + 0.14);
+    expect(sineOscs[0]!.start.mock.calls[0]?.[0]).toBeCloseTo(4.02, 6);
+    expect(sineOscs[1]!.start.mock.calls[0]?.[0]).toBeCloseTo(4.02 + 0.09, 6);
+    expect(sineOscs[2]!.start.mock.calls[0]?.[0]).toBeCloseTo(4.02 + 0.09 + 0.14, 6);
   });
 
   it('waits for AudioContext.resume() before scheduling instead of clipping at time 0', async () => {
@@ -303,7 +414,7 @@ describe('SoundManager', () => {
 
     const tapOscs = fakeCtx!.oscillators.slice(oscBefore).filter((o) => o.type === 'triangle');
     expect(tapOscs).toHaveLength(2);
-    expect(tapOscs[0]!.start).toHaveBeenCalledWith(0.505 + 0.075);
+    expect(tapOscs[0]!.start.mock.calls[0]?.[0]).toBeCloseTo(0.52 + 0.09, 6);
   });
 
   it('drops stale sounds if AudioContext only resumes long after the move', async () => {
