@@ -21,7 +21,7 @@ export type GameActionKind = 'init' | 'move' | 'navigate' | 'reset' | 'idle';
 
 export const DEFAULT_GAME_METADATA: GameMetadata = {
   title: '',
-  event: 'EngineXQ',
+  event: 'engineXQ',
   red: 'Red',
   black: 'Black',
 };

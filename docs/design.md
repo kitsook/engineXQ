@@ -1,13 +1,13 @@
-# EngineXQ — Architecture & Design Reference
+# engineXQ — Architecture & Design Reference
 
 > **Purpose:** Concise technical reference for contributors and future LLM sessions. Read this before making architectural, engine, UI, or deployment changes.
 
 ## 1. System Overview
 
-**EngineXQ** is an offline-capable Progressive Web App (PWA) for playing and analyzing Chinese Chess (Xiangqi) on desktop and mobile browsers, with optional local native UCI/UCCI engine integration.
+**engineXQ** is an offline-capable Progressive Web App (PWA) for playing and analyzing Chinese Chess (Xiangqi) on desktop and mobile browsers, with optional local native UCI/UCCI engine integration.
 
 - **Stack:** React 19 · TypeScript (strict) · Vite 6 · Tailwind CSS v4 · Zustand 5 · IndexedDB (`idb`) · `i18next` · `vite-plugin-pwa` (`injectManifest`) · Vitest · Playwright.
-- **License:** EngineXQ source is **MIT** (`LICENSE`). The bundled Xiangqi Library includes CCPD (`public/library/ccpd/`, **CC BY 4.0**) and Ming/Qing Classical Manuals (`public/library/classical/`, **Public Domain** historical works extracted from MIT-licensed `.xqf` archives with commentary stripped). Third-party Pikafish WASM (GPL-3.0), Fairy-Stockfish WASM (GPL-3.0), and NNUE weights (including Pikafish's non-commercial `NNUE-License`) are **never committed to Git**; they are fetched at build/deploy time. See [`THIRD_PARTY_LICENSES.md`](../THIRD_PARTY_LICENSES.md).
+- **License:** engineXQ source is **MIT** (`LICENSE`). The bundled Xiangqi Library includes CCPD (`public/library/ccpd/`, **CC BY 4.0**) and Ming/Qing Classical Manuals (`public/library/classical/`, **Public Domain** historical works extracted from MIT-licensed `.xqf` archives with commentary stripped). Third-party Pikafish WASM (GPL-3.0), Fairy-Stockfish WASM (GPL-3.0), and NNUE weights (including Pikafish's non-commercial `NNUE-License`) are **never committed to Git**; they are fetched at build/deploy time. See [`THIRD_PARTY_LICENSES.md`](../THIRD_PARTY_LICENSES.md).
 
 ```mermaid
 flowchart TB
@@ -112,7 +112,7 @@ All engines implement the `XiangqiEngine` interface (`init`, `setOptions`, `newG
 3. **Fairy-Stockfish WASM (`fairy-stockfish-wasm`)** — Runs inside `fairyStockfish.worker.ts`:
    - Loads `fairy-stockfish-nnue.wasm@1.1.12` (`stockfish.js`, `stockfish.wasm`, `stockfish.worker.js`, Emscripten 2.0.26 with dynamic pthread spawning and 2 GB max shared memory), pre-fetching `stockfish.wasm` into `wasmBinary` and shadowing `importScripts` in the factory loader so `ENVIRONMENT_IS_WORKER` resolves cleanly inside a Vite module worker.
    - Strictly NNUE-only: fetches and caches the pinned ~10.7 MB `xiangqi-c07e94a5c7cb.nnue` (key `fairy-stockfish-xiangqi-nnue-c07e94a5c7cb`) in IndexedDB (`weightsCache.ts`), writes it to `/xiangqi-c07e94a5c7cb.nnue` in Emscripten FS, sets `UCI_Variant xiangqi`, `Use NNUE true`, `EvalFile`, and probes `eval` on init to verify NNUE activation.
-   - Translates between EngineXQ's 0-based ICCS (`a0..i9`) and Fairy-Stockfish's 1-based Xiangqi UCI ranks (`a1..i10`) via `{ oneBasedRanks: true }` in `src/engines/protocol.ts`.
+   - Translates between engineXQ's 0-based ICCS (`a0..i9`) and Fairy-Stockfish's 1-based Xiangqi UCI ranks (`a1..i10`) via `{ oneBasedRanks: true }` in `src/engines/protocol.ts`.
    - Supports native `Skill Level` (`0..20`, mapped to presets and Custom slider), tracking `appliedThreads`, `appliedHash`, `appliedMultiPV`, and `appliedSkillLevel` (resetting to `20` when omitted so pooled workers never leak weakened skill into full-strength play, Live Analysis, Hints, or Post-Game Review).
 4. **Native UCI/UCCI Bridge (`server/`)** — Local WebSocket server (`ws://127.0.0.1:8787`) spawning configured binaries from `server/engines.json` via `NativeEngineProcess` (`server/src/engineProcess.ts`) and registering them dynamically into `engineRegistry`.
 
@@ -179,7 +179,7 @@ Future changes **must preserve** these product decisions:
     ```bash
     npx tsx scripts/build-classical-library.ts /path/to/chinese-chess-fish-android/app/src/main/assets/XQF/古谱篇
     ```
-    The script parses the 13 Ming/Qing `.xqf` manuals via `scripts/lib/xqfParser.ts`, strips modern commentary, validates all starting FENs and variation branches against EngineXQ's rules, and merges `public/library/classical/*.json` into `public/library/catalog.json` (preserving `ccpd` packs). Run `VERIFY_FULL_LIBRARY=1 npm test` afterward to run the exhaustive all-1,714-item variation-tree reconstruction test (default `npm test` samples per pack to keep CI fast).
+    The script parses the 13 Ming/Qing `.xqf` manuals via `scripts/lib/xqfParser.ts`, strips modern commentary, validates all starting FENs and variation branches against engineXQ's rules, and merges `public/library/classical/*.json` into `public/library/catalog.json` (preserving `ccpd` packs). Run `VERIFY_FULL_LIBRARY=1 npm test` afterward to run the exhaustive all-1,714-item variation-tree reconstruction test (default `npm test` samples per pack to keep CI fast).
   - **Invalidate PWA cache for deployed users:** Because `ccpd/*.json` and `classical/*.json` packs are served `CacheFirst`, **bump `LIBRARY_CACHE`** in `src/sw.ts` (e.g., `enginexq-library-v3` → `enginexq-library-v4`) whenever committed pack contents change. On the next SW activation, `src/sw.ts` deletes all older `enginexq-library-*` caches automatically.
   - **Clear cache locally during dev/debugging:** Delete `enginexq-library-*` in browser DevTools → **Application → Cache Storage** (or run `caches.keys().then(ks => ks.filter(k => k.startsWith('enginexq-library-')).forEach(k => caches.delete(k)))` in the browser console) and reload. In unit tests, call `resetLibraryCache()` from `src/library/libraryLoader.ts` to clear the in-memory promise cache.
 - **Engine Cache Integrity & Manual Recovery (`weightsCache.ts`, `engineCache.ts` & `engineCacheActions.ts`):**

@@ -2,7 +2,7 @@ import type { EngineInfo, EngineProtocol, EngineScore, SearchRequest } from './t
 
 export interface ProtocolCoordinateOptions {
   /**
-   * When true, translates between EngineXQ's 0-based ICCS ranks (`a0..i9`) and
+   * When true, translates between engineXQ's 0-based ICCS ranks (`a0..i9`) and
    * 1-based Xiangqi UCI ranks (`a1..i10`, used by Fairy-Stockfish `UCI_Variant xiangqi`).
    */
   oneBasedRanks?: boolean;
@@ -23,7 +23,7 @@ export function iccs0To1(move: string): string {
 
 /**
  * Converts a 1-based Xiangqi UCI move (`a1..i10`, e.g. `h3e3`, `h10g8`) to
- * EngineXQ's 0-based ICCS coordinates (`a0..i9`, e.g. `h2e2`, `h9g7`).
+ * engineXQ's 0-based ICCS coordinates (`a0..i9`, e.g. `h2e2`, `h9g7`).
  */
 export function iccs1To0(move: string): string {
   const m = ICCS_1_MOVE_RE.exec(move);

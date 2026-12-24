@@ -1,8 +1,8 @@
-# EngineXQ — Chinese Chess (Xiangqi) Web App
+# engineXQ — Chinese Chess (Xiangqi) Web App
 
-**EngineXQ** is an offline-capable Progressive Web App (PWA) for playing, studying, and analyzing Chinese Chess (Xiangqi) on desktop and mobile browsers. It supports adding as a mobile home-screen app shortcut, ships with a built-in pure JavaScript engine alongside optional browser Pikafish (WASM + NNUE), Fairy-Stockfish (WASM + NNUE), and local native UCI/UCCI engine support, and includes live Multi-PV analysis, post-game blunder review, a custom board editor, and a built-in library of 33,000+ practical games, puzzles, and Ming/Qing classical manuals.
+**engineXQ** is an offline-capable Progressive Web App (PWA) for playing, studying, and analyzing Chinese Chess (Xiangqi) on desktop and mobile browsers. It supports adding as a mobile home-screen app shortcut, ships with a built-in pure JavaScript engine alongside optional browser Pikafish (WASM + NNUE), Fairy-Stockfish (WASM + NNUE), and local native UCI/UCCI engine support, and includes live Multi-PV analysis, post-game blunder review, a custom board editor, and a built-in library of 33,000+ practical games, puzzles, and Ming/Qing classical manuals.
 
-**EngineXQ** 是一款支援離線使用的漸進式網頁應用程式（PWA），專為桌面與行動裝置瀏覽器打造的中國象棋對弈、打譜與分析工具。支援將網頁加入手機主畫面作為應用程式捷徑，內建純 JavaScript 棋力引擎並可搭配瀏覽器端 Pikafish（WASM + NNUE）、Fairy-Stockfish（WASM + NNUE）或本機原生 UCI／UCCI 引擎，同時提供即時多路線局面分析、局後失誤復盤、自訂擺盤，以及內建超過三萬局的實戰棋譜與明清古譜庫。
+**engineXQ** 是一款支援離線使用的漸進式網頁應用程式（PWA），專為桌面與行動裝置瀏覽器打造的中國象棋對弈、打譜與分析工具。支援將網頁加入手機主畫面作為應用程式捷徑，內建純 JavaScript 棋力引擎並可搭配瀏覽器端 Pikafish（WASM + NNUE）、Fairy-Stockfish（WASM + NNUE）或本機原生 UCI／UCCI 引擎，同時提供即時多路線局面分析、局後失誤復盤、自訂擺盤，以及內建超過三萬局的實戰棋譜與明清古譜庫。
 
 ## Features
 
@@ -76,10 +76,10 @@ npx tsx scripts/build-classical-library.ts /path/to/古谱篇
 
 ## Deployment (GitHub Pages Project Site)
 
-EngineXQ includes a ready-to-use workflow at [`.github/workflows/deploy-pages.yml`](./.github/workflows/deploy-pages.yml):
+engineXQ includes a ready-to-use workflow at [`.github/workflows/deploy-pages.yml`](./.github/workflows/deploy-pages.yml):
 
 1. In your GitHub repository, go to **Settings → Pages → Source** and select **GitHub Actions**.
-2. Push to `main` or `master` (or trigger **Deploy EngineXQ to GitHub Pages** manually).
+2. Push to `main` or `master` (or trigger **Deploy engineXQ to GitHub Pages** manually).
 3. The workflow downloads the pinned Pikafish WASM + NNUE and Fairy-Stockfish WASM + Xiangqi NNUE assets at deploy time (keeping them out of Git), builds with `VITE_BASE_PATH="/<repo>/"`, and deploys the PWA with a unified Workbox + COOP/COEP Service Worker (`src/sw.ts`) so WASM binaries are lazily cached on first use and `SharedArrayBuffer` pthreads work directly on `github.io`.
 
 ## Documentation
@@ -91,7 +91,7 @@ EngineXQ includes a ready-to-use workflow at [`.github/workflows/deploy-pages.ym
 
 ## License
 
-- EngineXQ source code is licensed under the [MIT License](./LICENSE).
+- engineXQ source code is licensed under the [MIT License](./LICENSE).
 - The bundled Xiangqi game & puzzle library under `public/library/ccpd/` is derived from the [Chinese Chess Practical Dataset (CCPD)](https://github.com/Yvonne761/Chinese-Chess-Practical-Dataset) by Yu-Han Tseng & Bo-Nian Chen (2026) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - The bundled Ming & Qing classical manuals under `public/library/classical/` contain public-domain historical compositions (1570–1877) extracted from MIT-licensed `.xqf` archives in [`zfdang/chinese-chess-fish-android`](https://github.com/zfdang/chinese-chess-fish-android) with modern commentary stripped. See [THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md).
 - Optional third-party engine artifacts downloaded at build/deploy time (Pikafish WASM and Fairy-Stockfish WASM + Xiangqi NNUE under GPL-3.0, and Pikafish NNUE under Pikafish's non-commercial NNUE-License) remain subject to their own licenses. See [THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md).

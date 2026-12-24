@@ -1,6 +1,6 @@
 # Fairy-Stockfish WASM Assets
 
-EngineXQ supports running **Fairy-Stockfish** (GPL-3.0, derived from Stockfish) directly in the browser via WebAssembly + NNUE inside a Web Worker.
+engineXQ supports running **Fairy-Stockfish** (GPL-3.0, derived from Stockfish) directly in the browser via WebAssembly + NNUE inside a Web Worker.
 
 ## Automatic Download Helper
 
@@ -25,7 +25,7 @@ Cross-Origin-Opener-Policy: same-origin
 Cross-Origin-Embedder-Policy: credentialless
 ```
 
-EngineXQ's Vite `dev` and `preview` servers configure these headers automatically, and EngineXQ's Service Worker injects them on static hosts such as GitHub Pages.
+engineXQ's Vite `dev` and `preview` servers configure these headers automatically, and engineXQ's Service Worker injects them on static hosts such as GitHub Pages.
 
 ## License Attribution
 

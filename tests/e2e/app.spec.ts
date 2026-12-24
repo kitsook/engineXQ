@@ -24,7 +24,7 @@ async function clickSquare(page: Page, file: number, rank: number, flipped = fal
   await page.mouse.click(clickX, clickY);
 }
 
-test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
+test.describe('engineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
   test('Desktop Landscape: HvH move, notation toggle, undo/redo, flip, and mid-game resume across reload', async ({
     page,
   }) => {
@@ -443,7 +443,7 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
       orientation: string;
       icons: { src: string }[];
     };
-    expect(manifest.short_name).toBe('EngineXQ');
+    expect(manifest.short_name).toBe('engineXQ');
     expect(manifest.display).toBe('standalone');
     expect(manifest.orientation).toBe('any');
     expect(manifest.icons.length).toBeGreaterThanOrEqual(3);

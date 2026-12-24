@@ -22,7 +22,7 @@
    - Engine ID: `Fairy-Stockfish [commit: b2e693ef, emscripten: 2.0.26] LB` (GPL-3.0).
    - **API:** Classic UMD factory `Stockfish(config)` returning a Promise resolving to `sf` with `sf.postMessage(cmd)`, `sf.addMessageListener(fn)`, `sf.FS.writeFile(path, uint8Array)`, and `sf.terminate()`. Note: `stockfish.js` overrides `config.print`/`config.printErr` to dispatch to `addMessageListener`, so output must be consumed via `sf.addMessageListener`.
    - **Module-worker quirk (`!pa && !E`):** Inside `{ type: 'module' }` Web Workers, both `window` and `importScripts` are undefined, which makes `stockfish.js` skip its internal `fetch()` for `stockfish.wasm`. Phase 3's worker must pre-fetch `stockfish.wasm` and pass `wasmBinary: new Uint8Array(wasmBuffer)` alongside `locateFile` (for `stockfish.worker.js`) and `mainScriptUrlOrBlob: scriptUrl`.
-   - **Memory & Threads:** Compiled with `INITIAL_MEMORY = 128 MB`, `MAXIMUM_MEMORY = 2048 MB` (`shared: true`), and dynamic on-demand pthread spawning — so EngineXQ's existing `1..8` Threads and `16..512 MB` WASM Hash caps fit comfortably with zero adjustments needed to `WASM_HASH_STEPS_MB`.
+   - **Memory & Threads:** Compiled with `INITIAL_MEMORY = 128 MB`, `MAXIMUM_MEMORY = 2048 MB` (`shared: true`), and dynamic on-demand pthread spawning — so engineXQ's existing `1..8` Threads and `16..512 MB` WASM Hash caps fit comfortably with zero adjustments needed to `WASM_HASH_STEPS_MB`.
    - **NNUE & Coordinates verified live:** Writing `/xiangqi-c07e94a5c7cb.nnue` to `sf.FS` and sending `UCI_Variant xiangqi`, `Use NNUE true`, `EvalFile /xiangqi-c07e94a5c7cb.nnue` emits `info string NNUE evaluation using /xiangqi-c07e94a5c7cb.nnue enabled` on `eval`/`go`. Confirmed 1-based ranks (`moves h3e3` → `bestmove h10g8 ponder h1g3`, PV `g10e8 e3e7 f10e9`) and `Skill Level` (`-20..20`, default `20`).
 
 ---
@@ -30,7 +30,7 @@
 ## Phase 2 — Protocol Coordinate Translation & Shared Missing-Asset Error (Completed)
 
 1. **0-based ↔ 1-based ICCS translation (`src/engines/protocol.ts`):**
-   - Fairy-Stockfish in standard `uci` + `UCI_Variant xiangqi` uses **1-indexed ranks (`a1..i10`)**, while EngineXQ uses **0-indexed ICCS (`a0..i9`)**.
+   - Fairy-Stockfish in standard `uci` + `UCI_Variant xiangqi` uses **1-indexed ranks (`a1..i10`)**, while engineXQ uses **0-indexed ICCS (`a0..i9`)**.
    - Add pure helpers `iccs0To1(move)` (`h2e2` → `h3e3`, `h9g7` → `h10g8`) and `iccs1To0(move)` (`h3e3` → `h2e2`, `h10g8` → `h9g7`).
    - Add an optional `{ oneBasedRanks?: boolean }` option (default `false`) to:
      - `formatPositionCommand()` — translates outgoing `moves` via `iccs0To1`.

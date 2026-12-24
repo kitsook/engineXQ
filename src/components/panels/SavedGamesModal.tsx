@@ -191,7 +191,7 @@ function SavedGamesModalContent({ onClose }: { onClose: () => void }) {
     return exportPgn(tree, {
       format: exportFormat,
       headers: {
-        Event: metadata.event || 'EngineXQ',
+        Event: metadata.event || 'engineXQ',
         Red: metadata.red || 'Red',
         Black: metadata.black || 'Black',
         Result: getResultString(status),
@@ -337,7 +337,7 @@ function SavedGamesModalContent({ onClose }: { onClose: () => void }) {
     const pgn = exportPgn(tree, {
       format: notationFormat,
       headers: {
-        Event: metadata.event || 'EngineXQ',
+        Event: metadata.event || 'engineXQ',
         Red: redName,
         Black: blackName,
         Result: result,
@@ -348,7 +348,7 @@ function SavedGamesModalContent({ onClose }: { onClose: () => void }) {
     const record: SavedGameRecord = {
       id: `game-${now}-${Math.random().toString(36).slice(2, 7)}`,
       title,
-      event: metadata.event || 'EngineXQ',
+      event: metadata.event || 'engineXQ',
       red: redName,
       black: blackName,
       result,
@@ -400,7 +400,7 @@ function SavedGamesModalContent({ onClose }: { onClose: () => void }) {
       resetTransientStateForLoad();
       loadTree(parsed.tree, {
         title: parsed.headers.Event || '',
-        event: parsed.headers.Event || 'EngineXQ',
+        event: parsed.headers.Event || 'engineXQ',
         red: parsed.headers.Red || t('sides.red'),
         black: parsed.headers.Black || t('sides.black'),
       });

@@ -1,4 +1,4 @@
-name: Deploy EngineXQ to GitHub Pages
+name: Deploy engineXQ to GitHub Pages
 
 on:
   push:

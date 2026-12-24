@@ -45,7 +45,7 @@ export function exportPgn(tree: MoveTree, options: ExportPgnOptions = {}): strin
 
   const headers: PgnHeaders = {
     Game: 'Chinese Chess',
-    Event: 'EngineXQ Game',
+    Event: 'engineXQ Game',
     Date: new Date().toISOString().slice(0, 10).replace(/-/g, '.'),
     Red: 'Red',
     Black: 'Black',

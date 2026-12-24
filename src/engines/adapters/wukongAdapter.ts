@@ -12,7 +12,7 @@ import { WukongSearchEngine } from '../wukong/searchEngine';
 export const WUKONG_DESCRIPTOR: EngineDescriptor = {
   id: 'wukong-js',
   name: 'Wukong JS',
-  author: 'EngineXQ / Wukong-inspired',
+  author: 'engineXQ / Wukong-inspired',
   license: 'MIT',
   transport: 'worker-js',
   protocol: 'uci',

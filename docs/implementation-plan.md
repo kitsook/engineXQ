@@ -1,8 +1,8 @@
-# EngineXQ — Chinese Chess (Xiangqi) Web App Implementation Plan
+# engineXQ — Chinese Chess (Xiangqi) Web App Implementation Plan
 
 ## 1. Overview & Confirmed Scope
 
-EngineXQ is a cross-platform, offline-capable Progressive Web App (PWA) for playing and analyzing Chinese Chess (Xiangqi), fulfilling all requirements in [`requirements.md`](./requirements.md).
+engineXQ is a cross-platform, offline-capable Progressive Web App (PWA) for playing and analyzing Chinese Chess (Xiangqi), fulfilling all requirements in [`requirements.md`](./requirements.md).
 
 ### Confirmed Decisions
 | Area | Decision |

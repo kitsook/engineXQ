@@ -48,8 +48,8 @@ export default defineConfig({
         'icons/apple-touch-icon.png',
       ],
       manifest: {
-        name: 'EngineXQ — Chinese Chess',
-        short_name: 'EngineXQ',
+        name: 'engineXQ — Chinese Chess',
+        short_name: 'engineXQ',
         description:
           'Play and analyze Chinese Chess (Xiangqi) offline in your browser or as a mobile app shortcut.',
         theme_color: '#1c1917',

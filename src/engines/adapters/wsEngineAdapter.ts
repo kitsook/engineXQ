@@ -35,7 +35,7 @@ interface PendingReq {
 }
 
 /**
- * Manages a WebSocket connection to an optional local/remote EngineXQ Native Bridge,
+ * Manages a WebSocket connection to an optional local/remote engineXQ Native Bridge,
  * discovering configured UCI/UCCI engines and registering them into `engineRegistry`.
  */
 export class NativeBridgeClient {

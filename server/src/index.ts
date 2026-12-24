@@ -20,7 +20,7 @@ function loadConfig(): BridgeConfigFile {
 
   const raw = readFileSync(configPath, 'utf8');
   const parsed = JSON.parse(raw) as BridgeConfigFile;
-  console.log(`[EngineXQ Bridge] Loaded config from ${configPath}`);
+  console.log(`[engineXQ Bridge] Loaded config from ${configPath}`);
   return {
     host: process.env.HOST || parsed.host || '127.0.0.1',
     port: process.env.PORT ? Number(process.env.PORT) : (parsed.port ?? 9090),
@@ -31,9 +31,9 @@ function loadConfig(): BridgeConfigFile {
 async function main() {
   const config = loadConfig();
   const server = await createBridgeServer(config);
-  console.log(`[EngineXQ Bridge] Listening on ${server.url}`);
+  console.log(`[engineXQ Bridge] Listening on ${server.url}`);
   console.log(
-    `[EngineXQ Bridge] Configured engines (${config.engines.length}): ${
+    `[engineXQ Bridge] Configured engines (${config.engines.length}): ${
       config.engines.map((e) => `${e.id} (${e.protocol.toUpperCase()})`).join(', ') || 'none'
     }`,
   );
@@ -44,7 +44,7 @@ async function main() {
       process.exit(signal === 'SIGINT' ? 130 : 143);
     }
     shuttingDown = true;
-    console.log('\n[EngineXQ Bridge] Shutting down...');
+    console.log('\n[engineXQ Bridge] Shutting down...');
     const forceExit = setTimeout(() => process.exit(1), 3000);
     forceExit.unref();
     try {
@@ -60,6 +60,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('[EngineXQ Bridge] Fatal error:', err);
+  console.error('[engineXQ Bridge] Fatal error:', err);
   process.exit(1);
 });

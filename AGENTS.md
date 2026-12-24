@@ -1,4 +1,4 @@
-# AGENTS.md — EngineXQ Contributor & Agent Guide
+# AGENTS.md — engineXQ Contributor & Agent Guide
 
 Guidance for coding agents and contributors working in this repository. Keep changes aligned with the architecture, licensing boundaries, and quality gates below.
 
@@ -45,11 +45,11 @@ npm run test:e2e    # Playwright E2E suite (runs against dist/ via vite preview)
 
 ## 4. MIT License & Third-Party Dependency Review
 
-EngineXQ's source code is **MIT-licensed** ([`LICENSE`](./LICENSE)). Before adding **any** new npm package, external library, font, dataset, engine, or copied/adapted code:
+engineXQ's source code is **MIT-licensed** ([`LICENSE`](./LICENSE)). Before adding **any** new npm package, external library, font, dataset, engine, or copied/adapted code:
 
 1. **Verify license compatibility with MIT:**
    - Prefer permissive licenses (`MIT`, `ISC`, `BSD-2-Clause`, `BSD-3-Clause`, `Apache-2.0`, `CC0-1.0`; or `OFL-1.1` for fonts and `CC BY 4.0` / Public Domain for datasets, respecting their terms such as Reserved Font Names and attribution).
-   - **Never** add copyleft (`GPL`, `AGPL`, `LGPL`) or proprietary/non-commercial libraries directly into EngineXQ's bundled source code or `package.json` runtime dependencies.
+   - **Never** add copyleft (`GPL`, `AGPL`, `LGPL`) or proprietary/non-commercial libraries directly into engineXQ's bundled source code or `package.json` runtime dependencies.
    - If a third-party component has a non-permissive, copyleft, non-commercial, or unclear license, **stop and ask the user for explicit review/approval** before adding it.
 2. **Keep external engine artifacts out of Git:**
    - Never commit third-party WASM binaries or NNUE weights under `public/engines/` (only tracked `README.md` files belong there). External GPL/non-commercial engines must remain build/deploy-time fetched assets isolated behind text UCI/UCCI worker or WebSocket boundaries.

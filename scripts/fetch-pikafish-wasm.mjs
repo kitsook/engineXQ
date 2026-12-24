@@ -220,7 +220,7 @@ async function main() {
     );
   }
 
-  console.log('\nDone! Reload EngineXQ and select "Pikafish (WASM)" to play or analyze.');
+  console.log('\nDone! Reload engineXQ and select "Pikafish (WASM)" to play or analyze.');
 }
 
 main().catch((err) => {

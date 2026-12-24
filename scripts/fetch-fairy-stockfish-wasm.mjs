@@ -147,7 +147,7 @@ async function main() {
     );
   }
 
-  console.log('\nDone! Reload EngineXQ and select "Fairy-Stockfish (WASM)" to play or analyze.');
+  console.log('\nDone! Reload engineXQ and select "Fairy-Stockfish (WASM)" to play or analyze.');
 }
 
 main().catch((err) => {

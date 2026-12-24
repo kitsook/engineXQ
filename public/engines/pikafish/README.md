@@ -1,6 +1,6 @@
 # Pikafish WASM Assets
 
-EngineXQ supports running **Pikafish** (GPL-3.0, derived from Stockfish) directly in the browser via WebAssembly + NNUE inside a Web Worker.
+engineXQ supports running **Pikafish** (GPL-3.0, derived from Stockfish) directly in the browser via WebAssembly + NNUE inside a Web Worker.
 
 ## Automatic Download Helper
 
@@ -25,7 +25,7 @@ Cross-Origin-Opener-Policy: same-origin
 Cross-Origin-Embedder-Policy: credentialless
 ```
 
-EngineXQ's Vite `dev` and `preview` servers configure these headers automatically.
+engineXQ's Vite `dev` and `preview` servers configure these headers automatically.
 
 ## License Attribution
 

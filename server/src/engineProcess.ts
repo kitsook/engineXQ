@@ -67,7 +67,7 @@ export class NativeEngineProcess {
         const line = this.stderrBuffer.slice(0, idx).replace(/\r$/, '');
         this.stderrBuffer = this.stderrBuffer.slice(idx + 1);
         if (line.trim()) {
-          console.error(`[EngineXQ Bridge] [${this.entry.id} stderr] ${line}`);
+          console.error(`[engineXQ Bridge] [${this.entry.id} stderr] ${line}`);
         }
         idx = this.stderrBuffer.indexOf('\n');
       }
@@ -75,7 +75,7 @@ export class NativeEngineProcess {
 
     child.on('error', (err) => {
       const msg = `Failed to spawn "${this.entry.name}": ${err.message}`;
-      console.error(`[EngineXQ Bridge] ${msg}`);
+      console.error(`[engineXQ Bridge] ${msg}`);
       this.failPending(new Error(msg));
     });
 
@@ -83,11 +83,11 @@ export class NativeEngineProcess {
       const trailingStderr = this.stderrBuffer.replace(/\r$/, '').trim();
       this.stderrBuffer = '';
       if (trailingStderr) {
-        console.error(`[EngineXQ Bridge] [${this.entry.id} stderr] ${trailingStderr}`);
+        console.error(`[engineXQ Bridge] [${this.entry.id} stderr] ${trailingStderr}`);
       }
       const msg = `Engine "${this.entry.name}" exited (code=${code ?? 'null'}, signal=${signal ?? 'null'})`;
       if (!this.disposing) {
-        console.error(`[EngineXQ Bridge] ${msg}`);
+        console.error(`[engineXQ Bridge] ${msg}`);
       }
       this.child = null;
       this.initialized = false;
@@ -121,7 +121,7 @@ export class NativeEngineProcess {
         if (this.waitToken?.expected === expectedToken) {
           this.waitToken = null;
           const msg = `Timed out waiting for "${expectedToken}" from "${this.entry.name}"`;
-          console.error(`[EngineXQ Bridge] ${msg}`);
+          console.error(`[engineXQ Bridge] ${msg}`);
           reject(new Error(msg));
         }
       }, timeoutMs);

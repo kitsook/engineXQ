@@ -163,7 +163,7 @@ function collectXqfFiles(dir: string, acc: string[] = []): string[] {
 }
 
 /**
- * Recursively validates every move in an XQF tree against EngineXQ rules,
+ * Recursively validates every move in an XQF tree against engineXQ rules,
  * pruning any illegal trailing/variation nodes and deduplicating identical sibling moves.
  */
 function sanitizeTree(

@@ -37,7 +37,7 @@ function buildFontFaceRule(family: string, weight: number, dataUri: string): str
 }
 
 /**
- * Fetches and base64-inlines EngineXQ's 3 bundled `.woff2` calligraphy fonts once per session
+ * Fetches and base64-inlines engineXQ's 3 bundled `.woff2` calligraphy fonts once per session
  * so SVG sprites rasterized into `<canvas>` preserve exact river & piece typography offline.
  */
 export function getInlineFontCss(): Promise<InlinedFontCss> {

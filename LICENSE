@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 EngineXQ Contributors
+Copyright (c) 2026 engineXQ Contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -23,7 +23,7 @@ SOFTWARE.
 ---
 
 Notice Regarding Third-Party Engine Binaries & Weights:
-This MIT License applies to the EngineXQ source code in this repository.
+This MIT License applies to the engineXQ source code in this repository.
 Optional third-party engine artifacts downloaded at build or deployment time
 (such as Pikafish WebAssembly binaries under GPL-3.0 and Pikafish NNUE weights
 under the Pikafish NNUE-License) are NOT covered by this MIT License and remain

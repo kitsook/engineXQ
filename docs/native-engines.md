@@ -1,6 +1,6 @@
 # Plugging In Native Xiangqi Engines (Optional Local Bridge)
 
-EngineXQ runs completely offline in the browser using built-in JS/WASM engines (`Wukong JS` and `Pikafish WASM`). For full native multi-core speed or to plug in **any** UCI or UCCI Xiangqi binary (such as native Pikafish, Fairy-Stockfish, ElephantEye, Cyclone, or your own custom engine), you can run the optional local WebSocket bridge in `server/`.
+engineXQ runs completely offline in the browser using built-in JS/WASM engines (`Wukong JS` and `Pikafish WASM`). For full native multi-core speed or to plug in **any** UCI or UCCI Xiangqi binary (such as native Pikafish, Fairy-Stockfish, ElephantEye, Cyclone, or your own custom engine), you can run the optional local WebSocket bridge in `server/`.
 
 ---
 
@@ -83,14 +83,14 @@ Environment variable overrides:
 
 ---
 
-## 3. Connect from EngineXQ
+## 3. Connect from engineXQ
 
-1. Open EngineXQ in your browser (`npm run dev` or your deployed PWA).
+1. Open engineXQ in your browser (`npm run dev` or your deployed PWA).
 2. Click the **Engines** (`引擎`) button in the top header bar.
 3. Confirm the WebSocket URL (`ws://127.0.0.1:9090`) and click **Connect**.
 4. All configured native engines are automatically discovered and appear in the **Human vs Machine**, **Machine vs Machine**, **Live Analysis**, and **Post-Game Review** engine dropdowns.
 
-When you disconnect (or stop the bridge server), EngineXQ automatically unregisters the native engines and falls back seamlessly to built-in browser engines.
+When you disconnect (or stop the bridge server), engineXQ automatically unregisters the native engines and falls back seamlessly to built-in browser engines.
 
 ---
 

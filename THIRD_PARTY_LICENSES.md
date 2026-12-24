@@ -1,6 +1,6 @@
 # Third-Party Licenses & Attributions
 
-EngineXQ's own source code is licensed under the [MIT License](./LICENSE).
+engineXQ's own source code is licensed under the [MIT License](./LICENSE).
 When built or deployed with optional external engine binaries and weights, the following third-party licenses apply to those respective artifacts.
 
 ---
@@ -15,7 +15,7 @@ When built or deployed with optional external engine binaries and weights, the f
 - **Corresponding Source:**
   - Upstream Pikafish (commit `6a59ee2f7b105bff64d9efc2692591107787e2b1`): https://github.com/official-pikafish/Pikafish
   - WebAssembly build patches & build script (`v0.1.0`): https://github.com/brianhliou/pikafish-wasm
-- **Integration Note:** EngineXQ communicates with Pikafish strictly via text UCI commands across a Web Worker boundary and does not link Pikafish code into EngineXQ's application bundle.
+- **Integration Note:** engineXQ communicates with Pikafish strictly via text UCI commands across a Web Worker boundary and does not link Pikafish code into engineXQ's application bundle.
 
 ## 2. Pikafish NNUE Evaluation Network (`pikafish.nnue`) — Pikafish NNUE-License
 
@@ -41,11 +41,11 @@ When built or deployed with optional external engine binaries and weights, the f
   - Upstream Fairy-Stockfish: https://github.com/fairy-stockfish/Fairy-Stockfish
   - WebAssembly build (`fairy-stockfish-nnue.wasm@1.1.12`): https://github.com/fairy-stockfish/fairy-stockfish.wasm
   - Xiangqi NNUE network (`xiangqi-c07e94a5c7cb.nnue`, trained by the Pikafish developers for Fairy-Stockfish): https://fairy-stockfish.github.io/nnue/
-- **Integration Note:** EngineXQ communicates with Fairy-Stockfish strictly via text UCI commands across a Web Worker boundary and does not link Fairy-Stockfish code into EngineXQ's application bundle.
+- **Integration Note:** engineXQ communicates with Fairy-Stockfish strictly via text UCI commands across a Web Worker boundary and does not link Fairy-Stockfish code into engineXQ's application bundle.
 
 ## 4. Wukong Xiangqi — MIT (Inspiration)
 
-- EngineXQ's built-in pure TypeScript JavaScript engine (`src/engines/wukong/`) is inspired by the didactic architecture of Wukong Xiangqi by Maksim Korzh (MIT License, https://github.com/maksimKorzh/wukong-xiangqi).
+- engineXQ's built-in pure TypeScript JavaScript engine (`src/engines/wukong/`) is inspired by the didactic architecture of Wukong Xiangqi by Maksim Korzh (MIT License, https://github.com/maksimKorzh/wukong-xiangqi).
 
 ## 5. Xiangqi Brush Bold (derived from Bakudai / `莫大毛筆字體`) — SIL Open Font License 1.1
 
@@ -86,7 +86,7 @@ When built or deployed with optional external engine binaries and weights, the f
   - `public/library/classical/*.json` (1,714 unique validated positions & games across 13 Ming/Qing treatises: *《適情雅趣》*, *《橘中秘》*, *《梅花譜》*, *《反梅花譜》*, *《百局象棋譜》*, *《竹香齋象戲譜》*, *《心武殘編》*, *《自出洞來無敵手》*, *《金鵬十八變》*, *《梅花泉》*, *《淵深海闊》*, *《象局匯存》*, *《爛柯神機》*)
 - **Historical Works:** Ming & Qing Dynasty treatises (1570–1877) — **Public Domain**
 - **XQF Archive Source:** `zfdang/chinese-chess-fish-android` (https://github.com/zfdang/chinese-chess-fish-android), MIT License (`Copyright (c) 2024 Zhengfa Dang`)
-- **Changes Made:** Parsed via EngineXQ's clean-room MIT TypeScript XQF parser (`scripts/lib/xqfParser.ts`), stripped all modern commentary/annotations, excluded 20th-century/modern books, validated all starting FENs and variation branches against Xiangqi rules via `scripts/build-classical-library.ts`, and exported as compact ICCS JSON packs.
+- **Changes Made:** Parsed via engineXQ's clean-room MIT TypeScript XQF parser (`scripts/lib/xqfParser.ts`), stripped all modern commentary/annotations, excluded 20th-century/modern books, validated all starting FENs and variation branches against Xiangqi rules via `scripts/build-classical-library.ts`, and exported as compact ICCS JSON packs.
 
 ## 10. Core Open-Source Libraries
 
