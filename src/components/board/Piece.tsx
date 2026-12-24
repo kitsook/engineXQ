@@ -232,22 +232,22 @@ export function PieceThemeDefs({
 
   return (
     <>
-      {/* Turned pale-maple / boxwood radial lighting */}
+      {/* Turned dark-walnut wood radial lighting */}
       <radialGradient id={gradId} cx="34%" cy="26%" r="74%">
-        <stop offset="0%" stopColor="#fffffa" />
-        <stop offset="50%" stopColor="#fdf6e4" />
-        <stop offset="84%" stopColor="#f5e8c6" />
-        <stop offset="100%" stopColor="#e2cc98" />
+        <stop offset="0%" stopColor="#d1a97a" />
+        <stop offset="50%" stopColor="#b88a58" />
+        <stop offset="84%" stopColor="#9c6e3f" />
+        <stop offset="100%" stopColor="#7a512a" />
       </radialGradient>
 
-      {/* Directional dark-walnut bevel rim for strong Classic Wood contrast */}
+      {/* Directional deep-walnut bevel rim for strong board contrast */}
       <linearGradient id={rimGradId} x1="15%" y1="10%" x2="85%" y2="90%">
-        <stop offset="0%" stopColor="#996632" />
-        <stop offset="45%" stopColor="#694119" />
-        <stop offset="100%" stopColor="#3c2209" />
+        <stop offset="0%" stopColor="#5d3a1c" />
+        <stop offset="45%" stopColor="#3c230e" />
+        <stop offset="100%" stopColor="#1e1005" />
       </linearGradient>
 
-      {/* Subtle pure-SVG boxwood grain overlay */}
+      {/* Pure-SVG dark walnut grain overlay */}
       <pattern
         id={textureId}
         width="1"
@@ -258,42 +258,42 @@ export function PieceThemeDefs({
         {/* Soft growth-ring tonal bands */}
         <path
           d="M-6,14 C24,9 58,20 106,12 L106,24 C58,31 24,20 -6,26 Z"
-          fill="#925814"
-          opacity="0.056"
+          fill="#361d0b"
+          opacity="0.11"
         />
         <path
           d="M-6,46 C28,40 62,53 106,45 L106,59 C62,67 28,53 -6,60 Z"
-          fill="#854d0e"
-          opacity="0.064"
+          fill="#2c1708"
+          opacity="0.125"
         />
         <path
           d="M-6,76 C26,71 64,82 106,74 L106,87 C64,94 26,83 -6,89 Z"
-          fill="#925814"
-          opacity="0.056"
+          fill="#361d0b"
+          opacity="0.11"
         />
 
         {/* Organic fine wood fibers */}
         <g fill="none" strokeLinecap="round">
-          <path d="M-4,8 C22,4 56,14 104,7" stroke="#7c4a15" strokeWidth="0.9" opacity="0.135" />
-          <path d="M-4,17 C26,12 58,22 104,15" stroke="#6f3f10" strokeWidth="1.25" opacity="0.135" />
-          <path d="M-4,23 C30,19 60,28 104,22" stroke="#fffbf0" strokeWidth="0.85" opacity="0.28" />
-          <path d="M-4,31 C24,27 64,37 104,30" stroke="#7c4a15" strokeWidth="0.85" opacity="0.12" />
-          <path d="M-4,39 C28,33 60,45 104,38" stroke="#6b3d10" strokeWidth="1.35" opacity="0.135" />
-          <path d="M-4,44 C32,39 62,49 104,43" stroke="#fffbf0" strokeWidth="0.8" opacity="0.26" />
-          <path d="M-4,52 C22,47 58,59 104,51" stroke="#7c4a15" strokeWidth="1.15" opacity="0.135" />
-          <path d="M-4,61 C28,56 64,67 104,60" stroke="#6b3d10" strokeWidth="0.9" opacity="0.13" />
-          <path d="M-4,67 C26,63 62,72 104,66" stroke="#fffbf0" strokeWidth="0.9" opacity="0.26" />
-          <path d="M-4,74 C30,69 60,80 104,73" stroke="#7c4a15" strokeWidth="1.3" opacity="0.135" />
-          <path d="M-4,84 C24,79 62,89 104,82" stroke="#6f3f10" strokeWidth="1.0" opacity="0.135" />
-          <path d="M-4,92 C28,88 58,97 104,91" stroke="#7c4a15" strokeWidth="0.85" opacity="0.12" />
+          <path d="M-4,8 C22,4 56,14 104,7" stroke="#311a09" strokeWidth="0.9" opacity="0.21" />
+          <path d="M-4,17 C26,12 58,22 104,15" stroke="#261306" strokeWidth="1.25" opacity="0.21" />
+          <path d="M-4,23 C30,19 60,28 104,22" stroke="#ebcca2" strokeWidth="0.85" opacity="0.18" />
+          <path d="M-4,31 C24,27 64,37 104,30" stroke="#311a09" strokeWidth="0.85" opacity="0.19" />
+          <path d="M-4,39 C28,33 60,45 104,38" stroke="#261306" strokeWidth="1.35" opacity="0.21" />
+          <path d="M-4,44 C32,39 62,49 104,43" stroke="#ebcca2" strokeWidth="0.8" opacity="0.18" />
+          <path d="M-4,52 C22,47 58,59 104,51" stroke="#311a09" strokeWidth="1.15" opacity="0.21" />
+          <path d="M-4,61 C28,56 64,67 104,60" stroke="#261306" strokeWidth="0.9" opacity="0.2" />
+          <path d="M-4,67 C26,63 62,72 104,66" stroke="#ebcca2" strokeWidth="0.9" opacity="0.18" />
+          <path d="M-4,74 C30,69 60,80 104,73" stroke="#311a09" strokeWidth="1.3" opacity="0.21" />
+          <path d="M-4,84 C24,79 62,89 104,82" stroke="#261306" strokeWidth="1.0" opacity="0.21" />
+          <path d="M-4,92 C28,88 58,97 104,91" stroke="#311a09" strokeWidth="0.85" opacity="0.19" />
 
           {/* Subtle hardwood pore flecks aligned with fibers */}
-          <path d="M18,21 Q23,20 28,21.5" stroke="#66390d" strokeWidth="0.95" opacity="0.155" />
-          <path d="M64,28 Q70,29.5 76,28.5" stroke="#66390d" strokeWidth="0.85" opacity="0.15" />
-          <path d="M32,48 Q39,47 45,48.5" stroke="#66390d" strokeWidth="0.95" opacity="0.155" />
-          <path d="M72,56 Q78,57 84,56" stroke="#66390d" strokeWidth="0.85" opacity="0.15" />
-          <path d="M22,71 Q28,70 35,71.5" stroke="#66390d" strokeWidth="0.9" opacity="0.155" />
-          <path d="M56,80 Q63,81 69,79.5" stroke="#66390d" strokeWidth="0.95" opacity="0.15" />
+          <path d="M18,21 Q23,20 28,21.5" stroke="#241205" strokeWidth="0.95" opacity="0.24" />
+          <path d="M64,28 Q70,29.5 76,28.5" stroke="#241205" strokeWidth="0.85" opacity="0.24" />
+          <path d="M32,48 Q39,47 45,48.5" stroke="#241205" strokeWidth="0.95" opacity="0.24" />
+          <path d="M72,56 Q78,57 84,56" stroke="#241205" strokeWidth="0.85" opacity="0.24" />
+          <path d="M22,71 Q28,70 35,71.5" stroke="#241205" strokeWidth="0.9" opacity="0.24" />
+          <path d="M56,80 Q63,81 69,79.5" stroke="#241205" strokeWidth="0.95" opacity="0.24" />
         </g>
       </pattern>
     </>
@@ -324,7 +324,7 @@ export function Piece({
     theme.surfaceTexture === 'stone'
       ? STONE_VEIN_ANGLES[piece.type] + (piece.side === 'black' ? 53 : -29)
       : WOOD_GRAIN_ANGLES[piece.type] + (piece.side === 'black' ? 11 : -7);
-  const incisedHighlight = theme.surfaceTexture === 'stone' ? '#ffffff' : '#fff8e6';
+  const incisedHighlight = theme.surfaceTexture === 'stone' ? '#ffffff' : '#f1d6b0';
 
   return (
     <g
@@ -402,7 +402,7 @@ export function Piece({
             fill="none"
             stroke={incisedHighlight}
             strokeWidth={1.1}
-            opacity={theme.surfaceTexture === 'stone' ? 0.42 : 0.34}
+            opacity={theme.surfaceTexture === 'stone' ? 0.42 : 0.32}
           />
         </>
       )}
@@ -472,7 +472,7 @@ export function Piece({
               textAnchor="middle"
               dominantBaseline="central"
               fill={incisedHighlight}
-              opacity={0.45}
+              opacity={theme.surfaceTexture === 'wood' ? 0.5 : 0.45}
               fontFamily={theme.fontFamily}
               fontSize={radius * (theme.fontSizeScale ?? 1.12)}
               fontWeight={theme.fontWeight ?? 700}
