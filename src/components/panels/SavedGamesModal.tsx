@@ -57,10 +57,15 @@ function downloadTextFile(filename: string, content: string): void {
 }
 
 export function SavedGamesModal({ open, onClose }: SavedGamesModalProps) {
+  if (!open) return null;
+  return <SavedGamesModalContent onClose={onClose} />;
+}
+
+function SavedGamesModalContent({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<ModalTab>('library');
   const [games, setGames] = useState<SavedGameRecord[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   const tree = useGameStore((s) => s.tree);
   const version = useGameStore((s) => s.version);
@@ -74,9 +79,9 @@ export function SavedGamesModal({ open, onClose }: SavedGamesModalProps) {
   const notationFormat = useUiStore((s) => s.notationFormat);
   const [exportFormat, setExportFormat] = useState<NotationFormat>(notationFormat);
 
-  const [titleInput, setTitleInput] = useState('');
-  const [redInput, setRedInput] = useState(metadata.red);
-  const [blackInput, setBlackInput] = useState(metadata.black);
+  const [titleInput, setTitleInput] = useState(() => metadata.title || '');
+  const [redInput, setRedInput] = useState(() => metadata.red || t('sides.red'));
+  const [blackInput, setBlackInput] = useState(() => metadata.black || t('sides.black'));
 
   const [pgnImportText, setPgnImportText] = useState('');
   const [fenImportText, setFenImportText] = useState('');
@@ -95,23 +100,26 @@ export function SavedGamesModal({ open, onClose }: SavedGamesModalProps) {
   }, []);
 
   useEffect(() => {
-    if (!open) return;
-    setExportFormat(notationFormat);
-    setRedInput(metadata.red || t('sides.red'));
-    setBlackInput(metadata.black || t('sides.black'));
-    setTitleInput(metadata.title || '');
-    setFeedback(null);
-    void refreshGames();
-  }, [open, notationFormat, metadata.red, metadata.black, metadata.title, refreshGames, t]);
+    let cancelled = false;
+    void listSavedGames()
+      .then((list) => {
+        if (!cancelled) setGames(list);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
-    if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [onClose]);
 
   const currentFen = useMemo(() => {
     void version;
@@ -130,8 +138,6 @@ export function SavedGamesModal({ open, onClose }: SavedGamesModalProps) {
       },
     });
   }, [tree, version, exportFormat, metadata, status]);
-
-  if (!open) return null;
 
   const copyToClipboard = async (key: string, text: string) => {
     try {

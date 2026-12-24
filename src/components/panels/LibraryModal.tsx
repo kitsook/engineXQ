@@ -33,6 +33,7 @@ interface LibraryModalProps {
 }
 
 const PAGE_SIZE = 60;
+const EMPTY_ITEMS: LibraryItem[] = [];
 const QUICK_MATCH_FILTERS = [
   '許銀川',
   '呂欽',
@@ -67,15 +68,16 @@ export function LibraryModal({
   const { t } = useTranslation();
 
   const [catalog, setCatalog] = useState<LibraryCatalog | null>(null);
-  const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState<string | null>(null);
 
   const [activeCategory, setActiveCategory] = useState<LibraryCategoryId>('checkmate');
   const [activePackId, setActivePackId] = useState<string | null>(null);
 
-  const [items, setItems] = useState<LibraryItem[]>([]);
-  const [packLoading, setPackLoading] = useState(false);
-  const [packError, setPackError] = useState<string | null>(null);
+  const [packState, setPackState] = useState<{
+    key: string;
+    items: LibraryItem[];
+    error: string | null;
+  } | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [positionFilter, setPositionFilter] = useState<'all' | 'custom' | 'full'>('all');
@@ -87,14 +89,18 @@ export function LibraryModal({
   const [pickedRandomId, setPickedRandomId] = useState<string | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
   const [filtersExpanded, setFiltersExpanded] = useState<boolean>(isDesktopViewport);
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [prevPackId, setPrevPackId] = useState<string | null>(null);
 
   const listContainerRef = useRef<HTMLDivElement | null>(null);
 
   // Sync default filter drawer state whenever modal opens (collapsed on mobile, expanded on desktop)
-  useEffect(() => {
-    if (!open) return;
-    setFiltersExpanded(isDesktopViewport());
-  }, [open]);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) {
+      setFiltersExpanded(isDesktopViewport());
+    }
+  }
 
   // Close on Escape
   useEffect(() => {
@@ -106,12 +112,12 @@ export function LibraryModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
+  const catalogLoading = open && !catalog && catalogError === null;
+
   // Load catalog on first open
   useEffect(() => {
     if (!open || catalog) return;
     let cancelled = false;
-    setCatalogLoading(true);
-    setCatalogError(null);
     loadLibraryCatalog()
       .then((cat) => {
         if (cancelled) return;
@@ -120,9 +126,6 @@ export function LibraryModal({
       .catch((err) => {
         if (cancelled) return;
         setCatalogError(err instanceof Error ? err.message : t('library.loadError'));
-      })
-      .finally(() => {
-        if (!cancelled) setCatalogLoading(false);
       });
     return () => {
       cancelled = true;
@@ -158,33 +161,42 @@ export function LibraryModal({
     return packsInCategory.find((p) => p.id === activePackId) ?? packsInCategory[0]!;
   }, [packsInCategory, activePackId]);
 
-  // Load selected pack on demand
-  useEffect(() => {
-    if (!open || !selectedPack) return;
-    let cancelled = false;
-    setPackLoading(true);
-    setPackError(null);
+  const selectedPackId = selectedPack?.id ?? null;
+  if (selectedPackId !== prevPackId) {
+    setPrevPackId(selectedPackId);
     setVisibleCount(PAGE_SIZE);
     setPickedRandomId(null);
+  }
+
+  const packRequestKey = selectedPack ? `${selectedPack.id}:${retryNonce}` : null;
+  const isCurrentPackLoaded = packRequestKey !== null && packState?.key === packRequestKey;
+  const packLoading = open && packRequestKey !== null && !isCurrentPackLoaded;
+  const packError = isCurrentPackLoaded ? packState.error : null;
+  const items = isCurrentPackLoaded ? packState.items : EMPTY_ITEMS;
+
+  // Load selected pack on demand
+  useEffect(() => {
+    if (!open || !selectedPack || !packRequestKey) return;
+    let cancelled = false;
 
     loadLibraryPack(selectedPack)
       .then((loaded) => {
         if (cancelled) return;
-        setItems(loaded);
+        setPackState({ key: packRequestKey, items: loaded, error: null });
       })
       .catch((err) => {
         if (cancelled) return;
-        setItems([]);
-        setPackError(err instanceof Error ? err.message : t('library.loadError'));
-      })
-      .finally(() => {
-        if (!cancelled) setPackLoading(false);
+        setPackState({
+          key: packRequestKey,
+          items: [],
+          error: err instanceof Error ? err.message : t('library.loadError'),
+        });
       });
 
     return () => {
       cancelled = true;
     };
-  }, [open, selectedPack, retryNonce, t]);
+  }, [open, selectedPack, packRequestKey, t]);
 
   const handleSelectCategory = useCallback((cat: LibraryCategoryId) => {
     setActiveCategory(cat);
@@ -658,7 +670,10 @@ export function LibraryModal({
               <span>{catalogError}</span>
               <button
                 type="button"
-                onClick={() => setRetryNonce((n) => n + 1)}
+                onClick={() => {
+                  setCatalogError(null);
+                  setRetryNonce((n) => n + 1);
+                }}
                 className="rounded-lg border border-stone-700 bg-stone-800 px-3 py-1 text-xs text-stone-100 hover:bg-stone-700"
               >
                 {t('library.retry')}
@@ -674,7 +689,10 @@ export function LibraryModal({
               <span>{packError}</span>
               <button
                 type="button"
-                onClick={() => setRetryNonce((n) => n + 1)}
+                onClick={() => {
+                  setCatalogError(null);
+                  setRetryNonce((n) => n + 1);
+                }}
                 className="rounded-lg border border-stone-700 bg-stone-800 px-3 py-1 text-xs text-stone-100 hover:bg-stone-700"
               >
                 {t('library.retry')}

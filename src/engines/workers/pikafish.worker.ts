@@ -354,7 +354,7 @@ async function initializePikafish(
 
   // Bind brianhliou/pikafish-wasm C entrypoints if exposed
   if (typeof engineModule.cwrap === 'function') {
-    let initFn: (() => void) | null = null;
+    let initFn: (() => void) | null;
     try {
       initFn = engineModule.cwrap<() => void>('pikafish_initialize', null, []);
       uciCommandFn = engineModule.cwrap<(cmd: string) => void>('pikafish_command', null, [

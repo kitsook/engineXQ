@@ -236,19 +236,10 @@ export function parseXqf(rawBuf: Uint8Array): ParsedXqfGame {
     const b2 = payload[cursor + 2]!;
     cursor += 4; // skip b3 (reserved/checksum)
 
-    let hasChild = false;
-    let hasSibling = false;
-    let hasComment = false;
-
-    if (version <= 10) {
-      hasChild = (b2 & 0xf0) !== 0;
-      hasSibling = (b2 & 0x0f) !== 0;
-      hasComment = true; // v10 always writes a 4-byte comment length (0 if empty)
-    } else {
-      hasChild = (b2 & 0x80) !== 0;
-      hasSibling = (b2 & 0x40) !== 0;
-      hasComment = (b2 & 0x20) !== 0;
-    }
+    const hasChild = version <= 10 ? (b2 & 0xf0) !== 0 : (b2 & 0x80) !== 0;
+    const hasSibling = version <= 10 ? (b2 & 0x0f) !== 0 : (b2 & 0x40) !== 0;
+    // v10 always writes a 4-byte comment length (0 if empty)
+    const hasComment = version <= 10 ? true : (b2 & 0x20) !== 0;
 
     if (hasComment) {
       const rawLen = readUint32LE();

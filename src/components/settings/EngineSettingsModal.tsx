@@ -33,6 +33,11 @@ interface EngineSettingsModalProps {
 }
 
 export function EngineSettingsModal({ open, onClose }: EngineSettingsModalProps) {
+  if (!open) return null;
+  return <EngineSettingsModalContent onClose={onClose} />;
+}
+
+function EngineSettingsModalContent({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
 
   const availableEngines = useEngineStore((s) => s.availableEngines);
@@ -47,22 +52,19 @@ export function EngineSettingsModal({ open, onClose }: EngineSettingsModalProps)
   const setGlobalPerformance = useEngineStore((s) => s.setGlobalPerformance);
 
   const [urlDraft, setUrlDraft] = useState(bridgeUrl);
+  const [prevBridgeUrl, setPrevBridgeUrl] = useState(bridgeUrl);
   const [cacheStats, setCacheStats] = useState<EngineCacheStats | null>(null);
-  const [cacheLoading, setCacheLoading] = useState(false);
+  const [cacheLoading, setCacheLoading] = useState(true);
   const [clearingCache, setClearingCache] = useState(false);
   const [cacheFeedback, setCacheFeedback] = useState<'cleared' | 'error' | null>(null);
 
-  useEffect(() => {
-    if (open) {
-      setUrlDraft(bridgeUrl);
-    }
-  }, [open, bridgeUrl]);
+  if (bridgeUrl !== prevBridgeUrl) {
+    setPrevBridgeUrl(bridgeUrl);
+    setUrlDraft(bridgeUrl);
+  }
 
   useEffect(() => {
-    if (!open) return;
     let cancelled = false;
-    setCacheLoading(true);
-    setCacheFeedback(null);
     void getEngineCacheStats()
       .then((stats) => {
         if (!cancelled) {
@@ -77,7 +79,7 @@ export function EngineSettingsModal({ open, onClose }: EngineSettingsModalProps)
     return () => {
       cancelled = true;
     };
-  }, [open]);
+  }, []);
 
   const handleClearEngineCache = async () => {
     if (!confirmClearEngineCacheIfOffline(t('engineSettings.clearCacheOfflineConfirm'))) {
@@ -97,15 +99,12 @@ export function EngineSettingsModal({ open, onClose }: EngineSettingsModalProps)
   };
 
   useEffect(() => {
-    if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
-
-  if (!open) return null;
+  }, [onClose]);
 
   const isCrossOriginIsolated =
     typeof window !== 'undefined' && Boolean(window.crossOriginIsolated);

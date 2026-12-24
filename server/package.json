@@ -7,6 +7,6 @@
     "start": "tsx src/index.ts"
   },
   "dependencies": {
-    "ws": "^8.18.0"
+    "ws": "^8.23.4"
   }
 }
