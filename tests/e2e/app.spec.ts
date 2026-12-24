@@ -922,4 +922,96 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
     await expect(page.getByText('🥈 Strong')).toBeVisible();
     await expect(page.getByText('🥉 Fast & Light')).toBeVisible();
   });
+
+  test('Board Editor plays move audio when placing or moving pieces and respects mute', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const types: string[] = [];
+      (window as unknown as { __editorOscTypes: string[] }).__editorOscTypes = types;
+      const proto = AudioContext.prototype;
+      const origCreateOscillator = proto.createOscillator;
+      proto.createOscillator = function (this: AudioContext) {
+        const osc = origCreateOscillator.call(this);
+        const origStart = osc.start.bind(osc);
+        osc.start = ((when?: number) => {
+          types.push(osc.type);
+          return origStart(when);
+        }) as typeof osc.start;
+        return osc;
+      };
+    });
+
+    const getWoodTapCount = () =>
+      page.evaluate(
+        () =>
+          (window as unknown as { __editorOscTypes: string[] }).__editorOscTypes.filter(
+            (t) => t === 'triangle',
+          ).length,
+      );
+
+    const editorSquarePoint = async (file: number, rank: number) => {
+      const board = page.locator('svg[aria-label="Board Editor"]');
+      const box = await board.boundingBox();
+      expect(box).not.toBeNull();
+      const svgX = MARGIN_X + file * CELL;
+      const svgY = MARGIN_Y + (9 - rank) * CELL;
+      return {
+        x: box!.x + (svgX / BOARD_SVG_WIDTH) * box!.width,
+        y: box!.y + (svgY / BOARD_SVG_HEIGHT) * box!.height,
+      };
+    };
+
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto('/');
+    await page.getByLabel('Language').selectOption('en');
+
+    // Open Setup Board and clear to Kings Only (no move sound on preset)
+    await page.getByRole('button', { name: 'Setup' }).click();
+    await expect(page.locator('svg[aria-label="Board Editor"]')).toBeVisible();
+    await page.getByRole('button', { name: 'Kings Only' }).click();
+    expect(await getWoodTapCount()).toBe(0);
+
+    // Place a Red Chariot (俥) on e4 -> plays move sound (2 triangle oscillators)
+    await page.getByRole('button', { name: /俥/ }).click();
+    const e4 = await editorSquarePoint(4, 4);
+    await page.mouse.click(e4.x, e4.y);
+    await expect.poll(getWoodTapCount).toBe(2);
+
+    // Tapping same piece toggles it off -> silent
+    await page.mouse.click(e4.x, e4.y);
+    await page.waitForTimeout(100);
+    expect(await getWoodTapCount()).toBe(2);
+
+    // Place Red Chariot again on e4 -> plays move sound (4 triangle oscillators)
+    await page.mouse.click(e4.x, e4.y);
+    await expect.poll(getWoodTapCount).toBe(4);
+
+    // Switch to Move / Drag tool and drag from e4 to e5 -> plays move sound (6 triangle oscillators)
+    await page.getByRole('button', { name: 'Move / Drag' }).click();
+    const e5 = await editorSquarePoint(4, 5);
+    await page.mouse.move(e4.x, e4.y);
+    await page.mouse.down();
+    await page.mouse.move(e5.x, e5.y, { steps: 6 });
+    await page.mouse.up();
+    await expect.poll(getWoodTapCount).toBe(6);
+
+    // Erase the piece at e5 -> silent
+    await page.getByRole('button', { name: 'Erase' }).click();
+    await page.mouse.click(e5.x, e5.y);
+    await page.waitForTimeout(100);
+    expect(await getWoodTapCount()).toBe(6);
+
+    // Close editor, mute sound, reopen editor, and verify placing is silent when muted
+    await page.getByRole('button', { name: 'Close' }).click();
+    await page.getByTitle('Sound On').click();
+    await expect(page.getByTitle('Muted')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Setup' }).click();
+    await page.getByRole('button', { name: 'Kings Only' }).click();
+    await page.getByRole('button', { name: /俥/ }).click();
+    await page.mouse.click(e4.x, e4.y);
+    await page.waitForTimeout(100);
+    expect(await getWoodTapCount()).toBe(6);
+  });
 });

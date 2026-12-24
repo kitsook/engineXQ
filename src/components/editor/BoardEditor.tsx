@@ -22,6 +22,7 @@ import {
   pointToSquare,
   squareToPoint,
 } from '@/components/board/boardGeometry';
+import { soundManager } from '@/core/audio/soundEffects';
 import {
   BOARD_SIZE,
   INITIAL_FEN,
@@ -74,6 +75,7 @@ export function BoardEditor({ initialFen, onStartFromFen, onClose }: BoardEditor
   const pieceThemeId = useUiStore((s) => s.pieceThemeId);
   const notationFormat = useUiStore((s) => s.notationFormat);
   const showCoordinates = useUiStore((s) => s.showCoordinates);
+  const soundEnabled = useUiStore((s) => s.soundEnabled);
 
   const boardTheme = BOARD_THEMES[boardThemeId];
   const pieceTheme = PIECE_THEMES[pieceThemeId];
@@ -147,9 +149,10 @@ export function BoardEditor({ initialFen, onStartFromFen, onClose }: BoardEditor
           return;
         }
         updateBoard(setPieceAt(board, sq, { ...tool.piece }));
+        soundManager.play('move', soundEnabled);
       }
     },
-    [board, counts, tool, updateBoard],
+    [board, counts, soundEnabled, tool, updateBoard],
   );
 
   const handlePointerDown = useCallback(
@@ -214,12 +217,13 @@ export function BoardEditor({ initialFen, onStartFromFen, onClose }: BoardEditor
             let next = setPieceAt(board, drag.from, null);
             next = setPieceAt(next, targetSq, drag.piece);
             updateBoard(next);
+            soundManager.play('move', soundEnabled);
           }
         }
       }
       setDrag(null);
     },
-    [board, clientToSvg, drag, flipped, updateBoard],
+    [board, clientToSvg, drag, flipped, soundEnabled, updateBoard],
   );
 
   const setTurn = (turn: Side) => {
@@ -337,6 +341,8 @@ export function BoardEditor({ initialFen, onStartFromFen, onClose }: BoardEditor
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
               onPointerCancel={() => setDrag(null)}
+              role="application"
+              aria-label="Board Editor"
             >
               <BoardGridSvg
                 boardTheme={boardTheme}
