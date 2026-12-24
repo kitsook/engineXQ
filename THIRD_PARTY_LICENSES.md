@@ -98,3 +98,4 @@ When built or deployed with optional external engine binaries and weights, the f
 - **idb** — ISC
 - **Workbox / vite-plugin-pwa** — MIT
 - **ws** — MIT
+- **gifenc** (`1.0.3`, https://github.com/mattdesl/gifenc) — MIT

@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -1013,5 +1013,46 @@ test.describe('EngineXQ E2E — Desktop Landscape & Mobile Portrait', () => {
     await page.mouse.click(e4.x, e4.y);
     await page.waitForTimeout(100);
     expect(await getWoodTapCount()).toBe(6);
+  });
+
+  test('Export Replay Animation (GIF) generates a valid GIF89a download and preview', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto('/');
+    await page.getByLabel('Language').selectOption('en');
+
+    // Switch to 2 Players and play 2 moves: 炮二平五 then 馬8進7
+    await page.getByRole('button', { name: '2 Players', exact: true }).click();
+    await clickSquare(page, 7, 2);
+    await clickSquare(page, 4, 2);
+    await clickSquare(page, 7, 9);
+    await clickSquare(page, 6, 7);
+    await expect(page.getByText('Ply 2')).toBeVisible();
+
+    // Open Saved Games modal -> Export tab
+    await page.getByRole('button', { name: 'Games / PGN' }).click();
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    await expect(page.getByText('Replay Animation (GIF)')).toBeVisible();
+
+    // Generate GIF and capture download
+    const downloadPromise = page.waitForEvent('download', { timeout: 20_000 });
+    await page.getByRole('button', { name: 'Generate GIF' }).click();
+    const download = await downloadPromise;
+
+    expect(download.suggestedFilename()).toMatch(/^enginexq-.*\.gif$/);
+    const filePath = await download.path();
+    expect(filePath).not.toBeNull();
+    const bytes = readFileSync(filePath!);
+    expect(bytes.subarray(0, 6).toString('ascii')).toBe('GIF89a');
+    expect(bytes[bytes.length - 1]).toBe(0x3b);
+    expect(bytes.length).toBeGreaterThan(5_000);
+
+    // Verify inline preview image renders at Compact width (452px)
+    const preview = page.getByAltText('Animated game replay preview');
+    await expect(preview).toBeVisible();
+    await expect
+      .poll(async () => preview.evaluate((img) => (img as HTMLImageElement).naturalWidth))
+      .toBe(452);
   });
 });

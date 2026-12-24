@@ -242,7 +242,38 @@
     "importPgnError": "PGN 格式無效或包含不合法走法。",
     "importFenTitle": "載入自訂 FEN 局面",
     "loadFen": "載入 FEN",
-    "importFenError": "FEN 局面格式無效。"
+    "importFenError": "FEN 局面格式無效。",
+    "gif": {
+      "title": "動態棋譜重播（GIF）",
+      "inheritsTheme": "採用目前棋盤主題與方向",
+      "speedLabel": "速度",
+      "speed": {
+        "fast": "快",
+        "normal": "標準",
+        "slow": "慢"
+      },
+      "sizeLabel": "尺寸",
+      "size": {
+        "compact": "精簡",
+        "hd": "高畫質"
+      },
+      "captionBar": "顯示資訊列",
+      "rangeLabel": "範圍",
+      "rangeFull": "完整路線（{{count}} 步）",
+      "rangeToCurrent": "至目前局面（{{count}} 步）",
+      "needMoves": "請先走棋或載入至少 1 步棋譜以匯出動態 GIF。",
+      "readyHint": "將匯出共 {{count}} 步的動態重播 GIF。",
+      "generate": "產生 GIF",
+      "preparing": "正在準備棋盤素材...",
+      "encoding": "正在編碼第 {{done}} / {{total}} 格...",
+      "cancel": "取消",
+      "download": "下載 .gif",
+      "share": "分享",
+      "shareFailed": "此裝置無法直接分享 GIF。",
+      "previewAlt": "動態棋譜重播預覽",
+      "frameCount": "{{count}} 格",
+      "error": "產生重播 GIF 失敗。"
+    }
   },
   "editor": {
     "title": "自訂擺棋",

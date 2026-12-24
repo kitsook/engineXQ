@@ -242,7 +242,38 @@
     "importPgnError": "Invalid PGN format or illegal move.",
     "importFenTitle": "Load Custom FEN",
     "loadFen": "Load FEN",
-    "importFenError": "Invalid FEN position."
+    "importFenError": "Invalid FEN position.",
+    "gif": {
+      "title": "Replay Animation (GIF)",
+      "inheritsTheme": "Uses current board theme & orientation",
+      "speedLabel": "Speed",
+      "speed": {
+        "fast": "Fast",
+        "normal": "Normal",
+        "slow": "Slow"
+      },
+      "sizeLabel": "Size",
+      "size": {
+        "compact": "Compact",
+        "hd": "HD"
+      },
+      "captionBar": "Caption bar",
+      "rangeLabel": "Range",
+      "rangeFull": "Full line ({{count}} plies)",
+      "rangeToCurrent": "Up to current ({{count}} plies)",
+      "needMoves": "Play or load at least 1 move to export a replay GIF.",
+      "readyHint": "Ready to export {{count}} plies as an animated GIF.",
+      "generate": "Generate GIF",
+      "preparing": "Preparing board sprites...",
+      "encoding": "Encoding frame {{done}} / {{total}}...",
+      "cancel": "Cancel",
+      "download": "Download .gif",
+      "share": "Share",
+      "shareFailed": "Unable to share GIF on this device.",
+      "previewAlt": "Animated game replay preview",
+      "frameCount": "{{count}} frames",
+      "error": "Failed to generate replay GIF."
+    }
   },
   "editor": {
     "title": "Board Editor",

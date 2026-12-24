@@ -3,8 +3,11 @@ import {
   Check,
   Copy,
   Download,
+  Film,
   FolderOpen,
+  Loader2,
   Save,
+  Share2,
   Trash2,
   Upload,
   X,
@@ -17,6 +20,20 @@ import {
   serializeFen,
   validateFen,
 } from '@/core/xiangqi';
+import {
+  type ExportReplayGifProgress,
+  ReplayExportAbortedError,
+  buildReplayFilename,
+  canShareFile,
+  downloadBlob,
+  exportReplayGif,
+  formatFileSize,
+} from '@/export/replayExporter';
+import type {
+  ReplayRangeMode,
+  ReplaySizePreset,
+  ReplaySpeedPreset,
+} from '@/export/replayTimeline';
 import type { SavedGameRecord } from '@/storage/db';
 import {
   deleteSavedGame,
@@ -27,6 +44,8 @@ import { useAnalysisStore } from '@/store/analysisStore';
 import { useEngineStore } from '@/store/engineStore';
 import { useGameStore } from '@/store/gameStore';
 import { type NotationFormat, useUiStore } from '@/store/uiStore';
+import { BOARD_THEMES } from '@/themes/boardThemes';
+import { PIECE_THEMES } from '@/themes/pieceThemes';
 import { formatGameResultBadge } from './resultBadge';
 
 type ModalTab = 'library' | 'export' | 'import';
@@ -68,6 +87,7 @@ function SavedGamesModalContent({ onClose }: { onClose: () => void }) {
   const [loading, setLoading] = useState(true);
 
   const tree = useGameStore((s) => s.tree);
+  const currentNodeId = useGameStore((s) => s.currentNodeId);
   const version = useGameStore((s) => s.version);
   const board = useGameStore((s) => s.board);
   const status = useGameStore((s) => s.status);
@@ -77,7 +97,29 @@ function SavedGamesModalContent({ onClose }: { onClose: () => void }) {
   const setMetadata = useGameStore((s) => s.setMetadata);
 
   const notationFormat = useUiStore((s) => s.notationFormat);
+  const boardThemeId = useUiStore((s) => s.boardThemeId);
+  const pieceThemeId = useUiStore((s) => s.pieceThemeId);
+  const flipped = useUiStore((s) => s.flipped);
+  const showCoordinates = useUiStore((s) => s.showCoordinates);
   const [exportFormat, setExportFormat] = useState<NotationFormat>(notationFormat);
+
+  const [gifSpeed, setGifSpeed] = useState<ReplaySpeedPreset>('normal');
+  const [gifSize, setGifSize] = useState<ReplaySizePreset>('compact');
+  const [gifCaptionBar, setGifCaptionBar] = useState(true);
+  const [gifRange, setGifRange] = useState<ReplayRangeMode>('full');
+  const [gifExporting, setGifExporting] = useState(false);
+  const [gifProgress, setGifProgress] = useState<ExportReplayGifProgress | null>(null);
+  const [gifError, setGifError] = useState<string | null>(null);
+  const [gifArtifact, setGifArtifact] = useState<{
+    blob: Blob;
+    url: string;
+    filename: string;
+    width: number;
+    height: number;
+    frameCount: number;
+  } | null>(null);
+  const gifAbortRef = useRef<AbortController | null>(null);
+  const gifUrlRef = useRef<string | null>(null);
 
   const [titleInput, setTitleInput] = useState(() => metadata.title || '');
   const [redInput, setRedInput] = useState(() => metadata.red || t('sides.red'));
@@ -88,6 +130,24 @@ function SavedGamesModalContent({ onClose }: { onClose: () => void }) {
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const clearGifArtifact = useCallback(() => {
+    if (gifUrlRef.current) {
+      URL.revokeObjectURL(gifUrlRef.current);
+      gifUrlRef.current = null;
+    }
+    setGifArtifact(null);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      gifAbortRef.current?.abort();
+      if (gifUrlRef.current) {
+        URL.revokeObjectURL(gifUrlRef.current);
+        gifUrlRef.current = null;
+      }
+    };
+  }, []);
 
   const refreshGames = useCallback(async () => {
     setLoading(true);
@@ -138,6 +198,119 @@ function SavedGamesModalContent({ onClose }: { onClose: () => void }) {
       },
     });
   }, [tree, version, exportFormat, metadata, status]);
+
+  const replayLineSummary = useMemo(() => {
+    void version;
+    const activeLine = tree.getActiveLine(currentNodeId);
+    const pathToCurrent = tree.getPathTo(currentNodeId);
+    const fullMoves = Math.max(0, activeLine.length - 1);
+    const toCurrentMoves = Math.max(0, pathToCurrent.length - 1);
+    return {
+      fullMoves,
+      toCurrentMoves,
+      canSelectPartial: fullMoves > 0 && toCurrentMoves > 0 && toCurrentMoves < fullMoves,
+    };
+  }, [tree, version, currentNodeId]);
+
+  const canShareGif = useMemo(() => {
+    if (!gifArtifact) return false;
+    try {
+      const file = new File([gifArtifact.blob], gifArtifact.filename, {
+        type: 'image/gif',
+      });
+      return canShareFile(file);
+    } catch {
+      return false;
+    }
+  }, [gifArtifact]);
+
+  const handleGenerateGif = async () => {
+    if (gifExporting || replayLineSummary.fullMoves === 0) return;
+    gifAbortRef.current?.abort();
+    const controller = new AbortController();
+    gifAbortRef.current = controller;
+
+    setGifError(null);
+    clearGifArtifact();
+    setGifExporting(true);
+    setGifProgress({
+      phase: 'preparing',
+      completedFrames: 0,
+      totalFrames:
+        (replayLineSummary.canSelectPartial && gifRange === 'toCurrent'
+          ? replayLineSummary.toCurrentMoves
+          : replayLineSummary.fullMoves) + 1,
+    });
+
+    try {
+      const redName = metadata.red || t('sides.red');
+      const blackName = metadata.black || t('sides.black');
+      const result = await exportReplayGif(
+        {
+          tree,
+          currentNodeId,
+          range: replayLineSummary.canSelectPartial ? gifRange : 'full',
+          speed: gifSpeed,
+          size: gifSize,
+          showCaptionBar: gifCaptionBar,
+          boardTheme: BOARD_THEMES[boardThemeId],
+          pieceTheme: PIECE_THEMES[pieceThemeId],
+          flipped,
+          showCoordinates,
+          notationFormat: exportFormat,
+          redName,
+          blackName,
+          startLabel: t('panels.startPosition'),
+        },
+        {
+          signal: controller.signal,
+          onProgress: (p) => setGifProgress(p),
+        },
+      );
+
+      const filename = buildReplayFilename(metadata.title || '', redName, blackName);
+      const url = URL.createObjectURL(result.blob);
+      gifUrlRef.current = url;
+      setGifArtifact({
+        blob: result.blob,
+        url,
+        filename,
+        width: result.width,
+        height: result.height,
+        frameCount: result.frameCount,
+      });
+      downloadBlob(result.blob, filename);
+    } catch (err) {
+      if (!(err instanceof ReplayExportAbortedError)) {
+        setGifError(err instanceof Error ? err.message : t('storage.gif.error'));
+      }
+    } finally {
+      if (gifAbortRef.current === controller) {
+        gifAbortRef.current = null;
+      }
+      setGifExporting(false);
+    }
+  };
+
+  const handleCancelGif = () => {
+    gifAbortRef.current?.abort();
+  };
+
+  const handleShareGif = async () => {
+    if (!gifArtifact) return;
+    try {
+      const file = new File([gifArtifact.blob], gifArtifact.filename, {
+        type: 'image/gif',
+      });
+      await navigator.share({
+        files: [file],
+        title: metadata.title || `${metadata.red || t('sides.red')} vs ${metadata.black || t('sides.black')}`,
+      });
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return;
+      setGifError(t('storage.gif.shareFailed'));
+    }
+  };
 
   const copyToClipboard = async (key: string, text: string) => {
     try {
@@ -476,6 +649,252 @@ function SavedGamesModalContent({ onClose }: { onClose: () => void }) {
                 />
               </div>
 
+              {/* Replay Animation (GIF) Export */}
+              <div className="rounded-xl border border-stone-800 bg-stone-950/60 p-3">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <Film className="h-3.5 w-3.5 text-amber-400" />
+                    <span className="text-xs font-semibold tracking-wider text-stone-400 uppercase">
+                      {t('storage.gif.title')}
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-stone-500">
+                    {t('storage.gif.inheritsTheme')}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
+                  {/* Speed */}
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-stone-400">{t('storage.gif.speedLabel')}</span>
+                    <div className="inline-flex rounded-lg border border-stone-700 bg-stone-900 p-0.5">
+                      {(['fast', 'normal', 'slow'] as const).map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          disabled={gifExporting}
+                          onClick={() => {
+                            setGifSpeed(preset);
+                            setGifError(null);
+                            clearGifArtifact();
+                          }}
+                          className={`rounded px-2 py-0.5 transition disabled:opacity-50 ${
+                            gifSpeed === preset
+                              ? 'bg-amber-600 text-white'
+                              : 'text-stone-400 hover:text-stone-200'
+                          }`}
+                        >
+                          {t(`storage.gif.speed.${preset}`)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Size */}
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-stone-400">{t('storage.gif.sizeLabel')}</span>
+                    <div className="inline-flex rounded-lg border border-stone-700 bg-stone-900 p-0.5">
+                      {(['compact', 'hd'] as const).map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          disabled={gifExporting}
+                          onClick={() => {
+                            setGifSize(preset);
+                            setGifError(null);
+                            clearGifArtifact();
+                          }}
+                          className={`rounded px-2 py-0.5 transition disabled:opacity-50 ${
+                            gifSize === preset
+                              ? 'bg-amber-600 text-white'
+                              : 'text-stone-400 hover:text-stone-200'
+                          }`}
+                        >
+                          {t(`storage.gif.size.${preset}`)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Caption Bar */}
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-stone-300 select-none">
+                    <input
+                      type="checkbox"
+                      checked={gifCaptionBar}
+                      disabled={gifExporting}
+                      onChange={(e) => {
+                        setGifCaptionBar(e.target.checked);
+                        setGifError(null);
+                        clearGifArtifact();
+                      }}
+                      className="h-3.5 w-3.5 rounded border-stone-600 bg-stone-900 accent-amber-500"
+                    />
+                    <span>{t('storage.gif.captionBar')}</span>
+                  </label>
+                </div>
+
+                {/* Partial range selector when cursor is mid-line */}
+                {replayLineSummary.canSelectPartial && (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="text-stone-400">{t('storage.gif.rangeLabel')}</span>
+                    <div className="inline-flex rounded-lg border border-stone-700 bg-stone-900 p-0.5">
+                      <button
+                        type="button"
+                        disabled={gifExporting}
+                        onClick={() => {
+                          setGifRange('full');
+                          setGifError(null);
+                          clearGifArtifact();
+                        }}
+                        className={`rounded px-2 py-0.5 transition disabled:opacity-50 ${
+                          gifRange === 'full'
+                            ? 'bg-amber-600 text-white'
+                            : 'text-stone-400 hover:text-stone-200'
+                        }`}
+                      >
+                        {t('storage.gif.rangeFull', { count: replayLineSummary.fullMoves })}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={gifExporting}
+                        onClick={() => {
+                          setGifRange('toCurrent');
+                          setGifError(null);
+                          clearGifArtifact();
+                        }}
+                        className={`rounded px-2 py-0.5 transition disabled:opacity-50 ${
+                          gifRange === 'toCurrent'
+                            ? 'bg-amber-600 text-white'
+                            : 'text-stone-400 hover:text-stone-200'
+                        }`}
+                      >
+                        {t('storage.gif.rangeToCurrent', {
+                          count: replayLineSummary.toCurrentMoves,
+                        })}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Action / Progress row (fixed height to prevent layout jitter) */}
+                <div className="mt-3 flex min-h-9 flex-wrap items-center justify-between gap-2">
+                  {gifExporting && gifProgress ? (
+                    <div className="flex w-full items-center gap-2.5">
+                      <Loader2 className="h-4 w-4 shrink-0 animate-spin text-amber-400" />
+                      <div className="min-w-0 flex-1">
+                        <div className="mb-1 flex items-center justify-between text-[11px] text-stone-300">
+                          <span>
+                            {gifProgress.phase === 'preparing'
+                              ? t('storage.gif.preparing')
+                              : t('storage.gif.encoding', {
+                                  done: gifProgress.completedFrames,
+                                  total: gifProgress.totalFrames,
+                                })}
+                          </span>
+                          <span className="font-mono text-stone-400">
+                            {Math.round(
+                              (gifProgress.completedFrames /
+                                Math.max(1, gifProgress.totalFrames)) *
+                                100,
+                            )}
+                            %
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-800">
+                          <div
+                            className="h-full bg-amber-500 transition-[width] duration-100"
+                            style={{
+                              width: `${Math.round(
+                                (gifProgress.completedFrames /
+                                  Math.max(1, gifProgress.totalFrames)) *
+                                  100,
+                              )}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleCancelGif}
+                        className="shrink-0 rounded-md border border-stone-700 bg-stone-800 px-2.5 py-1 text-xs text-stone-200 transition hover:bg-stone-700"
+                      >
+                        {t('storage.gif.cancel')}
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <span className="text-xs text-stone-500">
+                        {replayLineSummary.fullMoves === 0
+                          ? t('storage.gif.needMoves')
+                          : t('storage.gif.readyHint', {
+                              count:
+                                replayLineSummary.canSelectPartial && gifRange === 'toCurrent'
+                                  ? replayLineSummary.toCurrentMoves
+                                  : replayLineSummary.fullMoves,
+                            })}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleGenerateGif()}
+                        disabled={replayLineSummary.fullMoves === 0}
+                        className="flex items-center gap-1.5 rounded-md bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Film className="h-3.5 w-3.5" />
+                        <span>{t('storage.gif.generate')}</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {gifError && (
+                  <div className="mt-2 rounded-lg border border-red-600/60 bg-red-950/60 px-2.5 py-1.5 text-xs text-red-200">
+                    {gifError}
+                  </div>
+                )}
+
+                {gifArtifact && !gifExporting && (
+                  <div className="mt-3 flex flex-col gap-2.5 rounded-lg border border-stone-800 bg-stone-900/80 p-2.5 sm:flex-row sm:items-center">
+                    <img
+                      src={gifArtifact.url}
+                      alt={t('storage.gif.previewAlt')}
+                      className="mx-auto max-h-40 w-auto rounded border border-stone-700 object-contain sm:mx-0"
+                    />
+                    <div className="flex min-w-0 flex-1 flex-col gap-2">
+                      <div className="text-xs text-stone-300">
+                        <div className="truncate font-medium text-stone-100">
+                          {gifArtifact.filename}
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-stone-400">
+                          {formatFileSize(gifArtifact.blob.size)} · {gifArtifact.width}×
+                          {gifArtifact.height} ·{' '}
+                          {t('storage.gif.frameCount', { count: gifArtifact.frameCount })}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => downloadBlob(gifArtifact.blob, gifArtifact.filename)}
+                          className="flex items-center gap-1 rounded-md bg-amber-600 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-amber-500"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          <span>{t('storage.gif.download')}</span>
+                        </button>
+                        {canShareGif && (
+                          <button
+                            type="button"
+                            onClick={() => void handleShareGif()}
+                            className="flex items-center gap-1 rounded-md border border-stone-700 bg-stone-800 px-2.5 py-1 text-xs text-stone-200 transition hover:bg-stone-700"
+                          >
+                            <Share2 className="h-3.5 w-3.5" />
+                            <span>{t('storage.gif.share')}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {/* PGN Export */}
               <div className="rounded-xl border border-stone-800 bg-stone-950/60 p-3">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -528,7 +947,7 @@ function SavedGamesModalContent({ onClose }: { onClose: () => void }) {
                 </div>
                 <textarea
                   readOnly
-                  rows={10}
+                  rows={8}
                   value={exportedPgn}
                   className="w-full rounded-lg border border-stone-800 bg-stone-900 p-2.5 font-mono text-xs text-stone-200 focus:outline-none"
                 />
